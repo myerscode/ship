@@ -1,0 +1,253 @@
+package git
+
+import (
+	"fmt"
+	"os/exec"
+	"regexp"
+	"sort"
+	"strings"
+
+	"shipit/internal/version"
+)
+
+// Repository represents a git repository
+type Repository struct {
+	Path string
+}
+
+// Commit represents a git commit
+type Commit struct {
+	Hash    string
+	Message string
+	Author  string
+	Date    string
+}
+
+// ConventionalCommit represents a parsed conventional commit
+type ConventionalCommit struct {
+	Type        string
+	Scope       string
+	Description string
+	Body        string
+	Footer      string
+	Breaking    bool
+	Hash        string
+	Author      string
+	Date        string
+}
+
+var (
+	// Conventional commit regex pattern
+	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)(?:\n\n([\s\S]*?))?(?:\n\n([\s\S]+))?$`)
+)
+
+// NewRepository creates a new Repository instance
+func NewRepository(path string) *Repository {
+	return &Repository{Path: path}
+}
+
+// GetLatestTag returns the latest semantic version tag
+func (r *Repository) GetLatestTag() (*version.Version, error) {
+	cmd := exec.Command("git", "-C", r.Path, "tag", "-l", "--sort=-version:refname")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	tags := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(tags) == 0 || tags[0] == "" {
+		return nil, fmt.Errorf("no tags found")
+	}
+
+	// Find the first valid semantic version tag
+	for _, tag := range tags {
+		if version.IsValid(tag) {
+			return version.Parse(tag)
+		}
+	}
+
+	return nil, fmt.Errorf("no valid semantic version tags found")
+}
+
+// GetCommitsSinceTag returns commits since the specified tag
+func (r *Repository) GetCommitsSinceTag(tag string) ([]Commit, error) {
+	var cmd *exec.Cmd
+	if tag == "" {
+		// Get all commits if no tag specified
+		cmd = exec.Command("git", "-C", r.Path, "log", "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	} else {
+		// Get commits since tag
+		cmd = exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	}
+
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get commits: %w", err)
+	}
+
+	if strings.TrimSpace(string(output)) == "" {
+		return []Commit{}, nil
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	commits := make([]Commit, 0, len(lines))
+
+	for _, line := range lines {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 4 {
+			commits = append(commits, Commit{
+				Hash:    parts[0],
+				Message: parts[1],
+				Author:  parts[2],
+				Date:    parts[3],
+			})
+		}
+	}
+
+	return commits, nil
+}
+
+// CreateTag creates a new git tag
+func (r *Repository) CreateTag(tagName, message string) error {
+	cmd := exec.Command("git", "-C", r.Path, "tag", "-a", tagName, "-m", message)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
+	}
+	return nil
+}
+
+// PushTag pushes a tag to the remote repository
+func (r *Repository) PushTag(tagName string) error {
+	cmd := exec.Command("git", "-C", r.Path, "push", "origin", tagName)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
+	}
+	return nil
+}
+
+// GetCurrentBranch returns the current git branch
+func (r *Repository) GetCurrentBranch() (string, error) {
+	cmd := exec.Command("git", "-C", r.Path, "branch", "--show-current")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("failed to get current branch: %w", err)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+// IsClean returns true if the repository has no uncommitted changes
+func (r *Repository) IsClean() (bool, error) {
+	cmd := exec.Command("git", "-C", r.Path, "status", "--porcelain")
+	output, err := cmd.Output()
+	if err != nil {
+		return false, fmt.Errorf("failed to check repository status: %w", err)
+	}
+	return strings.TrimSpace(string(output)) == "", nil
+}
+
+// ParseConventionalCommit parses a commit message into a ConventionalCommit
+func ParseConventionalCommit(commit Commit) *ConventionalCommit {
+	matches := conventionalCommitRegex.FindStringSubmatch(commit.Message)
+	if matches == nil {
+		// Not a conventional commit, return basic structure
+		return &ConventionalCommit{
+			Type:        "other",
+			Description: commit.Message,
+			Hash:        commit.Hash,
+			Author:      commit.Author,
+			Date:        commit.Date,
+		}
+	}
+
+	conventionalCommit := &ConventionalCommit{
+		Type:        matches[1],
+		Scope:       matches[2],
+		Breaking:    matches[3] == "!",
+		Description: matches[4],
+		Hash:        commit.Hash,
+		Author:      commit.Author,
+		Date:        commit.Date,
+	}
+
+	if len(matches) > 5 && matches[5] != "" {
+		conventionalCommit.Body = matches[5]
+	}
+
+	if len(matches) > 6 && matches[6] != "" {
+		conventionalCommit.Footer = matches[6]
+		// Check for BREAKING CHANGE in footer
+		if strings.Contains(strings.ToUpper(conventionalCommit.Footer), "BREAKING CHANGE") {
+			conventionalCommit.Breaking = true
+		}
+	}
+
+	return conventionalCommit
+}
+
+// DetermineBumpType determines the version bump type based on conventional commits
+func DetermineBumpType(commits []ConventionalCommit) string {
+	hasMajor := false
+	hasMinor := false
+	hasPatch := false
+
+	for _, commit := range commits {
+		if commit.Breaking {
+			hasMajor = true
+			continue
+		}
+
+		switch commit.Type {
+		case "feat":
+			hasMinor = true
+		case "fix":
+			hasPatch = true
+		case "perf":
+			// Performance improvements are typically patches
+			hasPatch = true
+		}
+	}
+
+	if hasMajor {
+		return version.BumpMajor
+	}
+	if hasMinor {
+		return version.BumpMinor
+	}
+	if hasPatch {
+		return version.BumpPatch
+	}
+
+	// Default to patch if no conventional commits found
+	return version.BumpPatch
+}
+
+// GetAllTags returns all tags sorted by version
+func (r *Repository) GetAllTags() ([]*version.Version, error) {
+	cmd := exec.Command("git", "-C", r.Path, "tag", "-l")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	tagStrings := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(tagStrings) == 0 || tagStrings[0] == "" {
+		return []*version.Version{}, nil
+	}
+
+	var versions []*version.Version
+	for _, tagStr := range tagStrings {
+		if version.IsValid(tagStr) {
+			v, err := version.Parse(tagStr)
+			if err == nil {
+				versions = append(versions, v)
+			}
+		}
+	}
+
+	// Sort versions
+	sort.Slice(versions, func(i, j int) bool {
+		return versions[i].IsLessThan(versions[j])
+	})
+
+	return versions, nil
+}

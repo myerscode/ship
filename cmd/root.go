@@ -42,15 +42,26 @@ func init() {
 	rootCmd.PersistentFlags().Bool("silent", false, "disable all logging output")
 	rootCmd.PersistentFlags().Bool("verbose", false, "enable verbose logging (info level and above)")
 
-	// Bind logging flags to viper
+	// Common operation flags
+	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
+	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
+	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
+
+	// Bind flags to viper
 	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
 	viper.BindPFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
+	viper.BindPFlag("dry-run", rootCmd.PersistentFlags().Lookup("dry-run"))
+	viper.BindPFlag("directory", rootCmd.PersistentFlags().Lookup("directory"))
+	viper.BindPFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
 
 	// Set defaults
 	viper.SetDefault("debug", false)
 	viper.SetDefault("silent", false)
 	viper.SetDefault("verbose", false)
+	viper.SetDefault("dry-run", false)
+	viper.SetDefault("directory", ".")
+	viper.SetDefault("auto-approve", false)
 }
 
 // initConfig reads in config file and ENV variables if set.
