@@ -1,8 +1,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
+	"shipit/internal/support/logger"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -32,17 +32,25 @@ func Execute() {
 }
 
 func init() {
-	cobra.OnInitialize(initConfig)
+	cobra.OnInitialize(initConfig, initLogger)
 
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
-
+	// Global persistent flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.shipit.yaml)")
 
-	// Cobra also supports local flags, which will only run
-	// when this action is called directly.
-	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	// Logging flags - these are mutually exclusive
+	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
+	rootCmd.PersistentFlags().Bool("silent", false, "disable all logging output")
+	rootCmd.PersistentFlags().Bool("verbose", false, "enable verbose logging (info level and above)")
+
+	// Bind logging flags to viper
+	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
+	viper.BindPFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
+	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
+
+	// Set defaults
+	viper.SetDefault("debug", false)
+	viper.SetDefault("silent", false)
+	viper.SetDefault("verbose", false)
 }
 
 // initConfig reads in config file and ENV variables if set.
@@ -68,6 +76,30 @@ func initConfig() {
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		fmt.Fprintln(os.Stderr, "Using config file:", viper.ConfigFileUsed())
+		// Config file usage will be logged in initLogger
+	}
+}
+
+// initLogger initializes the logger based on the provided flags
+func initLogger() {
+	var logLevel logger.LogLevel
+
+	// Determine log level based on flags (in order of precedence)
+	switch {
+	case viper.GetBool("silent"):
+		logLevel = logger.SilentLevel
+	case viper.GetBool("debug"):
+		logLevel = logger.DebugLevel
+	case viper.GetBool("verbose"):
+		logLevel = logger.InfoLevel
+	default:
+		logLevel = logger.WarnLevel // Default to warn level
+	}
+
+	logger.Initialize(logLevel)
+
+	// Log the configuration file usage with our logger instead of fmt
+	if viper.ConfigFileUsed() != "" {
+		logger.Debug("Using config file", "file", viper.ConfigFileUsed())
 	}
 }

@@ -13,6 +13,12 @@ go build -o shipit
 ```bash
 # Show help
 ./shipit --help
+
+# Run with different log levels
+./shipit --debug      # Show all logs (debug, info, warn, error)
+./shipit --verbose    # Show info, warn, and error logs
+./shipit              # Default: show warn and error logs only
+./shipit --silent     # Suppress all logs except fatal errors
 ```
 
 ## Configuration
@@ -29,7 +35,14 @@ Create a `.shipit.yaml` file in your home directory or current working directory
 
 ### Environment Variables
 
-Set environment variables with the `SHIPIT_` prefix for any configuration options.
+Set environment variables with the `SHIPIT_` prefix for any configuration options:
+
+```bash
+# Logging levels
+export SHIPIT_DEBUG=true     # Enable debug logging
+export SHIPIT_VERBOSE=true   # Enable verbose logging  
+export SHIPIT_SILENT=true    # Enable silent mode
+```
 
 ### Command Line Flags
 
