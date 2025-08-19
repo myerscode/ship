@@ -10,6 +10,22 @@ import (
 	"shipit/internal/version"
 )
 
+// CommitConfig represents git commit configuration
+type CommitConfig struct {
+	UserName  string
+	UserEmail string
+	Message   string
+}
+
+// DefaultCommitConfig returns the default git commit configuration
+func DefaultCommitConfig() CommitConfig {
+	return CommitConfig{
+		UserName:  "ShipIt Bot",
+		UserEmail: "shipit@localhost",
+		Message:   "docs: update CHANGELOG.md",
+	}
+}
+
 // Repository represents a git repository
 type Repository struct {
 	Path string
@@ -250,4 +266,99 @@ func (r *Repository) GetAllTags() ([]*version.Version, error) {
 	})
 
 	return versions, nil
+}
+
+// GetCommitsUpToTag returns all commits up to the specified tag
+func (r *Repository) GetCommitsUpToTag(tag string) ([]Commit, error) {
+	cmd := exec.Command("git", "-C", r.Path, "log", tag, "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get commits up to tag %s: %w", tag, err)
+	}
+
+	if strings.TrimSpace(string(output)) == "" {
+		return []Commit{}, nil
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	commits := make([]Commit, 0, len(lines))
+
+	for _, line := range lines {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 4 {
+			commits = append(commits, Commit{
+				Hash:    parts[0],
+				Message: parts[1],
+				Author:  parts[2],
+				Date:    parts[3],
+			})
+		}
+	}
+
+	return commits, nil
+}
+
+// GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
+func (r *Repository) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
+	cmd := exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get commits between tags %s and %s: %w", fromTag, toTag, err)
+	}
+
+	if strings.TrimSpace(string(output)) == "" {
+		return []Commit{}, nil
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	commits := make([]Commit, 0, len(lines))
+
+	for _, line := range lines {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 4 {
+			commits = append(commits, Commit{
+				Hash:    parts[0],
+				Message: parts[1],
+				Author:  parts[2],
+				Date:    parts[3],
+			})
+		}
+	}
+
+	return commits, nil
+}
+
+// SetUserConfig sets the git user name and email for commits
+func (r *Repository) SetUserConfig(name, email string) error {
+	// Set user name
+	cmd := exec.Command("git", "-C", r.Path, "config", "user.name", name)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set git user name: %w", err)
+	}
+
+	// Set user email
+	cmd = exec.Command("git", "-C", r.Path, "config", "user.email", email)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set git user email: %w", err)
+	}
+
+	return nil
+}
+
+// AddFile adds a file to the git staging area
+func (r *Repository) AddFile(filename string) error {
+	cmd := exec.Command("git", "-C", r.Path, "add", filename)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to add file %s: %w", filename, err)
+	}
+	return nil
+}
+
+// Commit creates a git commit with the specified message
+func (r *Repository) Commit(message string) error {
+	cmd := exec.Command("git", "-C", r.Path, "commit", "-m", message)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to commit: %w", err)
+	}
+	return nil
 }
