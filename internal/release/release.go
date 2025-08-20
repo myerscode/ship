@@ -3,9 +3,9 @@ package release
 import (
 	"fmt"
 
-	"shipit/internal/services"
-	"shipit/internal/support/logger"
-	"shipit/internal/version"
+	"ship/internal/services"
+	"ship/internal/support/logger"
+	"ship/internal/version"
 )
 
 // ReleaseOptions contains all the options for a release operation

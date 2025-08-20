@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"shipit/internal/version"
+	"ship/internal/version"
 )
 
 // CommitConfig represents git commit configuration
@@ -20,8 +20,8 @@ type CommitConfig struct {
 // DefaultCommitConfig returns the default git commit configuration
 func DefaultCommitConfig() CommitConfig {
 	return CommitConfig{
-		UserName:  "ShipIt Bot",
-		UserEmail: "shipit@localhost",
+		UserName:  "Ship Bot",
+		UserEmail: "ship@localhost",
 		Message:   "docs: update CHANGELOG.md",
 	}
 }

@@ -3,7 +3,7 @@ package changelog
 import (
 	"testing"
 
-	"shipit/internal/git"
+	"ship/internal/git"
 
 	"github.com/stretchr/testify/assert"
 )

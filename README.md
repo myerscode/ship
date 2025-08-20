@@ -1,6 +1,6 @@
-# ShipIt CLI
+# Ship CLI
 
-A powerful CLI tool for automating software releases. ShipIt helps you bump versions, generate changelogs, and create releases based on conventional commit messages.
+A powerful CLI tool for automating software releases. Ship helps you bump versions, generate changelogs, and create releases based on conventional commit messages.
 
 ## Features
 
@@ -14,17 +14,17 @@ A powerful CLI tool for automating software releases. ShipIt helps you bump vers
 ## Quick Start
 
 ```bash
-# Install ShipIt
-go build -o shipit
+# Install Ship
+go build -o ship
 
 # Check what version would be bumped
-./shipit bump --dry-run
+./ship bump --dry-run
 
 # Create new version and push to remote
-./shipit bump --push
+./ship bump --push
 
 # Generate and commit changelog
-./shipit changelog --commit
+./ship changelog --commit
 ```
 
 ## Basic Usage
@@ -33,32 +33,32 @@ go build -o shipit
 
 ```bash
 # Automatic version bumping based on conventional commits
-shipit bump --dry-run          # Preview version bump
-shipit bump                    # Create version tag locally
-shipit bump --push             # Create and push to remote
+ship bump --dry-run          # Preview version bump
+ship bump                    # Create version tag locally
+ship bump --push             # Create and push to remote
 
 # Force specific version bumps
-shipit bump --force-bump --type major
-shipit bump --force-bump --type minor
-shipit bump --force-bump --type patch
+ship bump --force-bump --type major
+ship bump --force-bump --type minor
+ship bump --force-bump --type patch
 ```
 
 ### Changelog Generation
 
 ```bash
 # Generate or update CHANGELOG.md
-shipit changelog --dry-run     # Preview changelog
-shipit changelog               # Generate/update changelog
-shipit changelog --commit      # Generate and commit to git
+ship changelog --dry-run     # Preview changelog
+ship changelog               # Generate/update changelog
+ship changelog --commit      # Generate and commit to git
 
 # Advanced options
-shipit changelog --regenerate  # Rebuild entire changelog
-shipit changelog --output HISTORY.md  # Custom filename
+ship changelog --regenerate  # Rebuild entire changelog
+ship changelog --output HISTORY.md  # Custom filename
 ```
 
 ### How It Works
 
-ShipIt analyzes conventional commit messages to determine version bumps:
+Ship analyzes conventional commit messages to determine version bumps:
 
 - **`feat:`** → Minor version bump (1.0.0 → 1.1.0)
 - **`fix:`** → Patch version bump (1.0.0 → 1.0.1)  
@@ -86,19 +86,19 @@ ShipIt analyzes conventional commit messages to determine version bumps:
 
 ```bash
 # Basic configuration
-export SHIPIT_AUTO_APPROVE=true
-export SHIPIT_GIT_COMMIT_USER_NAME="Release Bot"
-export SHIPIT_GIT_COMMIT_USER_EMAIL="releases@company.com"
+export SHIP_AUTO_APPROVE=true
+export SHIP_GIT_COMMIT_USER_NAME="Release Bot"
+export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
 
 # Command-specific options
-export SHIPIT_PUSH=true              # Auto-push tags
-export SHIPIT_COMMIT=true            # Auto-commit changelogs
-export SHIPIT_OUTPUT=CHANGELOG.md    # Changelog filename
+export SHIP_PUSH=true              # Auto-push tags
+export SHIP_COMMIT=true            # Auto-commit changelogs
+export SHIP_OUTPUT=CHANGELOG.md    # Changelog filename
 ```
 
 ### Configuration File
 
-Create `.shipit.yaml` in your project or home directory:
+Create `.ship.yaml` in your project or home directory:
 
 ```yaml
 auto-approve: true
@@ -115,25 +115,25 @@ git_commit_message: "docs: update changelog [skip ci]"
 
 ```bash
 # 1. Preview what would happen
-shipit bump --dry-run --verbose
-shipit changelog --dry-run
+ship bump --dry-run --verbose
+ship changelog --dry-run
 
 # 2. Create release
-shipit bump --push --auto-approve
-shipit changelog --commit --auto-approve
+ship bump --push --auto-approve
+ship changelog --commit --auto-approve
 ```
 
 ## Development
 
 ```bash
 # Build the binary
-go build -o shipit
+go build -o ship
 
 # Run tests
 go test ./...
 
 # Test with dry-run
-./shipit --directory /path/to/test-repo bump --dry-run
+./ship --directory /path/to/test-repo bump --dry-run
 ```
 
 ## Contributing

@@ -3,9 +3,9 @@ package services
 import (
 	"fmt"
 
-	"shipit/internal/git"
-	"shipit/internal/support/logger"
-	"shipit/internal/version"
+	"ship/internal/git"
+	"ship/internal/support/logger"
+	"ship/internal/version"
 )
 
 // RepositoryService provides common repository operations

@@ -1,9 +1,9 @@
 package services
 
 import (
-	"shipit/internal/git"
-	"shipit/internal/support/logger"
-	"shipit/internal/version"
+	"ship/internal/git"
+	"ship/internal/support/logger"
+	"ship/internal/version"
 )
 
 // VersionService provides version calculation operations

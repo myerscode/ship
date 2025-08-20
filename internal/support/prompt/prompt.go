@@ -1,7 +1,7 @@
 package prompt
 
 import (
-	"shipit/internal/support/logger"
+	"ship/internal/support/logger"
 )
 
 // Confirm prompts the user for confirmation unless auto-approve is enabled

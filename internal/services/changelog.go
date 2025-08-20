@@ -5,10 +5,10 @@ import (
 	"os"
 	"strings"
 
-	"shipit/internal/changelog"
-	"shipit/internal/git"
-	"shipit/internal/support/logger"
-	"shipit/internal/version"
+	"ship/internal/changelog"
+	"ship/internal/git"
+	"ship/internal/support/logger"
+	"ship/internal/version"
 )
 
 // ChangelogService provides changelog operations

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"shipit/internal/git"
+	"ship/internal/git"
 )
 
 // FormatMarkdown formats changelog entries as markdown

@@ -4,9 +4,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"shipit/internal/git"
-	"shipit/internal/services"
-	"shipit/internal/support/logger"
+	"ship/internal/git"
+	"ship/internal/services"
+	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -34,31 +34,31 @@ Behavior:
 
 Examples:
   # Generate or update changelog
-  shipit changelog
+  ship changelog
 
   # Preview what would be generated without writing
-  shipit changelog --dry-run
+  ship changelog --dry-run
 
   # Generate changelog for a different repository
-  shipit changelog --directory /path/to/repo
+  ship changelog --directory /path/to/repo
 
   # Force regeneration of entire changelog
-  shipit changelog --regenerate
+  ship changelog --regenerate
 
   # Specify custom changelog file location
-  shipit changelog --output HISTORY.md
+  ship changelog --output HISTORY.md
 
 Configuration via environment variables:
-  SHIPIT_OUTPUT=HISTORY.md      # Custom changelog filename
-  SHIPIT_REGENERATE=true        # Force full regeneration
-  SHIPIT_DRY_RUN=true          # Preview without writing
-  SHIPIT_AUTO_APPROVE=true     # Skip confirmation prompts
-  SHIPIT_COMMIT=true           # Automatically commit changelog to git
+  SHIP_OUTPUT=HISTORY.md      # Custom changelog filename
+  SHIP_REGENERATE=true        # Force full regeneration
+  SHIP_DRY_RUN=true          # Preview without writing
+  SHIP_AUTO_APPROVE=true     # Skip confirmation prompts
+  SHIP_COMMIT=true           # Automatically commit changelog to git
   
 Git commit configuration:
-  SHIPIT_GIT_COMMIT_USER_NAME="Bot Name"           # Git commit author name
-  SHIPIT_GIT_COMMIT_USER_EMAIL="bot@example.com"  # Git commit author email
-  SHIPIT_GIT_COMMIT_MESSAGE="Custom message"      # Git commit message`,
+  SHIP_GIT_COMMIT_USER_NAME="Bot Name"           # Git commit author name
+  SHIP_GIT_COMMIT_USER_EMAIL="bot@example.com"  # Git commit author email
+  SHIP_GIT_COMMIT_MESSAGE="Custom message"      # Git commit message`,
 	Run: runChangelog,
 }
 

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"shipit/internal/git"
-	"shipit/internal/version"
+	"ship/internal/git"
+	"ship/internal/version"
 )
 
 // ChangelogEntry represents a single changelog entry

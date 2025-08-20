@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"shipit/internal/git"
-	"shipit/internal/version"
+	"ship/internal/git"
+	"ship/internal/version"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

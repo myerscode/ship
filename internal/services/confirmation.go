@@ -3,8 +3,8 @@ package services
 import (
 	"fmt"
 
-	"shipit/internal/support/logger"
-	"shipit/internal/support/prompt"
+	"ship/internal/support/logger"
+	"ship/internal/support/prompt"
 )
 
 // ConfirmationService handles user confirmations and dry-run logic

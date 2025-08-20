@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"os"
-	"shipit/internal/support/logger"
+	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -12,9 +12,9 @@ var cfgFile string
 
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
-	Use:   "shipit",
-	Short: "ShipIt - A powerful CLI tool for shipping applications",
-	Long: `ShipIt is a CLI application built with Cobra and Viper that helps you
+	Use:   "ship",
+	Short: "Ship - A powerful CLI tool for shipping applications",
+	Long: `Ship is a CLI application built with Cobra and Viper that helps you
 ship your applications with ease. Configure it via environment variables,
 config files, or command line flags.`,
 	// Uncomment the following line if your bare application
@@ -35,7 +35,7 @@ func init() {
 	cobra.OnInitialize(initConfig, initLogger)
 
 	// Global persistent flags
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.shipit.yaml)")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.ship.yaml)")
 
 	// Logging flags - these are mutually exclusive
 	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
@@ -74,15 +74,15 @@ func initConfig() {
 		home, err := os.UserHomeDir()
 		cobra.CheckErr(err)
 
-		// Search config in home directory with name ".shipit" (without extension).
+		// Search config in home directory with name ".ship" (without extension).
 		viper.AddConfigPath(home)
 		viper.AddConfigPath(".")
 		viper.SetConfigType("yaml")
-		viper.SetConfigName(".shipit")
+		viper.SetConfigName(".ship")
 	}
 
 	// Set environment variable prefix
-	viper.SetEnvPrefix("SHIPIT")
+	viper.SetEnvPrefix("SHIP")
 	viper.AutomaticEnv() // read in environment variables that match
 
 	// If a config file is found, read it in.

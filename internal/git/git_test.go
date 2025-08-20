@@ -3,7 +3,7 @@ package git
 import (
 	"testing"
 
-	"shipit/internal/version"
+	"ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/stretchr/testify/assert"

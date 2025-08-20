@@ -1,5 +1,5 @@
-# ShipIt Configuration File
-# This file can be placed in your home directory (~/.shipit.yaml) or project root (.shipit.yaml)
+# Ship Configuration File
+# This file can be placed in your home directory (~/.ship.yaml) or project root (.ship.yaml)
 # Project-level configs take precedence over global configs
 
 # Global Settings
@@ -24,8 +24,8 @@ commit: false             # Automatically commit the changelog file to git (chan
 release-commit: false     # Create a separate empty release commit and tag it (default: tag the changelog commit)
 
 # Git Commit Configuration
-git-commit-user-name: "ShipIt Bot"           # Git commit author name
-git-commit-user-email: "shipit@localhost"   # Git commit author email
+git-commit-user-name: "Ship Bot"           # Git commit author name
+git-commit-user-email: "ship@localhost"   # Git commit author email
 git-commit-message: "docs: update CHANGELOG.md"  # Git commit message (for changelog command)
 
 # Example configurations for different workflows:

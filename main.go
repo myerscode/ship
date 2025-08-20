@@ -1,6 +1,6 @@
 package main
 
-import "shipit/cmd"
+import "ship/cmd"
 
 func main() {
 	cmd.Execute()

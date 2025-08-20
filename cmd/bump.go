@@ -3,9 +3,9 @@ package cmd
 import (
 	"os"
 
-	"shipit/internal/services"
-	"shipit/internal/support/logger"
-	"shipit/internal/version"
+	"ship/internal/services"
+	"ship/internal/support/logger"
+	"ship/internal/version"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -24,28 +24,28 @@ since the last tag. It analyzes commit history to determine the appropriate vers
 
 Examples:
   # Analyze commits and show what version would be bumped to
-  shipit bump --dry-run
+  ship bump --dry-run
 
   # Bump version and create tag locally
-  shipit bump
+  ship bump
 
   # Bump version, create tag, and push to remote
-  shipit bump --push
+  ship bump --push
 
   # Force a version bump regardless of commits (defaults to patch)
-  shipit bump --force-bump
+  ship bump --force-bump
   
   # Force a specific bump type
-  shipit bump --force-bump --type major
-  shipit bump --force-bump --type minor  
-  shipit bump --force-bump --type patch
+  ship bump --force-bump --type major
+  ship bump --force-bump --type minor  
+  ship bump --force-bump --type patch
 
 Configuration via environment variables:
-  SHIPIT_PUSH=true          # Auto-push tags to remote
-  SHIPIT_DRY_RUN=true       # Show what would happen without making changes
-  SHIPIT_AUTO_APPROVE=true  # Skip confirmation prompts
-  SHIPIT_FORCE_BUMP=true    # Force version bump regardless of commits
-  SHIPIT_TYPE=major         # Specify bump type when forcing`,
+  SHIP_PUSH=true          # Auto-push tags to remote
+  SHIP_DRY_RUN=true       # Show what would happen without making changes
+  SHIP_AUTO_APPROVE=true  # Skip confirmation prompts
+  SHIP_FORCE_BUMP=true    # Force version bump regardless of commits
+  SHIP_TYPE=major         # Specify bump type when forcing`,
 	Run: runBump,
 }
 

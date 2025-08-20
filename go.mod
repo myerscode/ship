@@ -1,4 +1,4 @@
-module shipit
+module ship
 
 go 1.25.0
 

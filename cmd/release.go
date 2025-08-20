@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"shipit/internal/release"
-	"shipit/internal/support/logger"
+	"ship/internal/release"
+	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -27,16 +27,16 @@ The release process:
 
 Examples:
   # Preview complete release process
-  shipit release --dry-run
+  ship release --dry-run
 
   # Create complete release locally
-  shipit release
+  ship release
 
   # Create and push complete release
-  shipit release --push --auto-approve
+  ship release --push --auto-approve
 
   # Force a specific version bump
-  shipit release --force-bump --type minor`,
+  ship release --force-bump --type minor`,
 	Run: runRelease,
 }
 
