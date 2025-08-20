@@ -1,0 +1,52 @@
+# ShipIt Configuration File
+# This file can be placed in your home directory (~/.shipit.yaml) or project root (.shipit.yaml)
+# Project-level configs take precedence over global configs
+
+# Global Settings
+debug: false              # Enable debug logging (shows all log levels)
+silent: false             # Disable all logging output
+verbose: false            # Enable verbose logging (info level and above)
+dry-run: false            # Show what would happen without making changes
+directory: "."            # Path to the git repository
+auto-approve: false       # Automatically approve all prompts without asking for confirmation
+
+# Version Bump Settings
+push: false               # Push the new tag to remote repository after creating it
+force-bump: false         # Force a version bump regardless of conventional commits
+type: "patch"             # Specify bump type when using force-bump (major, minor, patch)
+
+# Changelog Settings
+output: "CHANGELOG.md"    # Output file for the changelog
+regenerate: false         # Regenerate the entire changelog from all tags
+commit: false             # Automatically commit the changelog file to git (changelog command only)
+
+# Release Settings
+release-commit: false     # Create a separate empty release commit and tag it (default: tag the changelog commit)
+
+# Git Commit Configuration
+git-commit-user-name: "ShipIt Bot"           # Git commit author name
+git-commit-user-email: "shipit@localhost"   # Git commit author email
+git-commit-message: "docs: update CHANGELOG.md"  # Git commit message (for changelog command)
+
+# Example configurations for different workflows:
+
+# Minimal automated release workflow:
+# auto-approve: true
+# push: true
+# release-commit: true
+
+# Conservative workflow (manual approval, no push):
+# auto-approve: false
+# push: false
+# release-commit: false
+
+# Team workflow with custom git config:
+# git-commit-user-name: "Release Bot"
+# git-commit-user-email: "releases@yourcompany.com"
+# auto-approve: true
+# push: true
+# release-commit: true
+
+# Development workflow (always dry-run first):
+# dry-run: true
+# verbose: true
