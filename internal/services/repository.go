@@ -106,3 +106,18 @@ func (rs *RepositoryService) CommitFile(filename, userName, userEmail, message s
 
 	return nil
 }
+
+// CommitEmpty creates an empty commit with the specified configuration
+func (rs *RepositoryService) CommitEmpty(userName, userEmail, message string) error {
+	// Configure git user for this commit
+	if err := rs.repo.SetUserConfig(userName, userEmail); err != nil {
+		return fmt.Errorf("failed to set git user config: %w", err)
+	}
+
+	// Create empty commit
+	if err := rs.repo.CommitEmpty(message); err != nil {
+		return fmt.Errorf("failed to create empty commit: %w", err)
+	}
+
+	return nil
+}

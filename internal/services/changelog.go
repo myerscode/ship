@@ -8,6 +8,7 @@ import (
 	"shipit/internal/changelog"
 	"shipit/internal/git"
 	"shipit/internal/support/logger"
+	"shipit/internal/version"
 )
 
 // ChangelogService provides changelog operations
@@ -93,6 +94,30 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation) (string, err
 	return content, nil
 }
 
+// GeneratePreviewForUpcomingVersion generates a preview for an upcoming version
+func (cs *ChangelogService) GeneratePreviewForUpcomingVersion(op *ChangelogOperation, upcomingVersion *version.Version) (string, error) {
+	var content string
+
+	if op.Type == "update" {
+		// Generate entry for upcoming version for preview
+		upcomingEntry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+		if err != nil {
+			return "", fmt.Errorf("failed to generate upcoming entry for preview: %w", err)
+		}
+		// For update operations, show preview of what the updated file would look like
+		var err2 error
+		content, err2 = cs.previewUpdatedChangelog(op.OutputPath, *upcomingEntry)
+		if err2 != nil {
+			return "", fmt.Errorf("failed to generate preview: %w", err2)
+		}
+	} else {
+		// For create/regenerate operations, show the generated content
+		content = changelog.FormatMarkdown(op.Entries)
+	}
+
+	return content, nil
+}
+
 // ExecuteOperation executes the changelog operation
 func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation) error {
 	if op.Type == "update" {
@@ -103,6 +128,30 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation) error {
 		}
 
 		_, err = cs.updateExistingChangelog(op.OutputPath, *latestEntry)
+		if err != nil {
+			return fmt.Errorf("failed to update existing changelog: %w", err)
+		}
+	} else {
+		// Handle create/regenerate operations
+		if err := changelog.WriteChangelog(op.OutputPath, op.Entries); err != nil {
+			return fmt.Errorf("failed to write changelog: %w", err)
+		}
+	}
+
+	logger.Success("Changelog updated successfully", "file", op.OutputPath)
+	return nil
+}
+
+// ExecuteOperationForUpcomingVersion executes the changelog operation for an upcoming version
+func (cs *ChangelogService) ExecuteOperationForUpcomingVersion(op *ChangelogOperation, upcomingVersion *version.Version) error {
+	if op.Type == "update" {
+		// Handle update operation for upcoming version
+		upcomingEntry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+		if err != nil {
+			return fmt.Errorf("failed to generate entry for upcoming version: %w", err)
+		}
+
+		_, err = cs.updateExistingChangelog(op.OutputPath, *upcomingEntry)
 		if err != nil {
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}

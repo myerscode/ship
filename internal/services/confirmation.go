@@ -63,15 +63,13 @@ func (cs *ConfirmationService) ConfirmChangelogAction(operation, outputPath stri
 func (cs *ConfirmationService) ConfirmReleaseAction(currentVersion, newVersion string, push, commit bool, outputPath string, autoApprove bool) bool {
 	var details []string
 	details = append(details, fmt.Sprintf("Bump version: %s → %s", currentVersion, newVersion))
+	details = append(details, fmt.Sprintf("Update changelog: %s", outputPath))
+	details = append(details, "Commit changelog to git")
+	details = append(details, "Create empty release commit")
+	details = append(details, fmt.Sprintf("Tag release commit: %s", newVersion))
 
 	if push {
-		details = append(details, "Push version tag to remote")
-	}
-
-	details = append(details, fmt.Sprintf("Update changelog: %s", outputPath))
-
-	if commit {
-		details = append(details, "Commit changelog to git")
+		details = append(details, "Push tag to remote")
 	}
 
 	return cs.ConfirmAction("Ready to create release", details, autoApprove)

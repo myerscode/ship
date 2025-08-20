@@ -362,3 +362,12 @@ func (r *Repository) Commit(message string) error {
 	}
 	return nil
 }
+
+// CommitEmpty creates an empty git commit with the specified message
+func (r *Repository) CommitEmpty(message string) error {
+	cmd := exec.Command("git", "-C", r.Path, "commit", "--allow-empty", "-m", message)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to create empty commit: %w", err)
+	}
+	return nil
+}

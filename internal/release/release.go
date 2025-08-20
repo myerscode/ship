@@ -1,7 +1,10 @@
 package release
 
 import (
+	"fmt"
+
 	"shipit/internal/services"
+	"shipit/internal/support/logger"
 	"shipit/internal/version"
 )
 
@@ -46,9 +49,6 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 
 	// Determine new version
 	newVersion := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType)
-	if newVersion == nil {
-		return nil, err
-	}
 
 	result := &ReleaseResult{
 		CurrentVersion: currentVersion,
@@ -56,9 +56,14 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		ChangelogPath:  opts.Output,
 	}
 
-	// If this is a dry run, return early
+	// If this is a dry run, return early (even if no changes)
 	if opts.DryRun {
 		return result, nil
+	}
+
+	// For actual release, fail if no changes and not force-bump
+	if newVersion == nil {
+		return nil, fmt.Errorf("no changes found since last tag. Use --force-bump to create a release anyway")
 	}
 
 	// Check if repository is clean
@@ -66,37 +71,49 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	// Confirm the release action
+	// Confirm the release action (release always commits changelog)
 	if !confirmationService.ConfirmReleaseAction(
 		currentVersion.StringWithPrefix(),
 		newVersion.StringWithPrefix(),
 		opts.Push,
-		opts.Commit,
+		true, // Always commit in release
 		opts.Output,
 		opts.AutoApprove,
 	) {
 		return result, nil
 	}
 
-	// Update changelog first
+	// Update changelog for the new version
 	operation, err := changelogService.DetermineOperation(opts.Output, opts.Regenerate)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := changelogService.ExecuteOperation(operation); err != nil {
+	if err := changelogService.ExecuteOperationForUpcomingVersion(operation, newVersion); err != nil {
 		return nil, err
 	}
 	result.ChangelogUpdated = true
 
-	// Commit changelog if requested
-	if opts.Commit {
-		if err := repoService.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, opts.GitMessage); err != nil {
-			return nil, err
-		}
+	// Always commit the changelog in release mode
+	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
+	logger.Info("Committing changelog", "file", opts.Output)
+	if err := repoService.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
+		return nil, err
 	}
 
-	// Create the tag
+	// Create an empty release commit
+	releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
+	if opts.GitMessage != "" {
+		releaseCommitMessage = opts.GitMessage
+	}
+
+	logger.Info("Creating release commit", "message", releaseCommitMessage)
+	if err := repoService.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
+		return nil, err
+	}
+
+	// Create the tag on the release commit
+	logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
 	if err := repoService.CreateTag(newVersion); err != nil {
 		return nil, err
 	}
