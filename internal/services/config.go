@@ -1,0 +1,93 @@
+package services
+
+import "github.com/spf13/viper"
+
+// CommonConfig contains configuration options common to all commands
+type CommonConfig struct {
+	Directory   string
+	DryRun      bool
+	AutoApprove bool
+}
+
+// BumpConfig contains configuration specific to bump operations
+type BumpConfig struct {
+	CommonConfig
+	Push      bool
+	ForceBump bool
+	BumpType  string
+}
+
+// ChangelogConfig contains configuration specific to changelog operations
+type ChangelogConfig struct {
+	CommonConfig
+	Output           string
+	Regenerate       bool
+	Commit           bool
+	GitUserName      string
+	GitUserEmail     string
+	GitCommitMessage string
+}
+
+// ReleaseConfig contains configuration for release operations (combines bump + changelog)
+type ReleaseConfig struct {
+	CommonConfig
+	// Bump options
+	Push      bool
+	ForceBump bool
+	BumpType  string
+	// Changelog options
+	Output           string
+	Regenerate       bool
+	Commit           bool
+	GitUserName      string
+	GitUserEmail     string
+	GitCommitMessage string
+}
+
+// GetCommonConfig extracts common configuration from viper
+func GetCommonConfig() CommonConfig {
+	return CommonConfig{
+		Directory:   viper.GetString("directory"),
+		DryRun:      viper.GetBool("dry-run"),
+		AutoApprove: viper.GetBool("auto-approve"),
+	}
+}
+
+// GetBumpConfig extracts bump-specific configuration from viper
+func GetBumpConfig() BumpConfig {
+	return BumpConfig{
+		CommonConfig: GetCommonConfig(),
+		Push:         viper.GetBool("push"),
+		ForceBump:    viper.GetBool("force-bump"),
+		BumpType:     viper.GetString("type"),
+	}
+}
+
+// GetChangelogConfig extracts changelog-specific configuration from viper
+func GetChangelogConfig() ChangelogConfig {
+	return ChangelogConfig{
+		CommonConfig:     GetCommonConfig(),
+		Output:           viper.GetString("output"),
+		Regenerate:       viper.GetBool("regenerate"),
+		Commit:           viper.GetBool("commit"),
+		GitUserName:      viper.GetString("git-commit-user-name"),
+		GitUserEmail:     viper.GetString("git-commit-user-email"),
+		GitCommitMessage: viper.GetString("git-commit-message"),
+	}
+}
+
+// GetReleaseConfig extracts release-specific configuration from viper
+func GetReleaseConfig() ReleaseConfig {
+	return ReleaseConfig{
+		CommonConfig:     GetCommonConfig(),
+		Push:             viper.GetBool("push"),
+		ForceBump:        viper.GetBool("force-bump"),
+		BumpType:         viper.GetString("type"),
+		Output:           viper.GetString("output"),
+		Regenerate:       viper.GetBool("regenerate"),
+		Commit:           viper.GetBool("commit"),
+		GitUserName:      viper.GetString("git-commit-user-name"),
+		GitUserEmail:     viper.GetString("git-commit-user-email"),
+		GitCommitMessage: viper.GetString("git-commit-message"),
+	}
+}

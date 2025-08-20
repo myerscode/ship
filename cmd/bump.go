@@ -1,12 +1,10 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"shipit/internal/git"
+	"shipit/internal/services"
 	"shipit/internal/support/logger"
-	"shipit/internal/support/prompt"
 	"shipit/internal/version"
 
 	"github.com/spf13/cobra"
@@ -71,50 +69,33 @@ func init() {
 }
 
 func runBump(cmd *cobra.Command, args []string) {
-	// Get configuration values
-	dryRun := viper.GetBool("dry-run")
-	push := viper.GetBool("push")
-	forceBump := viper.GetBool("force-bump")
-	bumpType := viper.GetString("type")
-	directory := viper.GetString("directory")
-	autoApprove := viper.GetBool("auto-approve")
+	// Get configuration
+	config := services.GetBumpConfig()
 
-	logger.Info("Starting version bump analysis", "directory", directory, "dry-run", dryRun)
+	logger.Info("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
 
-	// Initialize git repository
-	repo := git.NewRepository(directory)
+	// Initialize services
+	repoService := services.NewRepositoryService(config.Directory)
+	versionService := services.NewVersionService(repoService.Repository())
+	confirmationService := services.NewConfirmationService()
 
 	// Check if repository is clean (unless dry-run)
-	if !dryRun {
-		clean, err := repo.IsClean()
-		if err != nil {
-			logger.Error("Failed to check repository status", "error", err)
-			os.Exit(1)
-		}
-		if !clean {
-			logger.Error("Repository has uncommitted changes. Please commit or stash changes before bumping version.")
+	if !config.DryRun {
+		if err := repoService.ValidateClean(); err != nil {
+			logger.Error("Repository validation failed", "error", err)
 			os.Exit(1)
 		}
 	}
 
 	// Get current version
-	currentVersion, err := repo.GetLatestTag()
+	currentVersion, err := repoService.GetCurrentVersion()
 	if err != nil {
-		logger.Warn("No existing version tags found, starting from v0.0.0", "error", err)
-		currentVersion = version.New(0, 0, 0)
-	} else {
-		logger.Info("Current version", "version", currentVersion.StringWithPrefix())
+		logger.Error("Failed to get current version", "error", err)
+		os.Exit(1)
 	}
 
 	// Determine new version
-	var newVersion *version.Version
-	if forceBump {
-		newVersion = calculateForcedBump(currentVersion, bumpType)
-	} else {
-		// Analyze commits to determine bump type
-		newVersion = calculateAutomaticBump(repo, currentVersion)
-	}
-
+	newVersion := versionService.CalculateNewVersion(currentVersion, config.ForceBump, config.BumpType)
 	if newVersion == nil {
 		logger.Error("Failed to determine new version")
 		os.Exit(1)
@@ -125,105 +106,34 @@ func runBump(cmd *cobra.Command, args []string) {
 		"from", currentVersion.StringWithPrefix(),
 		"to", newVersion.StringWithPrefix())
 
-	if dryRun {
-		logger.Success("Dry run complete - no changes made")
+	// Handle dry-run
+	if confirmationService.HandleDryRun(config.DryRun, "Dry run complete - no changes made") {
 		return
 	}
 
 	// Confirm the action before proceeding
 	tagName := newVersion.StringWithPrefix()
-	var confirmDetails []string
-	confirmDetails = append(confirmDetails, fmt.Sprintf("Create tag: %s", tagName))
-	if push {
-		confirmDetails = append(confirmDetails, "Push tag to remote repository")
-	}
-
-	if !prompt.ConfirmWithDetails("Ready to bump version", confirmDetails, autoApprove) {
+	if !confirmationService.ConfirmBumpAction(tagName, config.Push, config.AutoApprove) {
 		logger.Info("Version bump cancelled by user")
 		return
 	}
 
-	// Create the new tag
-	tagMessage := fmt.Sprintf("Release %s", tagName)
-
+	// Create the tag
 	logger.Info("Creating tag", "tag", tagName)
-	if err := repo.CreateTag(tagName, tagMessage); err != nil {
+	if err := repoService.CreateTag(newVersion); err != nil {
 		logger.Error("Failed to create tag", "tag", tagName, "error", err)
 		os.Exit(1)
 	}
 
 	logger.Success("Tag created successfully", "tag", tagName)
 
-	// Push tag if requested
-	if push {
+	// Push the tag if requested
+	if config.Push {
 		logger.Info("Pushing tag to remote", "tag", tagName)
-		if err := repo.PushTag(tagName); err != nil {
+		if err := repoService.PushTag(newVersion); err != nil {
 			logger.Error("Failed to push tag", "tag", tagName, "error", err)
 			os.Exit(1)
 		}
 		logger.Success("Tag pushed successfully", "tag", tagName)
 	}
-}
-
-func calculateForcedBump(currentVersion *version.Version, bumpType string) *version.Version {
-	logger.Debug("Using forced bump type", "type", bumpType)
-
-	switch bumpType {
-	case "major":
-		return currentVersion.Bump(version.BumpMajor)
-	case "minor":
-		return currentVersion.Bump(version.BumpMinor)
-	case "patch":
-		return currentVersion.Bump(version.BumpPatch)
-	default:
-		logger.Error("Invalid bump type. Must be one of: major, minor, patch", "provided", bumpType)
-		return nil
-	}
-}
-
-func calculateAutomaticBump(repo *git.Repository, currentVersion *version.Version) *version.Version {
-	logger.Debug("Analyzing commits for automatic bump type determination")
-
-	// Get commits since last tag
-	var commits []git.Commit
-	var err error
-
-	if currentVersion.Major == 0 && currentVersion.Minor == 0 && currentVersion.Patch == 0 {
-		// No previous tags, get all commits
-		commits, err = repo.GetCommitsSinceTag("")
-	} else {
-		// Get commits since last tag
-		commits, err = repo.GetCommitsSinceTag(currentVersion.StringWithPrefix())
-	}
-
-	if err != nil {
-		logger.Error("Failed to get commits", "error", err)
-		return nil
-	}
-
-	if len(commits) == 0 {
-		logger.Warn("No new commits found since last tag")
-		return currentVersion
-	}
-
-	logger.Info("Analyzing commits", "count", len(commits))
-
-	// Parse conventional commits
-	var conventionalCommits []git.ConventionalCommit
-	for _, commit := range commits {
-		conventionalCommit := git.ParseConventionalCommit(commit)
-		conventionalCommits = append(conventionalCommits, *conventionalCommit)
-
-		logger.Debug("Parsed commit",
-			"hash", commit.Hash[:8],
-			"type", conventionalCommit.Type,
-			"breaking", conventionalCommit.Breaking,
-			"message", commit.Message)
-	}
-
-	// Determine bump type
-	bumpType := git.DetermineBumpType(conventionalCommits)
-	logger.Info("Determined bump type", "type", bumpType)
-
-	return currentVersion.Bump(bumpType)
 }
