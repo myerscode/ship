@@ -69,9 +69,9 @@ func runRelease(cmd *cobra.Command, args []string) {
 
 	if opts.DryRun {
 		// Show what would happen
-		fmt.Println("\n" + strings.Repeat("=", 60))
-		fmt.Println("RELEASE PREVIEW")
-		fmt.Println(strings.Repeat("=", 60))
+		logger.Print("\n" + strings.Repeat("=", 60))
+		logger.Print("RELEASE PREVIEW")
+		logger.Print(strings.Repeat("=", 60))
 
 		result, err := release.ExecuteRelease(opts)
 		if err != nil {
@@ -79,26 +79,26 @@ func runRelease(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		fmt.Printf("Current version: %s\n", result.CurrentVersion.StringWithPrefix())
-		fmt.Printf("New version:     %s\n", result.NewVersion.StringWithPrefix())
+		logger.Print(fmt.Sprintf("Current version: %s", result.CurrentVersion.StringWithPrefix()))
+		logger.Print(fmt.Sprintf("New version:     %s", result.NewVersion.StringWithPrefix()))
 
 		// Check if there are any changes to release
 		if result.CurrentVersion.String() == result.NewVersion.String() {
-			fmt.Println("\nNo changes found since last tag.")
-			fmt.Println("Use --force-bump to create a release anyway.")
+			logger.Print("\nNo changes found since last tag.")
+			logger.Print("Use --force-bump to create a release anyway.")
 		} else {
-			fmt.Println("\nActions that would be performed:")
-			fmt.Printf("1. Update changelog: %s\n", result.ChangelogPath)
+			logger.Print("\nActions that would be performed:")
+			logger.Print(fmt.Sprintf("1. Update changelog: %s", result.ChangelogPath))
 			if opts.Commit {
-				fmt.Println("2. Commit changelog to git")
+				logger.Print("2. Commit changelog to git")
 			}
-			fmt.Printf("3. Create version tag: %s\n", result.NewVersion.StringWithPrefix())
+			logger.Print(fmt.Sprintf("3. Create version tag: %s", result.NewVersion.StringWithPrefix()))
 			if opts.Push {
-				fmt.Println("4. Push tag to remote")
+				logger.Print("4. Push tag to remote")
 			}
 		}
 
-		fmt.Println(strings.Repeat("=", 60))
+		logger.Print(strings.Repeat("=", 60))
 		logger.Info("Dry run complete - no changes made")
 		return
 	}

@@ -32,7 +32,7 @@ func (cs *ConfirmationService) HandleDryRun(dryRun bool, message string) bool {
 // LogDryRunPreview logs a dry-run preview message
 func (cs *ConfirmationService) LogDryRunPreview(content string) {
 	logger.Info("Dry run - showing generated content:")
-	fmt.Println(content)
+	logger.Print(content)
 }
 
 // ConfirmBumpAction creates a confirmation for version bump operations
