@@ -10,18 +10,19 @@ import (
 
 // ReleaseOptions contains all the options for a release operation
 type ReleaseOptions struct {
-	Directory    string
-	Push         bool
-	ForceBump    bool
-	BumpType     string
-	Output       string
-	Regenerate   bool
-	Commit       bool
-	AutoApprove  bool
-	DryRun       bool
-	GitUserName  string
-	GitUserEmail string
-	GitMessage   string
+	Directory     string
+	Push          bool
+	ForceBump     bool
+	BumpType      string
+	Output        string
+	Regenerate    bool
+	Commit        bool
+	AutoApprove   bool
+	DryRun        bool
+	GitUserName   string
+	GitUserEmail  string
+	GitMessage    string
+	ReleaseCommit bool
 }
 
 // ReleaseResult contains the results of a release operation
@@ -78,6 +79,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		opts.Push,
 		true, // Always commit in release
 		opts.Output,
+		opts.ReleaseCommit,
 		opts.AutoApprove,
 	) {
 		return result, nil
@@ -101,21 +103,29 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	// Create an empty release commit
-	releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
-	if opts.GitMessage != "" {
-		releaseCommitMessage = opts.GitMessage
-	}
+	if opts.ReleaseCommit {
+		// Create an empty release commit and tag it
+		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
+		if opts.GitMessage != "" {
+			releaseCommitMessage = opts.GitMessage
+		}
 
-	logger.Info("Creating release commit", "message", releaseCommitMessage)
-	if err := repoService.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
-		return nil, err
-	}
+		logger.Info("Creating release commit", "message", releaseCommitMessage)
+		if err := repoService.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
+			return nil, err
+		}
 
-	// Create the tag on the release commit
-	logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
-	if err := repoService.CreateTag(newVersion); err != nil {
-		return nil, err
+		// Create the tag on the release commit
+		logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
+		if err := repoService.CreateTag(newVersion); err != nil {
+			return nil, err
+		}
+	} else {
+		// Tag the changelog commit directly
+		logger.Info("Creating tag on changelog commit", "tag", newVersion.StringWithPrefix())
+		if err := repoService.CreateTag(newVersion); err != nil {
+			return nil, err
+		}
 	}
 	result.TagCreated = true
 

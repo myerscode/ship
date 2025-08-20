@@ -22,9 +22,8 @@ The release process:
 1. Analyzes commits since last tag to determine new version
 2. Updates CHANGELOG.md with changes for the new version
 3. Commits the changelog changes
-4. Creates an empty release commit
-5. Tags the release commit with the new version
-6. Optionally pushes the tag to remote (with --push)
+4. Tags the changelog commit (default) OR creates empty release commit and tags it (with --release-commit)
+5. Optionally pushes the tag to remote (with --push)
 
 Examples:
   # Preview complete release process
@@ -58,6 +57,12 @@ func init() {
 			releaseCmd.Flags().AddFlag(flag)
 		}
 	})
+
+	// Add release-specific flags
+	releaseCmd.Flags().Bool("release-commit", false, "create a separate empty release commit and tag it (default: tag the changelog commit)")
+
+	// Bind release-specific flags
+	viper.BindPFlag("release-commit", releaseCmd.Flags().Lookup("release-commit"))
 }
 
 // getCustomGitMessage returns the git commit message only if explicitly set by user
@@ -76,18 +81,19 @@ func getCustomGitMessage() string {
 func runRelease(cmd *cobra.Command, args []string) {
 	// Collect all options from viper
 	opts := release.ReleaseOptions{
-		Directory:    viper.GetString("directory"),
-		Push:         viper.GetBool("push"),
-		ForceBump:    viper.GetBool("force-bump"),
-		BumpType:     viper.GetString("type"),
-		Output:       viper.GetString("output"),
-		Regenerate:   viper.GetBool("regenerate"),
-		Commit:       true, // Release always commits
-		AutoApprove:  viper.GetBool("auto-approve"),
-		DryRun:       viper.GetBool("dry-run"),
-		GitUserName:  viper.GetString("git-commit-user-name"),
-		GitUserEmail: viper.GetString("git-commit-user-email"),
-		GitMessage:   getCustomGitMessage(),
+		Directory:     viper.GetString("directory"),
+		Push:          viper.GetBool("push"),
+		ForceBump:     viper.GetBool("force-bump"),
+		BumpType:      viper.GetString("type"),
+		Output:        viper.GetString("output"),
+		Regenerate:    viper.GetBool("regenerate"),
+		Commit:        true, // Release always commits
+		AutoApprove:   viper.GetBool("auto-approve"),
+		DryRun:        viper.GetBool("dry-run"),
+		GitUserName:   viper.GetString("git-commit-user-name"),
+		GitUserEmail:  viper.GetString("git-commit-user-email"),
+		GitMessage:    getCustomGitMessage(),
+		ReleaseCommit: viper.GetBool("release-commit"),
 	}
 
 	logger.Info("Starting release process")
@@ -116,10 +122,18 @@ func runRelease(cmd *cobra.Command, args []string) {
 			logger.Print("\nActions that would be performed:")
 			logger.Print(fmt.Sprintf("1. Update changelog: %s", result.ChangelogPath))
 			logger.Print("2. Commit changelog to git")
-			logger.Print("3. Create empty release commit")
-			logger.Print(fmt.Sprintf("4. Tag release commit: %s", result.NewVersion.StringWithPrefix()))
-			if opts.Push {
-				logger.Print("5. Push tag to remote")
+
+			if opts.ReleaseCommit {
+				logger.Print("3. Create empty release commit")
+				logger.Print(fmt.Sprintf("4. Tag release commit: %s", result.NewVersion.StringWithPrefix()))
+				if opts.Push {
+					logger.Print("5. Push tag to remote")
+				}
+			} else {
+				logger.Print(fmt.Sprintf("3. Tag changelog commit: %s", result.NewVersion.StringWithPrefix()))
+				if opts.Push {
+					logger.Print("4. Push tag to remote")
+				}
 			}
 		}
 
