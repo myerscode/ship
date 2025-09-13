@@ -51,12 +51,12 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 		// For the first (oldest) tag, get all commits from beginning
 		// For subsequent tags, get commits since the previous tag
 		if i > 0 {
-			previousTag = tags[i-1].StringWithPrefix()
+			previousTag = tags[i-1].VersionString()
 		}
 
 		entry, err := g.generateEntryForTag(tag, previousTag)
 		if err != nil {
-			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.StringWithPrefix(), err)
+			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.VersionString(), err)
 		}
 
 		// Only add entry if it has commits
@@ -83,7 +83,7 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	latestTag := tags[len(tags)-1]
 	previousTag := tags[len(tags)-2]
 
-	entry, err := g.generateEntryForTag(latestTag, previousTag.StringWithPrefix())
+	entry, err := g.generateEntryForTag(latestTag, previousTag.VersionString())
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate entry for latest tag: %w", err)
 	}
@@ -102,7 +102,7 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 	if len(tags) > 0 {
 		// Get commits since the latest tag
 		latestTag := tags[len(tags)-1]
-		previousTag = latestTag.StringWithPrefix()
+		previousTag = latestTag.VersionString()
 	}
 	// If no tags exist, previousTag remains empty and we'll get all commits
 
@@ -165,14 +165,14 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag string
 
 	if previousTag == "" {
 		// For the first tag, get all commits up to this tag
-		commits, err = g.repo.GetCommitsUpToTag(tag.StringWithPrefix())
+		commits, err = g.repo.GetCommitsUpToTag(tag.VersionString())
 	} else {
 		// For subsequent tags, get commits between previous tag and current tag
-		commits, err = g.repo.GetCommitsBetweenTags(previousTag, tag.StringWithPrefix())
+		commits, err = g.repo.GetCommitsBetweenTags(previousTag, tag.VersionString())
 	}
 
 	if err != nil {
-		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.StringWithPrefix(), err)
+		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.VersionString(), err)
 	}
 
 	// Parse conventional commits

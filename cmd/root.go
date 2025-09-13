@@ -104,7 +104,7 @@ func initLogger() {
 	case viper.GetBool("verbose"):
 		logLevel = logger.InfoLevel
 	default:
-		logLevel = logger.WarnLevel // Default to warn level
+		logLevel = logger.InfoLevel // Default to warn level
 	}
 
 	logger.Initialize(logLevel)

@@ -33,10 +33,11 @@ type Repository struct {
 
 // Commit represents a git commit
 type Commit struct {
-	Hash    string
-	Message string
-	Author  string
-	Date    string
+	Hash        string
+	Message     string
+	Author      string
+	AuthorEmail string
+	Date        string
 }
 
 // ConventionalCommit represents a parsed conventional commit
@@ -49,6 +50,7 @@ type ConventionalCommit struct {
 	Breaking    bool
 	Hash        string
 	Author      string
+	AuthorEmail string
 	Date        string
 }
 
@@ -90,10 +92,10 @@ func (r *Repository) GetCommitsSinceTag(tag string) ([]Commit, error) {
 	var cmd *exec.Cmd
 	if tag == "" {
 		// Get all commits if no tag specified
-		cmd = exec.Command("git", "-C", r.Path, "log", "--pretty=format:%H|%s|%an|%ad", "--date=short")
+		cmd = exec.Command("git", "-C", r.Path, "log", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
 	} else {
 		// Get commits since tag
-		cmd = exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:%H|%s|%an|%ad", "--date=short")
+		cmd = exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
 	}
 
 	output, err := cmd.Output()
@@ -110,12 +112,13 @@ func (r *Repository) GetCommitsSinceTag(tag string) ([]Commit, error) {
 
 	for _, line := range lines {
 		parts := strings.Split(line, "|")
-		if len(parts) >= 4 {
+		if len(parts) >= 5 {
 			commits = append(commits, Commit{
-				Hash:    parts[0],
-				Message: parts[1],
-				Author:  parts[2],
-				Date:    parts[3],
+				Hash:        parts[0],
+				Message:     parts[1],
+				Author:      parts[2],
+				AuthorEmail: parts[3],
+				Date:        parts[4],
 			})
 		}
 	}
@@ -171,6 +174,7 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 			Description: commit.Message,
 			Hash:        commit.Hash,
 			Author:      commit.Author,
+			AuthorEmail: commit.AuthorEmail,
 			Date:        commit.Date,
 		}
 	}
@@ -182,6 +186,7 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 		Description: matches[4],
 		Hash:        commit.Hash,
 		Author:      commit.Author,
+		AuthorEmail: commit.AuthorEmail,
 		Date:        commit.Date,
 	}
 
@@ -270,7 +275,7 @@ func (r *Repository) GetAllTags() ([]*version.Version, error) {
 
 // GetCommitsUpToTag returns all commits up to the specified tag
 func (r *Repository) GetCommitsUpToTag(tag string) ([]Commit, error) {
-	cmd := exec.Command("git", "-C", r.Path, "log", tag, "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	cmd := exec.Command("git", "-C", r.Path, "log", tag, "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get commits up to tag %s: %w", tag, err)
@@ -285,12 +290,13 @@ func (r *Repository) GetCommitsUpToTag(tag string) ([]Commit, error) {
 
 	for _, line := range lines {
 		parts := strings.Split(line, "|")
-		if len(parts) >= 4 {
+		if len(parts) >= 5 {
 			commits = append(commits, Commit{
-				Hash:    parts[0],
-				Message: parts[1],
-				Author:  parts[2],
-				Date:    parts[3],
+				Hash:        parts[0],
+				Message:     parts[1],
+				Author:      parts[2],
+				AuthorEmail: parts[3],
+				Date:        parts[4],
 			})
 		}
 	}
@@ -300,7 +306,7 @@ func (r *Repository) GetCommitsUpToTag(tag string) ([]Commit, error) {
 
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
 func (r *Repository) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
-	cmd := exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ad", "--date=short")
+	cmd := exec.Command("git", "-C", r.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get commits between tags %s and %s: %w", fromTag, toTag, err)
@@ -315,12 +321,13 @@ func (r *Repository) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, err
 
 	for _, line := range lines {
 		parts := strings.Split(line, "|")
-		if len(parts) >= 4 {
+		if len(parts) >= 5 {
 			commits = append(commits, Commit{
-				Hash:    parts[0],
-				Message: parts[1],
-				Author:  parts[2],
-				Date:    parts[3],
+				Hash:        parts[0],
+				Message:     parts[1],
+				Author:      parts[2],
+				AuthorEmail: parts[3],
+				Date:        parts[4],
 			})
 		}
 	}
@@ -370,4 +377,41 @@ func (r *Repository) CommitEmpty(message string) error {
 		return fmt.Errorf("failed to create empty commit: %w", err)
 	}
 	return nil
+}
+
+// GetTagCommitInfo returns commit information for a specific tag
+func (r *Repository) GetTagCommitInfo(tagName string) (*Commit, error) {
+
+	// First, resolve the tag to a commit hash (works for both annotated and lightweight tags)
+	revCmd := exec.Command("git", "-C", r.Path, "rev-list", "-n", "1", tagName)
+	revOut, revErr := revCmd.Output()
+	if revErr != nil {
+		return nil, fmt.Errorf("failed to resolve tag %s to commit: %w", tagName, revErr)
+	}
+	commitHash := strings.TrimSpace(string(revOut))
+	if commitHash == "" {
+		return nil, fmt.Errorf("tag %s does not exist or has no commit", tagName)
+	}
+
+	// Now get commit info for that hash
+	infoCmd := exec.Command("git", "-C", r.Path, "log", "-1", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=format:%d %B %Y at %H:%M:%S", commitHash)
+	infoOut, infoErr := infoCmd.Output()
+	if infoErr != nil {
+		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
+	}
+	line := strings.TrimSpace(string(infoOut))
+	if line == "" {
+		return nil, fmt.Errorf("no commit info found for tag %s (commit %s)", tagName, commitHash)
+	}
+	parts := strings.Split(line, "|")
+	if len(parts) < 5 {
+		return nil, fmt.Errorf("invalid commit format for tag %s (commit %s)", tagName, commitHash)
+	}
+	return &Commit{
+		Hash:        parts[0],
+		Message:     parts[1],
+		Author:      parts[2],
+		AuthorEmail: parts[3],
+		Date:        parts[4],
+	}, nil
 }

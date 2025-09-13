@@ -35,7 +35,7 @@ func formatEntry(entry ChangelogEntry) string {
 	var sb strings.Builder
 
 	// Version header
-	sb.WriteString(fmt.Sprintf("## [%s] - %s\n\n", entry.Version.String(), entry.Date))
+	sb.WriteString(fmt.Sprintf("## [%s] - %s\n\n", entry.Version.VersionString(), entry.Date))
 
 	// Added (for new features)
 	if len(entry.Added) > 0 {

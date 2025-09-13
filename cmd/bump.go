@@ -72,7 +72,7 @@ func runBump(cmd *cobra.Command, args []string) {
 	// Get configuration
 	config := services.GetBumpConfig()
 
-	logger.Info("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
+	logger.Debug("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
 
 	// Initialize services
 	repoService := services.NewRepositoryService(config.Directory)
@@ -97,14 +97,14 @@ func runBump(cmd *cobra.Command, args []string) {
 	// Determine new version
 	newVersion := versionService.CalculateNewVersion(currentVersion, config.ForceBump, config.BumpType)
 	if newVersion == nil {
-		logger.Error("Failed to determine new version")
+		// logger.Error("Failed to determine new version")
 		os.Exit(1)
 	}
 
 	// Show the planned change
 	logger.Info("Version bump planned",
-		"from", currentVersion.StringWithPrefix(),
-		"to", newVersion.StringWithPrefix())
+		"from", currentVersion.VersionString(),
+		"to", newVersion.VersionString())
 
 	// Handle dry-run
 	if confirmationService.HandleDryRun(config.DryRun, "Dry run complete - no changes made") {
@@ -112,14 +112,14 @@ func runBump(cmd *cobra.Command, args []string) {
 	}
 
 	// Confirm the action before proceeding
-	tagName := newVersion.StringWithPrefix()
+	tagName := newVersion.StringWithPrefix() // keep prefix for creation
 	if !confirmationService.ConfirmBumpAction(tagName, config.Push, config.AutoApprove) {
-		logger.Info("Version bump cancelled by user")
+		logger.Debug("Version bump cancelled by user")
 		return
 	}
 
 	// Create the tag
-	logger.Info("Creating tag", "tag", tagName)
+	logger.Debug("Creating tag", "tag", tagName)
 	if err := repoService.CreateTag(newVersion); err != nil {
 		logger.Error("Failed to create tag", "tag", tagName, "error", err)
 		os.Exit(1)
@@ -129,7 +129,7 @@ func runBump(cmd *cobra.Command, args []string) {
 
 	// Push the tag if requested
 	if config.Push {
-		logger.Info("Pushing tag to remote", "tag", tagName)
+		logger.Debug("Pushing tag to remote", "tag", tagName)
 		if err := repoService.PushTag(newVersion); err != nil {
 			logger.Error("Failed to push tag", "tag", tagName, "error", err)
 			os.Exit(1)

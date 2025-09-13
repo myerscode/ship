@@ -4,6 +4,7 @@ import (
 	"ship/internal/git"
 	"ship/internal/support/logger"
 	"ship/internal/version"
+	"strings"
 )
 
 // VersionService provides version calculation operations
@@ -54,7 +55,11 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 		commits, err = vs.repo.GetCommitsSinceTag("")
 	} else {
 		// Get commits since last tag
-		commits, err = vs.repo.GetCommitsSinceTag(currentVersion.StringWithPrefix())
+		tag := currentVersion.VersionString()
+		commits, err = vs.repo.GetCommitsSinceTag(tag)
+		if err != nil && !strings.HasPrefix(tag, "v") {
+			commits, err = vs.repo.GetCommitsSinceTag("v" + tag)
+		}
 	}
 
 	if err != nil {
@@ -67,7 +72,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 		return nil
 	}
 
-	logger.Info("Analyzing commits", "count", len(commits))
+	logger.Debug("Analyzing commits", "count", len(commits))
 
 	// Parse conventional commits
 	var conventionalCommits []git.ConventionalCommit
@@ -84,7 +89,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 
 	// Determine bump type
 	bumpType := git.DetermineBumpType(conventionalCommits)
-	logger.Info("Determined bump type", "type", bumpType)
+	logger.Debug("Determined bump type", "type", bumpType)
 
 	return currentVersion.Bump(bumpType)
 }
@@ -99,7 +104,11 @@ func (vs *VersionService) HasChangesSinceTag(currentVersion *version.Version) (b
 		commits, err = vs.repo.GetCommitsSinceTag("")
 	} else {
 		// Get commits since last tag
-		commits, err = vs.repo.GetCommitsSinceTag(currentVersion.StringWithPrefix())
+		tag := currentVersion.VersionString()
+		commits, err = vs.repo.GetCommitsSinceTag(tag)
+		if err != nil && !strings.HasPrefix(tag, "v") {
+			commits, err = vs.repo.GetCommitsSinceTag("v" + tag)
+		}
 	}
 
 	if err != nil {

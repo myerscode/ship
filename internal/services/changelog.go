@@ -175,9 +175,9 @@ func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry change
 	}
 
 	// Check if this version already exists
-	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.String())
+	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.VersionString())
 	if strings.Contains(string(existingContent), newVersionStr) {
-		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.VersionString())
 	}
 
 	// Generate new entry markdown
@@ -230,9 +230,9 @@ func (cs *ChangelogService) updateExistingChangelog(path string, newEntry change
 	}
 
 	// Check if this version already exists
-	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.String())
+	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.VersionString())
 	if strings.Contains(string(existingContent), newVersionStr) {
-		return []changelog.ChangelogEntry{}, fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+		return []changelog.ChangelogEntry{}, fmt.Errorf("version %s already exists in changelog", newEntry.Version.VersionString())
 	}
 
 	// Generate new entry markdown

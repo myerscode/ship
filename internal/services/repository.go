@@ -44,7 +44,7 @@ func (rs *RepositoryService) GetCurrentVersion() (*version.Version, error) {
 		logger.Warn("No existing version tags found, starting from v0.0.0", "error", err)
 		return version.New(0, 0, 0), nil
 	}
-	logger.Info("Current version", "version", currentVersion.StringWithPrefix())
+	logger.Debug("Current version", "version", currentVersion.VersionString())
 	return currentVersion, nil
 }
 
@@ -59,13 +59,13 @@ func (rs *RepositoryService) GetAllTags() ([]*version.Version, error) {
 		return nil, fmt.Errorf("no tags found in repository. Create some tags first using 'shipit bump'")
 	}
 
-	logger.Info("Found tags", "count", len(tags))
+	logger.Debug("Found tags", "count", len(tags))
 	return tags, nil
 }
 
 // CreateTag creates a new version tag
 func (rs *RepositoryService) CreateTag(newVersion *version.Version) error {
-	tagName := newVersion.StringWithPrefix()
+	tagName := newVersion.StringWithPrefix() // keep prefix for creation
 	message := fmt.Sprintf("Release %s", tagName)
 
 	if err := rs.repo.CreateTag(tagName, message); err != nil {
@@ -77,13 +77,13 @@ func (rs *RepositoryService) CreateTag(newVersion *version.Version) error {
 
 // PushTag pushes a tag to the remote repository
 func (rs *RepositoryService) PushTag(newVersion *version.Version) error {
-	tagName := newVersion.StringWithPrefix()
+	tagName := newVersion.StringWithPrefix() // keep prefix for creation
 
 	if err := rs.repo.PushTag(tagName); err != nil {
 		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
 	}
 
-	logger.Info("Tag pushed to remote", "tag", tagName)
+	logger.Debug("Tag pushed to remote", "tag", tagName)
 	return nil
 }
 
@@ -120,4 +120,19 @@ func (rs *RepositoryService) CommitEmpty(userName, userEmail, message string) er
 	}
 
 	return nil
+}
+
+// TagCommitInfo represents commit information for a tag
+type TagCommitInfo struct {
+	Hash   string
+	Author string
+}
+
+// GetTagCommitInfo gets commit information for a specific tag
+func (rs *RepositoryService) GetTagCommitInfo(tagName string) (*git.Commit, error) {
+	commit, err := rs.repo.GetTagCommitInfo(tagName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get commit info for tag %s: %w", tagName, err)
+	}
+	return commit, nil
 }

@@ -74,8 +74,8 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 
 	// Confirm the release action (release always commits changelog)
 	if !confirmationService.ConfirmReleaseAction(
-		currentVersion.StringWithPrefix(),
-		newVersion.StringWithPrefix(),
+		currentVersion.VersionString(),
+		newVersion.VersionString(),
 		opts.Push,
 		true, // Always commit in release
 		opts.Output,
@@ -97,7 +97,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	result.ChangelogUpdated = true
 
 	// Always commit the changelog in release mode
-	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
+	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix()) // keep prefix for creation
 	logger.Info("Committing changelog", "file", opts.Output)
 	if err := repoService.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 
 	if opts.ReleaseCommit {
 		// Create an empty release commit and tag it
-		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
+		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix()) // keep prefix for creation
 		if opts.GitMessage != "" {
 			releaseCommitMessage = opts.GitMessage
 		}

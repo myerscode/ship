@@ -41,6 +41,8 @@ func Initialize(level LogLevel) {
 	default:
 		logger.SetLevel(log.InfoLevel)
 	}
+
+	logger.Debug("Logger initialized", "logLevel", GetLogger().GetLevel().String())
 }
 
 // Debug logs a debug message

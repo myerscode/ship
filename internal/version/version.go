@@ -69,7 +69,7 @@ func New(major, minor, patch int) *Version {
 }
 
 // String returns the string representation of the version
-func (v *Version) String() string {
+func (v *Version) VersionString() string {
 	version := fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
 
 	if v.PreRelease != "" {
@@ -85,7 +85,7 @@ func (v *Version) String() string {
 
 // StringWithPrefix returns the string representation with a "v" prefix
 func (v *Version) StringWithPrefix() string {
-	return "v" + v.String()
+	return "v" + v.VersionString()
 }
 
 // Bump creates a new version with the specified bump type
