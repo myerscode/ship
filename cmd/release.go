@@ -85,6 +85,7 @@ func runRelease(cmd *cobra.Command, args []string) {
 		Push:          viper.GetBool("push"),
 		ForceBump:     viper.GetBool("force-bump"),
 		BumpType:      viper.GetString("type"),
+		CustomVersion: viper.GetString("bump-version"),
 		Output:        viper.GetString("output"),
 		Regenerate:    viper.GetBool("regenerate"),
 		Commit:        true, // Release always commits

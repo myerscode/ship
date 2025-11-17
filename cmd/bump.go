@@ -40,12 +40,17 @@ Examples:
   ship bump --force-bump --type minor  
   ship bump --force-bump --type patch
 
+  # Force a specific version number
+  ship bump --force-bump --bump-version 2025.1.0
+  ship bump --force-bump --bump-version 2.0.0
+
 Configuration via environment variables:
-  SHIP_PUSH=true          # Auto-push tags to remote
-  SHIP_DRY_RUN=true       # Show what would happen without making changes
-  SHIP_AUTO_APPROVE=true  # Skip confirmation prompts
-  SHIP_FORCE_BUMP=true    # Force version bump regardless of commits
-  SHIP_TYPE=major         # Specify bump type when forcing`,
+  SHIP_PUSH=true               # Auto-push tags to remote
+  SHIP_DRY_RUN=true            # Show what would happen without making changes
+  SHIP_AUTO_APPROVE=true       # Skip confirmation prompts
+  SHIP_FORCE_BUMP=true         # Force version bump regardless of commits
+  SHIP_TYPE=major              # Specify bump type when forcing
+  SHIP_BUMP_VERSION=2025.1.0   # Specify exact version when forcing`,
 	Run: runBump,
 }
 
@@ -56,16 +61,19 @@ func init() {
 	bumpCmd.Flags().Bool("push", false, "push the new tag to remote repository after creating it")
 	bumpCmd.Flags().Bool("force-bump", false, "force a version bump regardless of conventional commits")
 	bumpCmd.Flags().StringP("type", "t", "", "specify bump type when using --force-bump (major, minor, patch)")
+	bumpCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
 	// Bind flags to viper for config file and env var support
 	viper.BindPFlag("push", bumpCmd.Flags().Lookup("push"))
 	viper.BindPFlag("force-bump", bumpCmd.Flags().Lookup("force-bump"))
 	viper.BindPFlag("type", bumpCmd.Flags().Lookup("type"))
+	viper.BindPFlag("bump-version", bumpCmd.Flags().Lookup("bump-version"))
 
 	// Set defaults
 	viper.SetDefault("push", false)
 	viper.SetDefault("force-bump", false)
 	viper.SetDefault("type", version.BumpPatch)
+	viper.SetDefault("bump-version", "")
 }
 
 func runBump(cmd *cobra.Command, args []string) {
@@ -95,7 +103,7 @@ func runBump(cmd *cobra.Command, args []string) {
 	}
 
 	// Determine new version
-	newVersion := versionService.CalculateNewVersion(currentVersion, config.ForceBump, config.BumpType)
+	newVersion := versionService.CalculateNewVersion(currentVersion, config.ForceBump, config.BumpType, config.CustomVersion)
 	if newVersion == nil {
 		// logger.Error("Failed to determine new version")
 		os.Exit(1)

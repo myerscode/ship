@@ -18,15 +18,36 @@ func NewVersionService(repo *git.Repository) *VersionService {
 }
 
 // CalculateNewVersion determines what the new version should be
-func (vs *VersionService) CalculateNewVersion(currentVersion *version.Version, forceBump bool, bumpType string) *version.Version {
+func (vs *VersionService) CalculateNewVersion(currentVersion *version.Version, forceBump bool, bumpType string, customVersion string) *version.Version {
 	if forceBump {
-		return vs.calculateForcedBump(currentVersion, bumpType)
+		return vs.calculateForcedBump(currentVersion, bumpType, customVersion)
 	}
 	return vs.calculateAutomaticBump(currentVersion)
 }
 
-// calculateForcedBump creates a new version with the specified bump type
-func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, bumpType string) *version.Version {
+// calculateForcedBump creates a new version with the specified bump type or custom version
+func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, bumpType string, customVersion string) *version.Version {
+	// If custom version is specified, use it
+	if customVersion != "" {
+		logger.Info("Using custom version", "version", customVersion)
+
+		// Parse the custom version
+		newVersion, err := version.Parse(customVersion)
+		if err != nil {
+			logger.Error("Invalid custom version format. Must be valid semantic version (e.g., 2025.1.0)", "provided", customVersion, "error", err)
+			return nil
+		}
+
+		// Validate that the new version is greater than current
+		if !newVersion.IsGreaterThan(currentVersion) {
+			logger.Error("Custom version must be greater than current version", "current", currentVersion.VersionString(), "provided", customVersion)
+			return nil
+		}
+
+		return newVersion
+	}
+
+	// Otherwise use bump type
 	logger.Info("Forced version bump", "type", bumpType)
 
 	switch bumpType {

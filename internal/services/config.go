@@ -12,9 +12,10 @@ type CommonConfig struct {
 // BumpConfig contains configuration specific to bump operations
 type BumpConfig struct {
 	CommonConfig
-	Push      bool
-	ForceBump bool
-	BumpType  string
+	Push          bool
+	ForceBump     bool
+	BumpType      string
+	CustomVersion string
 }
 
 // ChangelogConfig contains configuration specific to changelog operations
@@ -32,9 +33,10 @@ type ChangelogConfig struct {
 type ReleaseConfig struct {
 	CommonConfig
 	// Bump options
-	Push      bool
-	ForceBump bool
-	BumpType  string
+	Push          bool
+	ForceBump     bool
+	BumpType      string
+	CustomVersion string
 	// Changelog options
 	Output           string
 	Regenerate       bool
@@ -56,10 +58,11 @@ func GetCommonConfig() CommonConfig {
 // GetBumpConfig extracts bump-specific configuration from viper
 func GetBumpConfig() BumpConfig {
 	return BumpConfig{
-		CommonConfig: GetCommonConfig(),
-		Push:         viper.GetBool("push"),
-		ForceBump:    viper.GetBool("force-bump"),
-		BumpType:     viper.GetString("type"),
+		CommonConfig:  GetCommonConfig(),
+		Push:          viper.GetBool("push"),
+		ForceBump:     viper.GetBool("force-bump"),
+		BumpType:      viper.GetString("type"),
+		CustomVersion: viper.GetString("bump-version"),
 	}
 }
 
@@ -83,6 +86,7 @@ func GetReleaseConfig() ReleaseConfig {
 		Push:             viper.GetBool("push"),
 		ForceBump:        viper.GetBool("force-bump"),
 		BumpType:         viper.GetString("type"),
+		CustomVersion:    viper.GetString("bump-version"),
 		Output:           viper.GetString("output"),
 		Regenerate:       viper.GetBool("regenerate"),
 		Commit:           viper.GetBool("commit"),

@@ -14,6 +14,7 @@ type ReleaseOptions struct {
 	Push          bool
 	ForceBump     bool
 	BumpType      string
+	CustomVersion string
 	Output        string
 	Regenerate    bool
 	Commit        bool
@@ -49,7 +50,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	}
 
 	// Determine new version
-	newVersion := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType)
+	newVersion := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType, opts.CustomVersion)
 
 	result := &ReleaseResult{
 		CurrentVersion: currentVersion,
