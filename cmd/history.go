@@ -185,11 +185,3 @@ func getTagHistory(repoService *services.RepositoryService) ([]TagInfo, error) {
 
 	return tagInfos, nil
 }
-
-// min returns the minimum of two integers
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}

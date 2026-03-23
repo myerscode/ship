@@ -325,7 +325,7 @@ func TestGetAllTags(t *testing.T) {
 		assert.Len(t, tags, 3)
 
 		// Should be sorted in ascending order
-		assert.Equal(t, "1.0.0", tags[0].Version())
+		assert.Equal(t, "1.0.0", tags[0].VersionString())
 		assert.Equal(t, "1.1.0", tags[1].VersionString())
 		assert.Equal(t, "2.0.0", tags[2].VersionString())
 	})
