@@ -12,23 +12,26 @@ import (
 
 // CommitConfig represents git commit configuration
 type CommitConfig struct {
-	UserName  string
-	UserEmail string
-	Message   string
+	UserName   string
+	UserEmail  string
+	Message    string
+	SigningKey string
 }
 
 // DefaultCommitConfig returns the default git commit configuration
 func DefaultCommitConfig() CommitConfig {
 	return CommitConfig{
-		UserName:  "Ship Bot",
-		UserEmail: "ship@localhost",
-		Message:   "docs: update CHANGELOG.md",
+		UserName:   "Ship Bot",
+		UserEmail:  "ship@localhost",
+		Message:    "docs: update CHANGELOG.md",
+		SigningKey: "",
 	}
 }
 
 // Repository represents a git repository
 type Repository struct {
-	Path string
+	Path       string
+	SigningKey string
 }
 
 // Commit represents a git commit
@@ -128,7 +131,11 @@ func (r *Repository) GetCommitsSinceTag(tag string) ([]Commit, error) {
 
 // CreateTag creates a new git tag
 func (r *Repository) CreateTag(tagName, message string) error {
-	cmd := exec.Command("git", "-C", r.Path, "tag", "-a", tagName, "-m", message)
+	args := []string{"-C", r.Path, "tag", "-a", tagName, "-m", message}
+	if r.SigningKey != "" {
+		args = append(args, "-u", r.SigningKey)
+	}
+	cmd := exec.Command("git", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
 	}
@@ -335,7 +342,7 @@ func (r *Repository) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, err
 	return commits, nil
 }
 
-// SetUserConfig sets the git user name and email for commits
+// SetUserConfig sets the git user name, email, and optional signing key for commits
 func (r *Repository) SetUserConfig(name, email string) error {
 	// Set user name
 	cmd := exec.Command("git", "-C", r.Path, "config", "user.name", name)
@@ -347,6 +354,14 @@ func (r *Repository) SetUserConfig(name, email string) error {
 	cmd = exec.Command("git", "-C", r.Path, "config", "user.email", email)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set git user email: %w", err)
+	}
+
+	// Set signing key if provided
+	if r.SigningKey != "" {
+		cmd = exec.Command("git", "-C", r.Path, "config", "user.signingkey", r.SigningKey)
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("failed to set git signing key: %w", err)
+		}
 	}
 
 	return nil
@@ -363,7 +378,11 @@ func (r *Repository) AddFile(filename string) error {
 
 // Commit creates a git commit with the specified message
 func (r *Repository) Commit(message string) error {
-	cmd := exec.Command("git", "-C", r.Path, "commit", "-m", message)
+	args := []string{"-C", r.Path, "commit", "-m", message}
+	if r.SigningKey != "" {
+		args = append(args, "-S")
+	}
+	cmd := exec.Command("git", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to commit: %w", err)
 	}
@@ -372,7 +391,11 @@ func (r *Repository) Commit(message string) error {
 
 // CommitEmpty creates an empty git commit with the specified message
 func (r *Repository) CommitEmpty(message string) error {
-	cmd := exec.Command("git", "-C", r.Path, "commit", "--allow-empty", "-m", message)
+	args := []string{"-C", r.Path, "commit", "--allow-empty", "-m", message}
+	if r.SigningKey != "" {
+		args = append(args, "-S")
+	}
+	cmd := exec.Command("git", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create empty commit: %w", err)
 	}

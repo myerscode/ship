@@ -14,9 +14,11 @@ type RepositoryService struct {
 }
 
 // NewRepositoryService creates a new repository service
-func NewRepositoryService(directory string) *RepositoryService {
+func NewRepositoryService(directory string, signingKey string) *RepositoryService {
+	repo := git.NewRepository(directory)
+	repo.SigningKey = signingKey
 	return &RepositoryService{
-		repo: git.NewRepository(directory),
+		repo: repo,
 	}
 }
 

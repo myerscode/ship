@@ -46,6 +46,7 @@ func init() {
 	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
 	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
 	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
+	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID to use for signing commits and tags")
 
 	// Bind flags to viper
 	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
@@ -54,6 +55,7 @@ func init() {
 	viper.BindPFlag("dry-run", rootCmd.PersistentFlags().Lookup("dry-run"))
 	viper.BindPFlag("directory", rootCmd.PersistentFlags().Lookup("directory"))
 	viper.BindPFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
+	viper.BindPFlag("signing-key", rootCmd.PersistentFlags().Lookup("signing-key"))
 
 	// Set defaults
 	viper.SetDefault("debug", false)
@@ -62,6 +64,7 @@ func init() {
 	viper.SetDefault("dry-run", false)
 	viper.SetDefault("directory", ".")
 	viper.SetDefault("auto-approve", false)
+	viper.SetDefault("signing-key", "")
 }
 
 // initConfig reads in config file and ENV variables if set.

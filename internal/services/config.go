@@ -7,6 +7,7 @@ type CommonConfig struct {
 	Directory   string
 	DryRun      bool
 	AutoApprove bool
+	SigningKey  string
 }
 
 // BumpConfig contains configuration specific to bump operations
@@ -52,6 +53,7 @@ func GetCommonConfig() CommonConfig {
 		Directory:   viper.GetString("directory"),
 		DryRun:      viper.GetBool("dry-run"),
 		AutoApprove: viper.GetBool("auto-approve"),
+		SigningKey:  viper.GetString("signing-key"),
 	}
 }
 

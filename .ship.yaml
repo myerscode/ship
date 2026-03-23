@@ -28,6 +28,9 @@
 # git-commit-user-email: "ship@localhost"   # Git commit author email
 # git-commit-message: "docs: update CHANGELOG.md"  # Git commit message (for changelog command)
 
+# # GPG Signing
+# signing-key: ""            # GPG key ID for signing commits and tags (enables signing when set)
+
 # Example configurations for different workflows:
 
 # Minimal automated release workflow:
@@ -46,6 +49,13 @@
 # auto-approve: true
 # push: true
 # release-commit: true
+
+# Signed release workflow:
+# git-commit-user-name: "Release Bot"
+# git-commit-user-email: "releases@yourcompany.com"
+# signing-key: "ABCD1234"
+# auto-approve: true
+# push: true
 
 # Development workflow (always dry-run first):
 # dry-run: true

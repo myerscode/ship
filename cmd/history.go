@@ -83,7 +83,7 @@ func runHistory(cmd *cobra.Command, args []string) {
 	logger.Info("Fetching tag history", "directory", config.Directory)
 
 	// Initialize repository service
-	repoService := services.NewRepositoryService(config.Directory)
+	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
 
 	// Get tag information
 	tagInfos, err := getTagHistory(repoService)

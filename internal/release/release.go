@@ -24,6 +24,7 @@ type ReleaseOptions struct {
 	GitUserEmail  string
 	GitMessage    string
 	ReleaseCommit bool
+	SigningKey    string
 }
 
 // ReleaseResult contains the results of a release operation
@@ -38,7 +39,7 @@ type ReleaseResult struct {
 // ExecuteRelease performs a complete release operation
 func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	// Initialize services
-	repoService := services.NewRepositoryService(opts.Directory)
+	repoService := services.NewRepositoryService(opts.Directory, opts.SigningKey)
 	versionService := services.NewVersionService(repoService.Repository())
 	changelogService := services.NewChangelogService(repoService.Repository())
 	confirmationService := services.NewConfirmationService()

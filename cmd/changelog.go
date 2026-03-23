@@ -54,6 +54,7 @@ Configuration via environment variables:
   SHIP_DRY_RUN=true          # Preview without writing
   SHIP_AUTO_APPROVE=true     # Skip confirmation prompts
   SHIP_COMMIT=true           # Automatically commit changelog to git
+  SHIP_SIGNING_KEY=ABCD1234  # GPG key ID for signing commits
   
 Git commit configuration:
   SHIP_GIT_COMMIT_USER_NAME="Bot Name"           # Git commit author name
@@ -94,7 +95,7 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	logger.Info("Starting changelog generation", "directory", config.Directory, "output", config.Output, "dry-run", config.DryRun, "commit", config.Commit)
 
 	// Initialize services
-	repoService := services.NewRepositoryService(config.Directory)
+	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
 	changelogService := services.NewChangelogService(repoService.Repository())
 	confirmationService := services.NewConfirmationService()
 

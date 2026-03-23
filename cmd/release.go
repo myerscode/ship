@@ -95,6 +95,7 @@ func runRelease(cmd *cobra.Command, args []string) {
 		GitUserEmail:  viper.GetString("git-commit-user-email"),
 		GitMessage:    getCustomGitMessage(),
 		ReleaseCommit: viper.GetBool("release-commit"),
+		SigningKey:    viper.GetString("signing-key"),
 	}
 
 	logger.Info("Starting release process")

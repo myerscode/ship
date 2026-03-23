@@ -50,7 +50,8 @@ Configuration via environment variables:
   SHIP_AUTO_APPROVE=true       # Skip confirmation prompts
   SHIP_FORCE_BUMP=true         # Force version bump regardless of commits
   SHIP_TYPE=major              # Specify bump type when forcing
-  SHIP_BUMP_VERSION=2025.1.0   # Specify exact version when forcing`,
+  SHIP_BUMP_VERSION=2025.1.0   # Specify exact version when forcing
+  SHIP_SIGNING_KEY=ABCD1234    # GPG key ID for signing commits and tags`,
 	Run: runBump,
 }
 
@@ -83,7 +84,7 @@ func runBump(cmd *cobra.Command, args []string) {
 	logger.Debug("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
 
 	// Initialize services
-	repoService := services.NewRepositoryService(config.Directory)
+	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
 	versionService := services.NewVersionService(repoService.Repository())
 	confirmationService := services.NewConfirmationService()
 
