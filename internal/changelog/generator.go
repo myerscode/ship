@@ -22,17 +22,17 @@ type ChangelogEntry struct {
 
 // Generator handles changelog generation
 type Generator struct {
-	repo *git.Repository
+	git *git.Service
 }
 
 // NewGenerator creates a new changelog generator
-func NewGenerator(repo *git.Repository) *Generator {
-	return &Generator{repo: repo}
+func NewGenerator(gitSvc *git.Service) *Generator {
+	return &Generator{git: gitSvc}
 }
 
 // GenerateForAllTags generates changelog entries for all tags in reverse chronological order (newest first)
 func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
-	tags, err := g.repo.GetAllTags()
+	tags, err := g.git.GetAllTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -70,7 +70,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 
 // GenerateForLatestTag generates changelog entry for the latest tag
 func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
-	tags, err := g.repo.GetAllTags()
+	tags, err := g.git.GetAllTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -93,7 +93,7 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 
 // GenerateForUpcomingVersion generates changelog entry for an upcoming version based on commits since the latest tag
 func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version) (*ChangelogEntry, error) {
-	tags, err := g.repo.GetAllTags()
+	tags, err := g.git.GetAllTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -110,10 +110,10 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 	var commits []git.Commit
 	if previousTag == "" {
 		// No existing tags, get all commits
-		commits, err = g.repo.GetCommitsSinceTag("")
+		commits, err = g.git.GetCommitsSinceTag("")
 	} else {
 		// Get commits since the latest tag
-		commits, err = g.repo.GetCommitsSinceTag(previousTag)
+		commits, err = g.git.GetCommitsSinceTag(previousTag)
 	}
 
 	if err != nil {
@@ -165,10 +165,10 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag string
 
 	if previousTag == "" {
 		// For the first tag, get all commits up to this tag
-		commits, err = g.repo.GetCommitsUpToTag(tag.VersionString())
+		commits, err = g.git.GetCommitsUpToTag(tag.VersionString())
 	} else {
 		// For subsequent tags, get commits between previous tag and current tag
-		commits, err = g.repo.GetCommitsBetweenTags(previousTag, tag.VersionString())
+		commits, err = g.git.GetCommitsBetweenTags(previousTag, tag.VersionString())
 	}
 
 	if err != nil {

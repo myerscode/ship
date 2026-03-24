@@ -1,0 +1,347 @@
+package git
+
+import (
+	"fmt"
+	"os/exec"
+	"sort"
+	"strings"
+
+	"ship/internal/version"
+)
+
+// Config holds all git-related configuration in one place.
+type Config struct {
+	Path       string
+	SigningKey string
+}
+
+// Service provides all git operations.
+type Service struct {
+	config Config
+}
+
+// NewService creates a new git service with the given config.
+func NewService(cfg Config) *Service {
+	return &Service{config: cfg}
+}
+
+// --- Query operations ---
+
+// GetLatestTag returns the latest semantic version tag
+func (s *Service) GetLatestTag() (*version.Version, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l", "--sort=-version:refname")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	tags := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(tags) == 0 || tags[0] == "" {
+		return nil, fmt.Errorf("no tags found")
+	}
+
+	for _, tag := range tags {
+		if version.IsValid(tag) {
+			return version.Parse(tag)
+		}
+	}
+
+	return nil, fmt.Errorf("no valid semantic version tags found")
+}
+
+// GetAllTags returns all tags sorted by version
+func (s *Service) GetAllTags() ([]*version.Version, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	tagStrings := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(tagStrings) == 0 || tagStrings[0] == "" {
+		return []*version.Version{}, nil
+	}
+
+	var versions []*version.Version
+	for _, tagStr := range tagStrings {
+		if version.IsValid(tagStr) {
+			v, err := version.Parse(tagStr)
+			if err == nil {
+				versions = append(versions, v)
+			}
+		}
+	}
+
+	sort.Slice(versions, func(i, j int) bool {
+		return versions[i].IsLessThan(versions[j])
+	})
+
+	return versions, nil
+}
+
+// GetCommitsSinceTag returns commits since the specified tag
+func (s *Service) GetCommitsSinceTag(tag string) ([]Commit, error) {
+	var cmd *exec.Cmd
+	if tag == "" {
+		cmd = exec.Command("git", "-C", s.config.Path, "log", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	} else {
+		cmd = exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	}
+	return s.parseCommitOutput(cmd)
+}
+
+// GetCommitsSinceVersion returns commits since the given version, handling the v-prefix fallback.
+func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
+	if v.Major == 0 && v.Minor == 0 && v.Patch == 0 {
+		return s.GetCommitsSinceTag("")
+	}
+	tag := v.VersionString()
+	commits, err := s.GetCommitsSinceTag(tag)
+	if err != nil && !strings.HasPrefix(tag, "v") {
+		commits, err = s.GetCommitsSinceTag("v" + tag)
+	}
+	return commits, err
+}
+
+// GetCommitsUpToTag returns all commits up to the specified tag
+func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "log", tag, "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	return s.parseCommitOutput(cmd)
+}
+
+// GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
+func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	return s.parseCommitOutput(cmd)
+}
+
+// GetCurrentBranch returns the current git branch
+func (s *Service) GetCurrentBranch() (string, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "branch", "--show-current")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("failed to get current branch: %w", err)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+// IsClean returns true if the repository has no uncommitted changes
+func (s *Service) IsClean() (bool, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "status", "--porcelain")
+	output, err := cmd.Output()
+	if err != nil {
+		return false, fmt.Errorf("failed to check repository status: %w", err)
+	}
+	return strings.TrimSpace(string(output)) == "", nil
+}
+
+// GetTagCommitInfo returns commit information for a specific tag
+func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
+	revCmd := exec.Command("git", "-C", s.config.Path, "rev-list", "-n", "1", tagName)
+	revOut, revErr := revCmd.Output()
+	if revErr != nil {
+		return nil, fmt.Errorf("failed to resolve tag %s to commit: %w", tagName, revErr)
+	}
+	commitHash := strings.TrimSpace(string(revOut))
+	if commitHash == "" {
+		return nil, fmt.Errorf("tag %s does not exist or has no commit", tagName)
+	}
+
+	infoCmd := exec.Command("git", "-C", s.config.Path, "log", "-1", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=format:%d %B %Y at %H:%M:%S", commitHash)
+	infoOut, infoErr := infoCmd.Output()
+	if infoErr != nil {
+		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
+	}
+	line := strings.TrimSpace(string(infoOut))
+	if line == "" {
+		return nil, fmt.Errorf("no commit info found for tag %s (commit %s)", tagName, commitHash)
+	}
+	parts := strings.Split(line, "|")
+	if len(parts) < 5 {
+		return nil, fmt.Errorf("invalid commit format for tag %s (commit %s)", tagName, commitHash)
+	}
+	return &Commit{
+		Hash:        parts[0],
+		Message:     parts[1],
+		Author:      parts[2],
+		AuthorEmail: parts[3],
+		Date:        parts[4],
+	}, nil
+}
+
+// GetVersionTagCommitInfo returns commit info for a version, handling the v-prefix fallback.
+func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
+	tagName := v.VersionString()
+	commit, err := s.GetTagCommitInfo(tagName)
+	if err != nil && !strings.HasPrefix(tagName, "v") {
+		commit, err = s.GetTagCommitInfo("v" + tagName)
+	}
+	return commit, err
+}
+
+// --- Mutation operations ---
+
+// SetUserConfig sets the git user name, email, and optional signing key for commits
+func (s *Service) SetUserConfig(name, email string) error {
+	cmd := exec.Command("git", "-C", s.config.Path, "config", "user.name", name)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set git user name: %w", err)
+	}
+
+	cmd = exec.Command("git", "-C", s.config.Path, "config", "user.email", email)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set git user email: %w", err)
+	}
+
+	if s.config.SigningKey != "" {
+		cmd = exec.Command("git", "-C", s.config.Path, "config", "user.signingkey", s.config.SigningKey)
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("failed to set git signing key: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// AddFile adds a file to the git staging area
+func (s *Service) AddFile(filename string) error {
+	cmd := exec.Command("git", "-C", s.config.Path, "add", filename)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to add file %s: %w", filename, err)
+	}
+	return nil
+}
+
+// CreateTag creates a new git tag
+func (s *Service) CreateTag(tagName, message string) error {
+	args := []string{"-C", s.config.Path, "tag", "-a", tagName, "-m", message}
+	if s.config.SigningKey != "" {
+		args = append(args, "-u", s.config.SigningKey)
+	}
+	cmd := exec.Command("git", args...)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
+	}
+	return nil
+}
+
+// PushTag pushes a tag to the remote repository
+func (s *Service) PushTag(tagName string) error {
+	cmd := exec.Command("git", "-C", s.config.Path, "push", "origin", tagName)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
+	}
+	return nil
+}
+
+// Commit creates a git commit with the specified message
+func (s *Service) Commit(message string) error {
+	args := []string{"-C", s.config.Path, "commit", "-m", message}
+	if s.config.SigningKey != "" {
+		args = append(args, "-S")
+	}
+	cmd := exec.Command("git", args...)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to commit: %w", err)
+	}
+	return nil
+}
+
+// CommitEmpty creates an empty git commit with the specified message
+func (s *Service) CommitEmpty(message string) error {
+	args := []string{"-C", s.config.Path, "commit", "--allow-empty", "-m", message}
+	if s.config.SigningKey != "" {
+		args = append(args, "-S")
+	}
+	cmd := exec.Command("git", args...)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to create empty commit: %w", err)
+	}
+	return nil
+}
+
+// --- Higher-level operations ---
+
+// ValidateClean checks if the repository is in a clean state.
+func (s *Service) ValidateClean() error {
+	clean, err := s.IsClean()
+	if err != nil {
+		return fmt.Errorf("failed to check repository status: %w", err)
+	}
+	if !clean {
+		return fmt.Errorf("repository has uncommitted changes")
+	}
+	return nil
+}
+
+// GetCurrentVersion returns the current version from the latest tag.
+func (s *Service) GetCurrentVersion() (*version.Version, error) {
+	v, err := s.GetLatestTag()
+	if err != nil {
+		return version.New(0, 0, 0), nil
+	}
+	return v, nil
+}
+
+// CreateVersionTag creates a version tag with a release message.
+func (s *Service) CreateVersionTag(v *version.Version) error {
+	tagName := v.StringWithPrefix()
+	message := fmt.Sprintf("Release %s", tagName)
+	return s.CreateTag(tagName, message)
+}
+
+// PushVersionTag pushes a version tag to the remote.
+func (s *Service) PushVersionTag(v *version.Version) error {
+	return s.PushTag(v.StringWithPrefix())
+}
+
+// CommitFile stages and commits a file with the given user config.
+func (s *Service) CommitFile(filename, userName, userEmail, message string) error {
+	if err := s.SetUserConfig(userName, userEmail); err != nil {
+		return fmt.Errorf("failed to set git user config: %w", err)
+	}
+	if err := s.AddFile(filename); err != nil {
+		return fmt.Errorf("failed to add file to git: %w", err)
+	}
+	return s.Commit(message)
+}
+
+// CommitEmptyWithUser creates an empty commit with the given user config.
+func (s *Service) CommitEmptyWithUser(userName, userEmail, message string) error {
+	if err := s.SetUserConfig(userName, userEmail); err != nil {
+		return fmt.Errorf("failed to set git user config: %w", err)
+	}
+	return s.CommitEmpty(message)
+}
+
+// --- Internal helpers ---
+
+// parseCommitOutput parses the output of a git log command into commits.
+func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get commits: %w", err)
+	}
+
+	if strings.TrimSpace(string(output)) == "" {
+		return []Commit{}, nil
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	commits := make([]Commit, 0, len(lines))
+
+	for _, line := range lines {
+		parts := strings.Split(line, "|")
+		if len(parts) >= 5 {
+			commits = append(commits, Commit{
+				Hash:        parts[0],
+				Message:     parts[1],
+				Author:      parts[2],
+				AuthorEmail: parts[3],
+				Date:        parts[4],
+			})
+		}
+	}
+
+	return commits, nil
+}

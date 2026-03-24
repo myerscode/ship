@@ -13,15 +13,13 @@ import (
 
 // ChangelogService provides changelog operations
 type ChangelogService struct {
-	repo      *git.Repository
 	generator *changelog.Generator
 }
 
 // NewChangelogService creates a new changelog service
-func NewChangelogService(repo *git.Repository) *ChangelogService {
+func NewChangelogService(gitSvc *git.Service) *ChangelogService {
 	return &ChangelogService{
-		repo:      repo,
-		generator: changelog.NewGenerator(repo),
+		generator: changelog.NewGenerator(gitSvc),
 	}
 }
 

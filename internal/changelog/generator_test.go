@@ -9,9 +9,9 @@ import (
 )
 
 func TestNewGenerator(t *testing.T) {
-	repo := &git.Repository{Path: "/test/path"}
-	generator := NewGenerator(repo)
+	svc := git.NewService(git.Config{Path: "/test/path"})
+	generator := NewGenerator(svc)
 
 	assert.NotNil(t, generator)
-	assert.Equal(t, repo, generator.repo)
+	assert.Equal(t, svc, generator.git)
 }

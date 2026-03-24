@@ -2,6 +2,22 @@ package services
 
 import "github.com/spf13/viper"
 
+// DefaultCommitConfig holds the default git commit configuration values.
+type DefaultCommitConfig struct {
+	UserName  string
+	UserEmail string
+	Message   string
+}
+
+// GetDefaultCommitConfig returns the default git commit configuration.
+func GetDefaultCommitConfig() DefaultCommitConfig {
+	return DefaultCommitConfig{
+		UserName:  "Ship Bot",
+		UserEmail: "ship@localhost",
+		Message:   "docs: update CHANGELOG.md",
+	}
+}
+
 // CommonConfig contains configuration options common to all commands
 type CommonConfig struct {
 	Directory   string

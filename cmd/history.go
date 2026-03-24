@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"strings"
 
+	"ship/internal/git"
 	"ship/internal/services"
 	"ship/internal/support/logger"
 
@@ -83,10 +83,13 @@ func runHistory(cmd *cobra.Command, args []string) {
 	logger.Info("Fetching tag history", "directory", config.Directory)
 
 	// Initialize repository service
-	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
+	gitSvc := git.NewService(git.Config{
+		Path:       config.Directory,
+		SigningKey: config.SigningKey,
+	})
 
 	// Get tag information
-	tagInfos, err := getTagHistory(repoService)
+	tagInfos, err := getTagHistory(gitSvc)
 	if err != nil {
 		logger.Error("Failed to get tag history", "error", err)
 		os.Exit(1)
@@ -142,26 +145,25 @@ func runHistory(cmd *cobra.Command, args []string) {
 }
 
 // getTagHistory retrieves tag information sorted by date (latest first)
-func getTagHistory(repoService *services.RepositoryService) ([]TagInfo, error) {
+func getTagHistory(gitSvc *git.Service) ([]TagInfo, error) {
 	// Get all tags from the repository
-	versions, err := repoService.GetAllTags()
+	versions, err := gitSvc.GetAllTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	if len(versions) == 0 {
+		return nil, fmt.Errorf("no tags found in repository. Create some tags first using 'shipit bump'")
 	}
 
 	// Get detailed information for each tag
 	var tagInfos []TagInfo
 
 	for i := len(versions) - 1; i >= 0; i-- { // Reverse order for latest first
-		version := versions[i]
-		tagName := version.VersionString()
+		v := versions[i]
+		tagName := v.VersionString()
 
-		// Try to get commit info for the tag as-is
-		commit, err := repoService.GetTagCommitInfo(tagName)
-		// If not found and tag doesn't start with "v", try with "v" prefix
-		if err != nil && !strings.HasPrefix(tagName, "v") {
-			commit, err = repoService.GetTagCommitInfo("v" + tagName)
-		}
+		commit, err := gitSvc.GetVersionTagCommitInfo(v)
 		if err != nil {
 			logger.Warn("Failed to get commit info for tag", "tag", tagName, "error", err)
 			tagInfos = append(tagInfos, TagInfo{

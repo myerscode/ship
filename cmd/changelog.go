@@ -81,8 +81,8 @@ func init() {
 	viper.SetDefault("output", "CHANGELOG.md")
 	viper.SetDefault("commit", false)
 
-	// Git commit configuration defaults from git package
-	defaultGitConfig := git.DefaultCommitConfig()
+	// Git commit configuration defaults
+	defaultGitConfig := services.GetDefaultCommitConfig()
 	viper.SetDefault("git-commit-user-name", defaultGitConfig.UserName)
 	viper.SetDefault("git-commit-user-email", defaultGitConfig.UserEmail)
 	viper.SetDefault("git-commit-message", defaultGitConfig.Message)
@@ -95,14 +95,22 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	logger.Info("Starting changelog generation", "directory", config.Directory, "output", config.Output, "dry-run", config.DryRun, "commit", config.Commit)
 
 	// Initialize services
-	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
-	changelogService := services.NewChangelogService(repoService.Repository())
+	gitSvc := git.NewService(git.Config{
+		Path:       config.Directory,
+		SigningKey: config.SigningKey,
+	})
+	changelogService := services.NewChangelogService(gitSvc)
 	confirmationService := services.NewConfirmationService()
 
 	// Check if we have any tags
-	tags, err := repoService.GetAllTags()
+	tags, err := gitSvc.GetAllTags()
 	if err != nil {
 		logger.Error("Failed to get repository tags", "error", err)
+		os.Exit(1)
+	}
+
+	if len(tags) == 0 {
+		logger.Error("No tags found in repository. Create some tags first using 'shipit bump'")
 		os.Exit(1)
 	}
 
@@ -150,7 +158,7 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	// Commit the changelog file if requested
 	if config.Commit {
 		logger.Info("Committing changelog to git", "file", config.Output)
-		if err := repoService.CommitFile(config.Output, config.GitUserName, config.GitUserEmail, config.GitCommitMessage); err != nil {
+		if err := gitSvc.CommitFile(config.Output, config.GitUserName, config.GitUserEmail, config.GitCommitMessage); err != nil {
 			logger.Error("Failed to commit changelog", "error", err)
 			os.Exit(1)
 		}

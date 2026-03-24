@@ -3,6 +3,7 @@ package release
 import (
 	"fmt"
 
+	"ship/internal/git"
 	"ship/internal/services"
 	"ship/internal/support/logger"
 	"ship/internal/version"
@@ -39,13 +40,16 @@ type ReleaseResult struct {
 // ExecuteRelease performs a complete release operation
 func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	// Initialize services
-	repoService := services.NewRepositoryService(opts.Directory, opts.SigningKey)
-	versionService := services.NewVersionService(repoService.Repository())
-	changelogService := services.NewChangelogService(repoService.Repository())
+	gitSvc := git.NewService(git.Config{
+		Path:       opts.Directory,
+		SigningKey: opts.SigningKey,
+	})
+	versionService := services.NewVersionService(gitSvc)
+	changelogService := services.NewChangelogService(gitSvc)
 	confirmationService := services.NewConfirmationService()
 
 	// Get current version
-	currentVersion, err := repoService.GetCurrentVersion()
+	currentVersion, err := gitSvc.GetCurrentVersion()
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +74,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	}
 
 	// Check if repository is clean
-	if err := repoService.ValidateClean(); err != nil {
+	if err := gitSvc.ValidateClean(); err != nil {
 		return nil, err
 	}
 
@@ -101,7 +105,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	// Always commit the changelog in release mode
 	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix()) // keep prefix for creation
 	logger.Info("Committing changelog", "file", opts.Output)
-	if err := repoService.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
+	if err := gitSvc.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
 		return nil, err
 	}
 
@@ -113,19 +117,19 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		}
 
 		logger.Info("Creating release commit", "message", releaseCommitMessage)
-		if err := repoService.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
+		if err := gitSvc.CommitEmptyWithUser(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
 			return nil, err
 		}
 
 		// Create the tag on the release commit
 		logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
-		if err := repoService.CreateTag(newVersion); err != nil {
+		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 			return nil, err
 		}
 	} else {
 		// Tag the changelog commit directly
 		logger.Info("Creating tag on changelog commit", "tag", newVersion.StringWithPrefix())
-		if err := repoService.CreateTag(newVersion); err != nil {
+		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 			return nil, err
 		}
 	}
@@ -133,7 +137,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 
 	// Push the tag if requested
 	if opts.Push {
-		if err := repoService.PushTag(newVersion); err != nil {
+		if err := gitSvc.PushVersionTag(newVersion); err != nil {
 			return nil, err
 		}
 	}

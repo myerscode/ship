@@ -10,17 +10,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewRepository(t *testing.T) {
-	repo := NewRepository("/test/path")
-	assert.Equal(t, "/test/path", repo.Path)
+func TestNewService(t *testing.T) {
+	svc := NewService(Config{Path: "/test/path"})
+	assert.Equal(t, "/test/path", svc.config.Path)
 }
 
 func TestGetLatestTag(t *testing.T) {
 	gittest.InitRepository(t)
 
 	t.Run("no tags", func(t *testing.T) {
-		repo := NewRepository(".")
-		_, err := repo.GetLatestTag()
+		svc := NewService(Config{Path: "."})
+		_, err := svc.GetLatestTag()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "no tags found")
 	})
@@ -36,8 +36,8 @@ func TestGetLatestTag(t *testing.T) {
 		gittest.Commit(t, "fix: bug fix")
 		gittest.Tag(t, "v1.1.1")
 
-		repo := NewRepository(".")
-		latestTag, err := repo.GetLatestTag()
+		svc := NewService(Config{Path: "."})
+		latestTag, err := svc.GetLatestTag()
 		require.NoError(t, err)
 		assert.Equal(t, "1.1.1", latestTag.VersionString())
 	})
@@ -53,8 +53,8 @@ func TestGetLatestTag(t *testing.T) {
 		gittest.Commit(t, "fix: another fix")
 		gittest.Tag(t, "v2.1.1")
 
-		repo := NewRepository(".")
-		latestTag, err := repo.GetLatestTag()
+		svc := NewService(Config{Path: "."})
+		latestTag, err := svc.GetLatestTag()
 		require.NoError(t, err)
 		assert.Equal(t, "2.1.1", latestTag.VersionString())
 	})
@@ -72,8 +72,8 @@ func TestGetCommitsSinceTag(t *testing.T) {
 		gittest.StageFile(t, "file2.txt")
 		gittest.Commit(t, "fix: bug fix")
 
-		repo := NewRepository(".")
-		commits, err := repo.GetCommitsSinceTag("v1.0.0")
+		svc := NewService(Config{Path: "."})
+		commits, err := svc.GetCommitsSinceTag("v1.0.0")
 		require.NoError(t, err)
 		assert.Len(t, commits, 2)
 		assert.Equal(t, "fix: bug fix", commits[0].Message)
@@ -83,15 +83,15 @@ func TestGetCommitsSinceTag(t *testing.T) {
 	t.Run("no commits since tag", func(t *testing.T) {
 		gittest.Tag(t, "v1.1.0")
 
-		repo := NewRepository(".")
-		commits, err := repo.GetCommitsSinceTag("v1.1.0")
+		svc := NewService(Config{Path: "."})
+		commits, err := svc.GetCommitsSinceTag("v1.1.0")
 		require.NoError(t, err)
 		assert.Len(t, commits, 0)
 	})
 
 	t.Run("all commits when no tag specified", func(t *testing.T) {
-		repo := NewRepository(".")
-		commits, err := repo.GetCommitsSinceTag("")
+		svc := NewService(Config{Path: "."})
+		commits, err := svc.GetCommitsSinceTag("")
 		require.NoError(t, err)
 		assert.Greater(t, len(commits), 0)
 	})
@@ -101,12 +101,12 @@ func TestCreateAndPushTag(t *testing.T) {
 	gittest.InitRepository(t)
 
 	t.Run("create tag", func(t *testing.T) {
-		repo := NewRepository(".")
-		err := repo.CreateTag("v1.0.0", "Release version 1.0.0")
+		svc := NewService(Config{Path: "."})
+		err := svc.CreateTag("v1.0.0", "Release version 1.0.0")
 		assert.NoError(t, err)
 
 		// Verify tag was created
-		tags, err := repo.GetAllTags()
+		tags, err := svc.GetAllTags()
 		require.NoError(t, err)
 		assert.Len(t, tags, 1)
 		assert.Equal(t, "1.0.0", tags[0].VersionString())
@@ -116,8 +116,8 @@ func TestCreateAndPushTag(t *testing.T) {
 func TestGetCurrentBranch(t *testing.T) {
 	gittest.InitRepository(t)
 
-	repo := NewRepository(".")
-	branch, err := repo.GetCurrentBranch()
+	svc := NewService(Config{Path: "."})
+	branch, err := svc.GetCurrentBranch()
 	require.NoError(t, err)
 	// Default branch is usually "main" or "master"
 	assert.Contains(t, []string{"main", "master"}, branch)
@@ -127,8 +127,8 @@ func TestIsClean(t *testing.T) {
 	gittest.InitRepository(t)
 
 	t.Run("clean repository", func(t *testing.T) {
-		repo := NewRepository(".")
-		clean, err := repo.IsClean()
+		svc := NewService(Config{Path: "."})
+		clean, err := svc.IsClean()
 		require.NoError(t, err)
 		assert.True(t, clean)
 	})
@@ -136,8 +136,8 @@ func TestIsClean(t *testing.T) {
 	t.Run("dirty repository", func(t *testing.T) {
 		gittest.WriteFile(t, "untracked.txt", "content", 0644)
 
-		repo := NewRepository(".")
-		clean, err := repo.IsClean()
+		svc := NewService(Config{Path: "."})
+		clean, err := svc.IsClean()
 		require.NoError(t, err)
 		assert.False(t, clean)
 	})
@@ -301,8 +301,8 @@ func TestGetAllTags(t *testing.T) {
 	gittest.InitRepository(t)
 
 	t.Run("no tags", func(t *testing.T) {
-		repo := NewRepository(".")
-		tags, err := repo.GetAllTags()
+		svc := NewService(Config{Path: "."})
+		tags, err := svc.GetAllTags()
 		require.NoError(t, err)
 		assert.Len(t, tags, 0)
 	})
@@ -319,8 +319,8 @@ func TestGetAllTags(t *testing.T) {
 		gittest.Tag(t, "v1.1.0")
 		gittest.Tag(t, "invalid-tag") // Should be ignored
 
-		repo := NewRepository(".")
-		tags, err := repo.GetAllTags()
+		svc := NewService(Config{Path: "."})
+		tags, err := svc.GetAllTags()
 		require.NoError(t, err)
 		assert.Len(t, tags, 3)
 

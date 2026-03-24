@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 
+	"ship/internal/git"
 	"ship/internal/services"
 	"ship/internal/support/logger"
 	"ship/internal/version"
@@ -84,20 +85,23 @@ func runBump(cmd *cobra.Command, args []string) {
 	logger.Debug("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
 
 	// Initialize services
-	repoService := services.NewRepositoryService(config.Directory, config.SigningKey)
-	versionService := services.NewVersionService(repoService.Repository())
+	gitSvc := git.NewService(git.Config{
+		Path:       config.Directory,
+		SigningKey: config.SigningKey,
+	})
+	versionService := services.NewVersionService(gitSvc)
 	confirmationService := services.NewConfirmationService()
 
 	// Check if repository is clean (unless dry-run)
 	if !config.DryRun {
-		if err := repoService.ValidateClean(); err != nil {
+		if err := gitSvc.ValidateClean(); err != nil {
 			logger.Error("Repository validation failed", "error", err)
 			os.Exit(1)
 		}
 	}
 
 	// Get current version
-	currentVersion, err := repoService.GetCurrentVersion()
+	currentVersion, err := gitSvc.GetCurrentVersion()
 	if err != nil {
 		logger.Error("Failed to get current version", "error", err)
 		os.Exit(1)
@@ -129,7 +133,7 @@ func runBump(cmd *cobra.Command, args []string) {
 
 	// Create the tag
 	logger.Debug("Creating tag", "tag", tagName)
-	if err := repoService.CreateTag(newVersion); err != nil {
+	if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 		logger.Error("Failed to create tag", "tag", tagName, "error", err)
 		os.Exit(1)
 	}
@@ -139,7 +143,7 @@ func runBump(cmd *cobra.Command, args []string) {
 	// Push the tag if requested
 	if config.Push {
 		logger.Debug("Pushing tag to remote", "tag", tagName)
-		if err := repoService.PushTag(newVersion); err != nil {
+		if err := gitSvc.PushVersionTag(newVersion); err != nil {
 			logger.Error("Failed to push tag", "tag", tagName, "error", err)
 			os.Exit(1)
 		}

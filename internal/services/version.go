@@ -4,17 +4,16 @@ import (
 	"ship/internal/git"
 	"ship/internal/support/logger"
 	"ship/internal/version"
-	"strings"
 )
 
 // VersionService provides version calculation operations
 type VersionService struct {
-	repo *git.Repository
+	git *git.Service
 }
 
 // NewVersionService creates a new version service
-func NewVersionService(repo *git.Repository) *VersionService {
-	return &VersionService{repo: repo}
+func NewVersionService(gitSvc *git.Service) *VersionService {
+	return &VersionService{git: gitSvc}
 }
 
 // CalculateNewVersion determines what the new version should be
@@ -67,21 +66,7 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version) *version.Version {
 	logger.Debug("Analyzing commits for automatic bump type determination")
 
-	// Get commits since last tag
-	var commits []git.Commit
-	var err error
-
-	if currentVersion.Major == 0 && currentVersion.Minor == 0 && currentVersion.Patch == 0 {
-		// No previous tags, get all commits
-		commits, err = vs.repo.GetCommitsSinceTag("")
-	} else {
-		// Get commits since last tag
-		tag := currentVersion.VersionString()
-		commits, err = vs.repo.GetCommitsSinceTag(tag)
-		if err != nil && !strings.HasPrefix(tag, "v") {
-			commits, err = vs.repo.GetCommitsSinceTag("v" + tag)
-		}
-	}
+	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
 
 	if err != nil {
 		logger.Error("Failed to get commits", "error", err)
@@ -117,24 +102,9 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 
 // HasChangesSinceTag checks if there are any commits since the given version
 func (vs *VersionService) HasChangesSinceTag(currentVersion *version.Version) (bool, error) {
-	var commits []git.Commit
-	var err error
-
-	if currentVersion.Major == 0 && currentVersion.Minor == 0 && currentVersion.Patch == 0 {
-		// No previous tags, get all commits
-		commits, err = vs.repo.GetCommitsSinceTag("")
-	} else {
-		// Get commits since last tag
-		tag := currentVersion.VersionString()
-		commits, err = vs.repo.GetCommitsSinceTag(tag)
-		if err != nil && !strings.HasPrefix(tag, "v") {
-			commits, err = vs.repo.GetCommitsSinceTag("v" + tag)
-		}
-	}
-
+	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
 	if err != nil {
 		return false, err
 	}
-
 	return len(commits) > 0, nil
 }
