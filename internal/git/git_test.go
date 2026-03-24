@@ -535,3 +535,53 @@ func TestGetCommitsBetweenVersions(t *testing.T) {
 	assert.Len(t, commits, 1)
 	assert.Equal(t, "feat: between commit", commits[0].Message)
 }
+
+func TestGetCommitsBetweenVersions_MixedPrefixes(t *testing.T) {
+	gittest.InitRepository(t)
+
+	// Tag without v prefix
+	gittest.Tag(t, "1.0.0")
+	gittest.WriteFile(t, "m1.txt", "m1", 0644)
+	gittest.StageFile(t, "m1.txt")
+	gittest.Commit(t, "feat: mixed commit")
+	// Tag with v prefix
+	gittest.Tag(t, "v2.0.0")
+
+	svc := NewService(Config{Path: "."})
+	from := version.New(1, 0, 0)
+	to := version.New(2, 0, 0)
+	commits, err := svc.GetCommitsBetweenVersions(from, to)
+	require.NoError(t, err)
+	assert.Len(t, commits, 1)
+	assert.Equal(t, "feat: mixed commit", commits[0].Message)
+}
+
+func TestResolveVersionTag(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+	gittest.WriteFile(t, "r.txt", "r", 0644)
+	gittest.StageFile(t, "r.txt")
+	gittest.Commit(t, "feat: something")
+	gittest.Tag(t, "v2.0.0")
+
+	svc := NewService(Config{Path: "."})
+
+	t.Run("resolves tag without v prefix", func(t *testing.T) {
+		tag, err := svc.resolveVersionTag(version.New(1, 0, 0))
+		require.NoError(t, err)
+		assert.Equal(t, "1.0.0", tag)
+	})
+
+	t.Run("resolves tag with v prefix", func(t *testing.T) {
+		tag, err := svc.resolveVersionTag(version.New(2, 0, 0))
+		require.NoError(t, err)
+		assert.Equal(t, "v2.0.0", tag)
+	})
+
+	t.Run("returns error for missing version", func(t *testing.T) {
+		_, err := svc.resolveVersionTag(version.New(9, 9, 9))
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "tag not found")
+	})
+}

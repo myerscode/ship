@@ -95,12 +95,11 @@ func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
 	if v.Major == 0 && v.Minor == 0 && v.Patch == 0 {
 		return s.GetCommitsSinceTag("")
 	}
-	tag := v.VersionString()
-	commits, err := s.GetCommitsSinceTag(tag)
-	if err != nil && !strings.HasPrefix(tag, "v") {
-		commits, err = s.GetCommitsSinceTag("v" + tag)
+	tag, err := s.resolveVersionTag(v)
+	if err != nil {
+		return nil, err
 	}
-	return commits, err
+	return s.GetCommitsSinceTag(tag)
 }
 
 // GetCommitsUpToTag returns all commits up to the specified tag
@@ -111,12 +110,11 @@ func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
 
 // GetCommitsUpToVersion returns all commits up to the given version, handling the v-prefix fallback.
 func (s *Service) GetCommitsUpToVersion(v *version.Version) ([]Commit, error) {
-	tag := v.VersionString()
-	commits, err := s.GetCommitsUpToTag(tag)
-	if err != nil && !strings.HasPrefix(tag, "v") {
-		commits, err = s.GetCommitsUpToTag("v" + tag)
+	tag, err := s.resolveVersionTag(v)
+	if err != nil {
+		return nil, err
 	}
-	return commits, err
+	return s.GetCommitsUpToTag(tag)
 }
 
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
@@ -127,13 +125,15 @@ func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error)
 
 // GetCommitsBetweenVersions returns commits between two versions, handling the v-prefix fallback.
 func (s *Service) GetCommitsBetweenVersions(from, to *version.Version) ([]Commit, error) {
-	fromTag := from.VersionString()
-	toTag := to.VersionString()
-	commits, err := s.GetCommitsBetweenTags(fromTag, toTag)
-	if err != nil && !strings.HasPrefix(fromTag, "v") {
-		commits, err = s.GetCommitsBetweenTags("v"+fromTag, "v"+toTag)
+	fromTag, err := s.resolveVersionTag(from)
+	if err != nil {
+		return nil, err
 	}
-	return commits, err
+	toTag, err := s.resolveVersionTag(to)
+	if err != nil {
+		return nil, err
+	}
+	return s.GetCommitsBetweenTags(fromTag, toTag)
 }
 
 // GetCurrentBranch returns the current git branch
@@ -192,12 +192,11 @@ func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 
 // GetVersionTagCommitInfo returns commit info for a version, handling the v-prefix fallback.
 func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
-	tagName := v.VersionString()
-	commit, err := s.GetTagCommitInfo(tagName)
-	if err != nil && !strings.HasPrefix(tagName, "v") {
-		commit, err = s.GetTagCommitInfo("v" + tagName)
+	tag, err := s.resolveVersionTag(v)
+	if err != nil {
+		return nil, err
 	}
-	return commit, err
+	return s.GetTagCommitInfo(tag)
 }
 
 // --- Mutation operations ---
@@ -336,6 +335,23 @@ func (s *Service) CommitEmptyWithUser(userName, userEmail, message string) error
 }
 
 // --- Internal helpers ---
+
+// resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
+func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
+	tag := v.VersionString()
+	// Try without prefix first
+	cmd := exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+tag)
+	if err := cmd.Run(); err == nil {
+		return tag, nil
+	}
+	// Try with v prefix
+	vTag := "v" + tag
+	cmd = exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+vTag)
+	if err := cmd.Run(); err == nil {
+		return vTag, nil
+	}
+	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
+}
 
 // parseCommitOutput parses the output of a git log command into commits.
 func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {

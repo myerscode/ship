@@ -200,3 +200,24 @@ func TestHasCommits(t *testing.T) {
 	}
 	assert.True(t, gen.hasCommits(withFixed))
 }
+
+func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
+	gen := newTestGenerator(t)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: first feature")
+	gittest.Tag(t, "1.0.0") // no v prefix
+
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "fix: a bug fix")
+	gittest.Tag(t, "v1.0.1") // with v prefix
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	assert.Len(t, entries, 2)
+	// Newest first, both show without v prefix
+	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
+	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
+}
