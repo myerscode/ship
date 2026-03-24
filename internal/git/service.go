@@ -109,10 +109,31 @@ func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
 	return s.parseCommitOutput(cmd)
 }
 
+// GetCommitsUpToVersion returns all commits up to the given version, handling the v-prefix fallback.
+func (s *Service) GetCommitsUpToVersion(v *version.Version) ([]Commit, error) {
+	tag := v.VersionString()
+	commits, err := s.GetCommitsUpToTag(tag)
+	if err != nil && !strings.HasPrefix(tag, "v") {
+		commits, err = s.GetCommitsUpToTag("v" + tag)
+	}
+	return commits, err
+}
+
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
 func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
 	cmd := exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
 	return s.parseCommitOutput(cmd)
+}
+
+// GetCommitsBetweenVersions returns commits between two versions, handling the v-prefix fallback.
+func (s *Service) GetCommitsBetweenVersions(from, to *version.Version) ([]Commit, error) {
+	fromTag := from.VersionString()
+	toTag := to.VersionString()
+	commits, err := s.GetCommitsBetweenTags(fromTag, toTag)
+	if err != nil && !strings.HasPrefix(fromTag, "v") {
+		commits, err = s.GetCommitsBetweenTags("v"+fromTag, "v"+toTag)
+	}
+	return commits, err
 }
 
 // GetCurrentBranch returns the current git branch

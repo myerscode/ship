@@ -39,7 +39,7 @@ func TestGenerateForAllTags_SingleTag(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: initial feature")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
@@ -54,12 +54,12 @@ func TestGenerateForAllTags_MultipleTags(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: first feature")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	gittest.WriteFile(t, "b.txt", "b", 0644)
 	gittest.StageFile(t, "b.txt")
 	gittest.Commit(t, "fix: a bug fix")
-	gittest.Tag(t, "1.0.1")
+	gittest.Tag(t, "v1.0.1")
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
@@ -77,7 +77,7 @@ func TestGenerateForLatestTag_NeedsTwoTags(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: something")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	_, err := gen.GenerateForLatestTag()
 	assert.Error(t, err)
@@ -90,12 +90,12 @@ func TestGenerateForLatestTag_Success(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: first")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	gittest.WriteFile(t, "b.txt", "b", 0644)
 	gittest.StageFile(t, "b.txt")
 	gittest.Commit(t, "fix: second")
-	gittest.Tag(t, "1.0.1")
+	gittest.Tag(t, "v1.0.1")
 
 	entry, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
@@ -109,7 +109,7 @@ func TestGenerateForUpcomingVersion(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: tagged feature")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	gittest.WriteFile(t, "b.txt", "b", 0644)
 	gittest.StageFile(t, "b.txt")
@@ -146,7 +146,7 @@ func TestCommitCategorization(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: a feature")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	// Add various commit types
 	gittest.WriteFile(t, "b.txt", "b", 0644)

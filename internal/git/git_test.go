@@ -502,3 +502,36 @@ func TestGetCommitsUpToTag(t *testing.T) {
 	require.NoError(t, err)
 	assert.Greater(t, len(commits), 0)
 }
+
+func TestGetCommitsUpToVersion(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.WriteFile(t, "c1.txt", "c1", 0644)
+	gittest.StageFile(t, "c1.txt")
+	gittest.Commit(t, "feat: first")
+	gittest.Tag(t, "v1.0.0")
+
+	svc := NewService(Config{Path: "."})
+	v := version.New(1, 0, 0)
+	commits, err := svc.GetCommitsUpToVersion(v)
+	require.NoError(t, err)
+	assert.Greater(t, len(commits), 0)
+}
+
+func TestGetCommitsBetweenVersions(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "b1.txt", "b1", 0644)
+	gittest.StageFile(t, "b1.txt")
+	gittest.Commit(t, "feat: between commit")
+	gittest.Tag(t, "v2.0.0")
+
+	svc := NewService(Config{Path: "."})
+	from := version.New(1, 0, 0)
+	to := version.New(2, 0, 0)
+	commits, err := svc.GetCommitsBetweenVersions(from, to)
+	require.NoError(t, err)
+	assert.Len(t, commits, 1)
+	assert.Equal(t, "feat: between commit", commits[0].Message)
+}

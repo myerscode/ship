@@ -77,7 +77,7 @@ func TestExecuteRelease_DirtyRepo(t *testing.T) {
 func TestExecuteRelease_ForcedPatch(t *testing.T) {
 	gittest.InitRepository(t)
 
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
 
@@ -97,7 +97,7 @@ func TestExecuteRelease_ForcedPatch(t *testing.T) {
 func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 	gittest.InitRepository(t)
 
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
 	opts.ReleaseCommit = true
@@ -109,7 +109,7 @@ func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 
 	// Should have changelog commit + release commit
 	svc := git.NewService(git.Config{Path: "."})
-	commits, err := svc.GetCommitsSinceTag("1.0.0")
+	commits, err := svc.GetCommitsSinceTag("v1.0.0")
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, len(commits), 2)
 }
@@ -117,7 +117,7 @@ func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 func TestExecuteRelease_CustomVersion(t *testing.T) {
 	gittest.InitRepository(t)
 
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
 	opts.CustomVersion = "2.0.0"
@@ -131,7 +131,7 @@ func TestExecuteRelease_CustomVersion(t *testing.T) {
 func TestExecuteRelease_CustomOutputPath(t *testing.T) {
 	gittest.InitRepository(t)
 
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
 	opts.Output = "HISTORY.md"
@@ -145,7 +145,7 @@ func TestExecuteRelease_CustomOutputPath(t *testing.T) {
 func TestExecuteRelease_CustomGitMessage(t *testing.T) {
 	gittest.InitRepository(t)
 
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
 	opts.ReleaseCommit = true
@@ -156,7 +156,7 @@ func TestExecuteRelease_CustomGitMessage(t *testing.T) {
 	assert.True(t, result.TagCreated)
 
 	svc := git.NewService(git.Config{Path: "."})
-	commits, err := svc.GetCommitsSinceTag("1.0.0")
+	commits, err := svc.GetCommitsSinceTag("v1.0.0")
 	require.NoError(t, err)
 	assert.Equal(t, "custom release message", commits[0].Message)
 }
@@ -167,7 +167,7 @@ func TestExecuteRelease_Regenerate(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: first")
-	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.0.0")
 
 	changelogPath := filepath.Join(".", "CHANGELOG.md")
 	err := os.WriteFile(changelogPath, []byte("# Old Changelog\n"), 0644)
