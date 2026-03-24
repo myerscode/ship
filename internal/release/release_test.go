@@ -1,0 +1,188 @@
+package release
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"ship/internal/git"
+
+	"github.com/purpleclay/gitz/gittest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func defaultOpts(dir string) ReleaseOptions {
+	return ReleaseOptions{
+		Directory:    dir,
+		Output:       "CHANGELOG.md",
+		AutoApprove:  true,
+		ForceBump:    true,
+		BumpType:     "patch",
+		GitUserName:  "Test User",
+		GitUserEmail: "test@example.com",
+	}
+}
+
+func TestExecuteRelease_DryRun(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: initial")
+	gittest.Tag(t, "v1.0.0")
+
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "feat: new feature")
+
+	opts := defaultOpts(".")
+	opts.DryRun = true
+	opts.ForceBump = false
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.0", result.CurrentVersion.VersionString())
+	assert.NotNil(t, result.NewVersion)
+	assert.False(t, result.TagCreated)
+	assert.False(t, result.ChangelogUpdated)
+}
+
+func TestExecuteRelease_NoChangesNoForce(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+
+	opts := defaultOpts(".")
+	opts.ForceBump = false
+
+	_, err := ExecuteRelease(opts)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "no changes found")
+}
+
+func TestExecuteRelease_DirtyRepo(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "dirty.txt", "uncommitted", 0644)
+
+	opts := defaultOpts(".")
+
+	_, err := ExecuteRelease(opts)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "uncommitted changes")
+}
+
+func TestExecuteRelease_ForcedPatch(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+
+	opts := defaultOpts(".")
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
+	assert.True(t, result.ChangelogUpdated)
+	assert.True(t, result.TagCreated)
+	assert.FileExists(t, "CHANGELOG.md")
+
+	svc := git.NewService(git.Config{Path: "."})
+	tags, err := svc.GetAllTags()
+	require.NoError(t, err)
+	assert.Len(t, tags, 2)
+}
+
+func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+
+	opts := defaultOpts(".")
+	opts.ReleaseCommit = true
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
+	assert.True(t, result.TagCreated)
+
+	// Should have changelog commit + release commit
+	svc := git.NewService(git.Config{Path: "."})
+	commits, err := svc.GetCommitsSinceTag("1.0.0")
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, len(commits), 2)
+}
+
+func TestExecuteRelease_CustomVersion(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+
+	opts := defaultOpts(".")
+	opts.CustomVersion = "2.0.0"
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", result.NewVersion.VersionString())
+	assert.True(t, result.TagCreated)
+}
+
+func TestExecuteRelease_CustomOutputPath(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+
+	opts := defaultOpts(".")
+	opts.Output = "HISTORY.md"
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.True(t, result.ChangelogUpdated)
+	assert.FileExists(t, "HISTORY.md")
+}
+
+func TestExecuteRelease_CustomGitMessage(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "1.0.0")
+
+	opts := defaultOpts(".")
+	opts.ReleaseCommit = true
+	opts.GitMessage = "custom release message"
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.True(t, result.TagCreated)
+
+	svc := git.NewService(git.Config{Path: "."})
+	commits, err := svc.GetCommitsSinceTag("1.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "custom release message", commits[0].Message)
+}
+
+func TestExecuteRelease_Regenerate(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: first")
+	gittest.Tag(t, "1.0.0")
+
+	changelogPath := filepath.Join(".", "CHANGELOG.md")
+	err := os.WriteFile(changelogPath, []byte("# Old Changelog\n"), 0644)
+	require.NoError(t, err)
+	gittest.StageFile(t, "CHANGELOG.md")
+	gittest.Commit(t, "docs: add changelog")
+
+	opts := defaultOpts(".")
+	opts.Regenerate = true
+
+	result, err := ExecuteRelease(opts)
+	require.NoError(t, err)
+	assert.True(t, result.ChangelogUpdated)
+
+	content, err := os.ReadFile(changelogPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "# Changelog")
+}
