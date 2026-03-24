@@ -330,3 +330,175 @@ func TestGetAllTags(t *testing.T) {
 		assert.Equal(t, "2.0.0", tags[2].VersionString())
 	})
 }
+
+func TestValidateClean(t *testing.T) {
+	gittest.InitRepository(t)
+
+	t.Run("clean repo returns nil", func(t *testing.T) {
+		svc := NewService(Config{Path: "."})
+		err := svc.ValidateClean()
+		assert.NoError(t, err)
+	})
+
+	t.Run("dirty repo returns error", func(t *testing.T) {
+		gittest.WriteFile(t, "dirty.txt", "content", 0644)
+
+		svc := NewService(Config{Path: "."})
+		err := svc.ValidateClean()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "uncommitted changes")
+	})
+}
+
+func TestGetCurrentVersion(t *testing.T) {
+	gittest.InitRepository(t)
+
+	t.Run("no tags returns 0.0.0", func(t *testing.T) {
+		svc := NewService(Config{Path: "."})
+		v, err := svc.GetCurrentVersion()
+		require.NoError(t, err)
+		assert.Equal(t, "0.0.0", v.VersionString())
+	})
+
+	t.Run("with tags returns latest", func(t *testing.T) {
+		gittest.Tag(t, "v1.0.0")
+		gittest.WriteFile(t, "f.txt", "c", 0644)
+		gittest.StageFile(t, "f.txt")
+		gittest.Commit(t, "feat: something")
+		gittest.Tag(t, "v1.2.0")
+
+		svc := NewService(Config{Path: "."})
+		v, err := svc.GetCurrentVersion()
+		require.NoError(t, err)
+		assert.Equal(t, "1.2.0", v.VersionString())
+	})
+}
+
+func TestCreateVersionTag(t *testing.T) {
+	gittest.InitRepository(t)
+
+	svc := NewService(Config{Path: "."})
+	v := version.New(2, 3, 4)
+	err := svc.CreateVersionTag(v)
+	require.NoError(t, err)
+
+	// Verify tag was created with v prefix
+	tags, err := svc.GetAllTags()
+	require.NoError(t, err)
+	assert.Len(t, tags, 1)
+	assert.Equal(t, "2.3.4", tags[0].VersionString())
+}
+
+func TestCommitFile(t *testing.T) {
+	gittest.InitRepository(t)
+
+	svc := NewService(Config{Path: "."})
+
+	// Create a file and commit it via CommitFile
+	gittest.WriteFile(t, "newfile.txt", "hello", 0644)
+	err := svc.CommitFile("newfile.txt", "Test User", "test@example.com", "chore: add newfile")
+	require.NoError(t, err)
+
+	// Repo should be clean after commit
+	clean, err := svc.IsClean()
+	require.NoError(t, err)
+	assert.True(t, clean)
+}
+
+func TestCommitEmptyWithUser(t *testing.T) {
+	gittest.InitRepository(t)
+
+	svc := NewService(Config{Path: "."})
+	err := svc.CommitEmptyWithUser("Test User", "test@example.com", "chore: empty commit")
+	require.NoError(t, err)
+
+	// Verify the commit exists by checking log
+	commits, err := svc.GetCommitsSinceTag("")
+	require.NoError(t, err)
+	assert.Greater(t, len(commits), 0)
+	assert.Equal(t, "chore: empty commit", commits[0].Message)
+}
+
+func TestGetCommitsSinceVersion(t *testing.T) {
+	gittest.InitRepository(t)
+
+	t.Run("zero version returns all commits", func(t *testing.T) {
+		svc := NewService(Config{Path: "."})
+		v := version.New(0, 0, 0)
+		commits, err := svc.GetCommitsSinceVersion(v)
+		require.NoError(t, err)
+		assert.Greater(t, len(commits), 0)
+	})
+
+	t.Run("returns commits since tagged version", func(t *testing.T) {
+		gittest.Tag(t, "v1.0.0")
+		gittest.WriteFile(t, "a.txt", "a", 0644)
+		gittest.StageFile(t, "a.txt")
+		gittest.Commit(t, "feat: new thing")
+
+		svc := NewService(Config{Path: "."})
+		v := version.New(1, 0, 0)
+		commits, err := svc.GetCommitsSinceVersion(v)
+		require.NoError(t, err)
+		assert.Len(t, commits, 1)
+		assert.Equal(t, "feat: new thing", commits[0].Message)
+	})
+}
+
+func TestGetTagCommitInfo(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+
+	svc := NewService(Config{Path: "."})
+	commit, err := svc.GetTagCommitInfo("v1.0.0")
+	require.NoError(t, err)
+	assert.NotEmpty(t, commit.Hash)
+	assert.NotEmpty(t, commit.Author)
+	assert.NotEmpty(t, commit.Date)
+}
+
+func TestGetVersionTagCommitInfo(t *testing.T) {
+	gittest.InitRepository(t)
+
+	// Create tag with v prefix
+	gittest.Tag(t, "v3.0.0")
+
+	svc := NewService(Config{Path: "."})
+
+	// GetVersionTagCommitInfo should find it even though version string is "3.0.0" (no v)
+	v := version.New(3, 0, 0)
+	commit, err := svc.GetVersionTagCommitInfo(v)
+	require.NoError(t, err)
+	assert.NotEmpty(t, commit.Hash)
+}
+
+func TestGetCommitsBetweenTags(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "b1.txt", "b1", 0644)
+	gittest.StageFile(t, "b1.txt")
+	gittest.Commit(t, "feat: between commit")
+	gittest.Tag(t, "v2.0.0")
+
+	svc := NewService(Config{Path: "."})
+	commits, err := svc.GetCommitsBetweenTags("v1.0.0", "v2.0.0")
+	require.NoError(t, err)
+	assert.Len(t, commits, 1)
+	assert.Equal(t, "feat: between commit", commits[0].Message)
+}
+
+func TestGetCommitsUpToTag(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.WriteFile(t, "c1.txt", "c1", 0644)
+	gittest.StageFile(t, "c1.txt")
+	gittest.Commit(t, "feat: first")
+	gittest.Tag(t, "v1.0.0")
+
+	svc := NewService(Config{Path: "."})
+	commits, err := svc.GetCommitsUpToTag("v1.0.0")
+	require.NoError(t, err)
+	assert.Greater(t, len(commits), 0)
+}
