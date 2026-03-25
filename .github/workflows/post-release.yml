@@ -1,0 +1,70 @@
+name: Post Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  changelog:
+    uses: myerscode/.github/.github/workflows/update-changelog.yml@main
+
+  update-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update README version references
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          if [ -f README.md ]; then
+            sed -i "s|go install github.com/myerscode/ship@v[0-9]*\.[0-9]*\.[0-9]*|go install github.com/myerscode/ship@$tag|g" README.md
+            sed -i "s|go install github.com/myerscode/ship$|go install github.com/myerscode/ship@$tag|g" README.md
+          fi
+
+      - name: Commit updates
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          if git diff --quiet; then
+            echo "No updates needed"
+          else
+            git add README.md
+            git commit -m "docs: update version references for ${{ github.event.release.tag_name }}"
+            git push origin main
+          fi
+
+  verify-go-module:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for Go proxy indexing
+        run: sleep 60
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: stable
+
+      - name: Verify module availability
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          module="github.com/myerscode/ship"
+          max_attempts=3
+          attempt=1
+
+          while [ $attempt -le $max_attempts ]; do
+            echo "Attempt $attempt/$max_attempts: Checking $module@$tag..."
+            if go list -m "$module@$tag" >/dev/null 2>&1; then
+              echo "Go module available at $module@$tag"
+              break
+            fi
+            echo "Not yet available, waiting..."
+            sleep 30
+            attempt=$((attempt + 1))
+          done
