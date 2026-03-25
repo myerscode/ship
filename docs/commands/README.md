@@ -1,0 +1,29 @@
+# Commands
+
+```bash
+ship [global-flags] <command> [command-flags]
+```
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| [release](release.md) | Complete release: bump + changelog + tag |
+| [bump](bump.md) | Bump version tag based on commits |
+| [changelog](changelog.md) | Generate or update CHANGELOG.md |
+| [history](history.md) | View release history |
+| [env](env.md) | Show current configuration |
+
+## Global Flags
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--help` | `-h` | | Show help |
+| `--config` | | `$HOME/.ship.yaml` | Config file path |
+| `--debug` | | `false` | Debug logging |
+| `--verbose` | | `false` | Verbose logging |
+| `--silent` | | `false` | Disable logging |
+| `--dry-run` | | `false` | Preview without changes |
+| `--directory` | `-d` | `.` | Repository path |
+| `--auto-approve` | | `false` | Skip confirmation prompts |
+| `--signing-key` | | | GPG key ID for signing commits and tags |
