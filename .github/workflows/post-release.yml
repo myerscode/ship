@@ -29,16 +29,11 @@ jobs:
           fi
 
       - name: Commit updates
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          if git diff --quiet; then
-            echo "No updates needed"
-          else
-            git add README.md
-            git commit -m "docs: update version references for ${{ github.event.release.tag_name }}"
-            git push origin main
-          fi
+        uses: stefanzweifel/git-auto-commit-action@v7
+        with:
+          branch: main
+          commit_message: "docs: update version references for ${{ github.event.release.tag_name }}"
+          file_pattern: README.md
 
   verify-go-module:
     runs-on: ubuntu-latest
