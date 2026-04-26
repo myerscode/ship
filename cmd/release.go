@@ -6,6 +6,7 @@ import (
 
 	"ship/internal/release"
 	"ship/internal/support/logger"
+	"ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -99,6 +100,14 @@ func runRelease(cmd *cobra.Command, args []string) {
 	}
 
 	logger.Info("Starting release process")
+
+	// Validate directory
+	cleanedDir, err := validate.GitDirectory(opts.Directory)
+	if err != nil {
+		logger.Error("Invalid directory", "error", err)
+		return
+	}
+	opts.Directory = cleanedDir
 
 	if opts.DryRun {
 		// Show what would happen

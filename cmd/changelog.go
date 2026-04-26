@@ -92,6 +92,12 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	// Get configuration
 	config := services.GetChangelogConfig()
 
+	// Validate directory
+	if err := config.ValidateDirectory(); err != nil {
+		logger.Error("Invalid directory", "error", err)
+		os.Exit(1)
+	}
+
 	logger.Info("Starting changelog generation", "directory", config.Directory, "output", config.Output, "dry-run", config.DryRun, "commit", config.Commit)
 
 	// Initialize services

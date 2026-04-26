@@ -82,6 +82,12 @@ func runBump(cmd *cobra.Command, args []string) {
 	// Get configuration
 	config := services.GetBumpConfig()
 
+	// Validate directory
+	if err := config.ValidateDirectory(); err != nil {
+		logger.Error("Invalid directory", "error", err)
+		os.Exit(1)
+	}
+
 	logger.Debug("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
 
 	// Initialize services

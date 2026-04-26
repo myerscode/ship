@@ -80,6 +80,12 @@ func runHistory(cmd *cobra.Command, args []string) {
 	// Get configuration
 	config := services.GetCommonConfig()
 
+	// Validate directory
+	if err := config.ValidateDirectory(); err != nil {
+		logger.Error("Invalid directory", "error", err)
+		os.Exit(1)
+	}
+
 	logger.Info("Fetching tag history", "directory", config.Directory)
 
 	// Initialize repository service

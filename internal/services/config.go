@@ -1,6 +1,10 @@
 package services
 
-import "github.com/spf13/viper"
+import (
+	"ship/internal/support/validate"
+
+	"github.com/spf13/viper"
+)
 
 // DefaultCommitConfig holds the default git commit configuration values.
 type DefaultCommitConfig struct {
@@ -24,6 +28,16 @@ type CommonConfig struct {
 	DryRun      bool
 	AutoApprove bool
 	SigningKey  string
+}
+
+// ValidateDirectory checks that the configured directory exists and is a git repository.
+func (c *CommonConfig) ValidateDirectory() error {
+	cleaned, err := validate.GitDirectory(c.Directory)
+	if err != nil {
+		return err
+	}
+	c.Directory = cleaned
+	return nil
 }
 
 // BumpConfig contains configuration specific to bump operations
