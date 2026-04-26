@@ -3,6 +3,7 @@ package fsutil
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,8 +25,10 @@ func TestWriteFile_CreatesFileWithSecurePermissions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "hello", string(content))
 
-	// Verify permissions are 0640 (owner rw, group r, others none)
-	assert.Equal(t, DefaultFilePermissions, info.Mode().Perm())
+	// Verify permissions on Unix only — Windows doesn't support Unix file modes
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, DefaultFilePermissions, info.Mode().Perm())
+	}
 }
 
 func TestWriteFile_OverwritesExistingFile(t *testing.T) {

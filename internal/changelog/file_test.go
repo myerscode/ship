@@ -3,6 +3,7 @@ package changelog
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"ship/internal/git"
@@ -44,10 +45,12 @@ func TestWriteChangelog(t *testing.T) {
 	// Verify file was created
 	assert.True(t, FileExists(testFile))
 
-	// Verify secure file permissions (0640)
-	info, err := os.Stat(testFile)
-	require.NoError(t, err)
-	assert.Equal(t, fsutil.DefaultFilePermissions, info.Mode().Perm())
+	// Verify secure file permissions on Unix only — Windows doesn't support Unix file modes
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(testFile)
+		require.NoError(t, err)
+		assert.Equal(t, fsutil.DefaultFilePermissions, info.Mode().Perm())
+	}
 
 	// Verify content
 	content, err := os.ReadFile(testFile)
