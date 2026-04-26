@@ -122,34 +122,7 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 		conventionalCommits = append(conventionalCommits, *conventionalCommit)
 	}
 
-	// Categorize commits
-	entry := ChangelogEntry{
-		Version: upcomingVersion,
-		Date:    time.Now().Format("January 2, 2006"),
-	}
-
-	for _, commit := range conventionalCommits {
-		switch {
-		case commit.Breaking:
-			entry.Changed = append(entry.Changed, commit)
-		case commit.Type == "feat":
-			entry.Added = append(entry.Added, commit)
-		case commit.Type == "fix":
-			entry.Fixed = append(entry.Fixed, commit)
-		case commit.Type == "perf":
-			// Performance improvements are typically "Changed"
-			entry.Changed = append(entry.Changed, commit)
-		case commit.Type == "security":
-			entry.Security = append(entry.Security, commit)
-		case commit.Type == "refactor":
-			// Refactoring is typically "Changed" if it affects user-facing behavior
-			entry.Changed = append(entry.Changed, commit)
-		default:
-			// Skip non-user-facing changes (docs, test, chore, ci, build, etc.)
-			continue
-		}
-	}
-
+	entry := categoriseCommits(upcomingVersion, conventionalCommits)
 	return &entry, nil
 }
 
@@ -177,13 +150,18 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 		conventionalCommits = append(conventionalCommits, *conventionalCommit)
 	}
 
-	// Categorize commits
+	return categoriseCommits(tag, conventionalCommits), nil
+}
+
+// categoriseCommits sorts conventional commits into Keep a Changelog categories.
+// Non-user-facing types (docs, test, chore, ci, build, etc.) are skipped.
+func categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
-		Version: tag,
+		Version: v,
 		Date:    time.Now().Format("January 2, 2006"),
 	}
 
-	for _, commit := range conventionalCommits {
+	for _, commit := range commits {
 		switch {
 		case commit.Breaking:
 			entry.Changed = append(entry.Changed, commit)
@@ -192,20 +170,15 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 		case commit.Type == "fix":
 			entry.Fixed = append(entry.Fixed, commit)
 		case commit.Type == "perf":
-			// Performance improvements are typically "Changed"
 			entry.Changed = append(entry.Changed, commit)
 		case commit.Type == "security":
 			entry.Security = append(entry.Security, commit)
 		case commit.Type == "refactor":
-			// Refactoring is typically "Changed" if it affects user-facing behavior
 			entry.Changed = append(entry.Changed, commit)
-		default:
-			// Skip non-user-facing changes (docs, test, chore, ci, build, etc.)
-			continue
 		}
 	}
 
-	return entry, nil
+	return entry
 }
 
 // hasCommits checks if a changelog entry has any commits

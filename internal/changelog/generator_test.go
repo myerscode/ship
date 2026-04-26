@@ -221,3 +221,42 @@ func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
 	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
 	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
 }
+
+func TestCategoriseCommits(t *testing.T) {
+	v := version.New(1, 0, 0)
+
+	commits := []git.ConventionalCommit{
+		{Type: "feat", Description: "new feature"},
+		{Type: "fix", Description: "bug fix"},
+		{Type: "perf", Description: "speed up"},
+		{Type: "refactor", Description: "restructure"},
+		{Type: "security", Description: "patch vuln"},
+		{Type: "feat", Breaking: true, Description: "breaking"},
+		{Type: "docs", Description: "update readme"},
+		{Type: "chore", Description: "update deps"},
+		{Type: "test", Description: "add tests"},
+		{Type: "ci", Description: "update pipeline"},
+	}
+
+	entry := categoriseCommits(v, commits)
+
+	assert.Equal(t, v, entry.Version)
+	assert.NotEmpty(t, entry.Date)
+
+	// feat -> Added (only the non-breaking one)
+	assert.Len(t, entry.Added, 1)
+	assert.Equal(t, "new feature", entry.Added[0].Description)
+
+	// breaking + perf + refactor -> Changed
+	assert.Len(t, entry.Changed, 3)
+
+	// fix -> Fixed
+	assert.Len(t, entry.Fixed, 1)
+
+	// security -> Security
+	assert.Len(t, entry.Security, 1)
+
+	// docs, chore, test, ci -> skipped
+	assert.Len(t, entry.Deprecated, 0)
+	assert.Len(t, entry.Removed, 0)
+}
