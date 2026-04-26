@@ -201,28 +201,6 @@ func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
 
 // --- Mutation operations ---
 
-// SetUserConfig sets the git user name, email, and optional signing key for commits
-func (s *Service) SetUserConfig(name, email string) error {
-	cmd := exec.Command("git", "-C", s.config.Path, "config", "user.name", name)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to set git user name: %w", err)
-	}
-
-	cmd = exec.Command("git", "-C", s.config.Path, "config", "user.email", email)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to set git user email: %w", err)
-	}
-
-	if s.config.SigningKey != "" {
-		cmd = exec.Command("git", "-C", s.config.Path, "config", "user.signingkey", s.config.SigningKey)
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("failed to set git signing key: %w", err)
-		}
-	}
-
-	return nil
-}
-
 // AddFile adds a file to the git staging area
 func (s *Service) AddFile(filename string) error {
 	cmd := exec.Command("git", "-C", s.config.Path, "add", filename)
@@ -316,22 +294,18 @@ func (s *Service) PushVersionTag(v *version.Version) error {
 }
 
 // CommitFile stages and commits a file with the given user config.
+// Uses git -c flags so the repository's local config is never mutated.
 func (s *Service) CommitFile(filename, userName, userEmail, message string) error {
-	if err := s.SetUserConfig(userName, userEmail); err != nil {
-		return fmt.Errorf("failed to set git user config: %w", err)
-	}
 	if err := s.AddFile(filename); err != nil {
 		return fmt.Errorf("failed to add file to git: %w", err)
 	}
-	return s.Commit(message)
+	return s.commitWithUser(userName, userEmail, message, false)
 }
 
 // CommitEmptyWithUser creates an empty commit with the given user config.
+// Uses git -c flags so the repository's local config is never mutated.
 func (s *Service) CommitEmptyWithUser(userName, userEmail, message string) error {
-	if err := s.SetUserConfig(userName, userEmail); err != nil {
-		return fmt.Errorf("failed to set git user config: %w", err)
-	}
-	return s.CommitEmpty(message)
+	return s.commitWithUser(userName, userEmail, message, true)
 }
 
 // --- Internal helpers ---
@@ -381,4 +355,34 @@ func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	}
 
 	return commits, nil
+}
+
+// commitWithUser creates a commit using git -c flags for user identity,
+// avoiding permanent mutation of the repository's local git config.
+func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty bool) error {
+	args := []string{
+		"-C", s.config.Path,
+		"-c", fmt.Sprintf("user.name=%s", userName),
+		"-c", fmt.Sprintf("user.email=%s", userEmail),
+	}
+
+	if s.config.SigningKey != "" {
+		args = append(args, "-c", fmt.Sprintf("user.signingkey=%s", s.config.SigningKey))
+	}
+
+	args = append(args, "commit", "-m", message)
+
+	if allowEmpty {
+		args = append(args, "--allow-empty")
+	}
+
+	if s.config.SigningKey != "" {
+		args = append(args, "-S")
+	}
+
+	cmd := exec.Command("git", args...)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to commit: %w", err)
+	}
+	return nil
 }

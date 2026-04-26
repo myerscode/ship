@@ -1,6 +1,7 @@
 package git
 
 import (
+	"os/exec"
 	"testing"
 
 	"ship/internal/version"
@@ -394,6 +395,10 @@ func TestCommitFile(t *testing.T) {
 
 	svc := NewService(Config{Path: "."})
 
+	// Record original git config values
+	origName, _ := exec.Command("git", "config", "user.name").Output()
+	origEmail, _ := exec.Command("git", "config", "user.email").Output()
+
 	// Create a file and commit it via CommitFile
 	gittest.WriteFile(t, "newfile.txt", "hello", 0644)
 	err := svc.CommitFile("newfile.txt", "Test User", "test@example.com", "chore: add newfile")
@@ -403,6 +408,29 @@ func TestCommitFile(t *testing.T) {
 	clean, err := svc.IsClean()
 	require.NoError(t, err)
 	assert.True(t, clean)
+
+	// Verify local git config was NOT mutated
+	afterName, _ := exec.Command("git", "config", "user.name").Output()
+	afterEmail, _ := exec.Command("git", "config", "user.email").Output()
+	assert.Equal(t, string(origName), string(afterName), "git user.name should not be mutated")
+	assert.Equal(t, string(origEmail), string(afterEmail), "git user.email should not be mutated")
+}
+
+func TestCommitFile_UsesProvidedAuthor(t *testing.T) {
+	gittest.InitRepository(t)
+
+	svc := NewService(Config{Path: "."})
+
+	gittest.WriteFile(t, "authored.txt", "content", 0644)
+	err := svc.CommitFile("authored.txt", "Custom Author", "custom@example.com", "chore: authored commit")
+	require.NoError(t, err)
+
+	// Verify the commit used the provided author
+	commits, err := svc.GetCommitsSinceTag("")
+	require.NoError(t, err)
+	assert.Greater(t, len(commits), 0)
+	assert.Equal(t, "Custom Author", commits[0].Author)
+	assert.Equal(t, "custom@example.com", commits[0].AuthorEmail)
 }
 
 func TestCommitEmptyWithUser(t *testing.T) {
