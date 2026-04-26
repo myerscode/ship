@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"ship/internal/git"
+	"ship/internal/support/fsutil"
 	"ship/internal/version"
 
 	"github.com/stretchr/testify/assert"
@@ -42,6 +43,11 @@ func TestWriteChangelog(t *testing.T) {
 
 	// Verify file was created
 	assert.True(t, FileExists(testFile))
+
+	// Verify secure file permissions (0640)
+	info, err := os.Stat(testFile)
+	require.NoError(t, err)
+	assert.Equal(t, fsutil.DefaultFilePermissions, info.Mode().Perm())
 
 	// Verify content
 	content, err := os.ReadFile(testFile)

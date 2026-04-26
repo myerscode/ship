@@ -7,6 +7,7 @@ import (
 
 	"ship/internal/changelog"
 	"ship/internal/git"
+	"ship/internal/support/fsutil"
 	"ship/internal/support/logger"
 	"ship/internal/version"
 )
@@ -273,7 +274,7 @@ func (cs *ChangelogService) updateExistingChangelog(path string, newEntry change
 
 	// Write the updated content back to file
 	updatedContent := strings.Join(result, "\n")
-	if err := os.WriteFile(path, []byte(updatedContent), 0644); err != nil {
+	if err := fsutil.WriteFile(path, []byte(updatedContent)); err != nil {
 		return nil, fmt.Errorf("failed to write updated changelog: %w", err)
 	}
 
