@@ -35,7 +35,7 @@ func formatEntry(entry ChangelogEntry) string {
 	var sb strings.Builder
 
 	// Version header
-	sb.WriteString(fmt.Sprintf("## [%s] - %s\n\n", entry.Version.VersionString(), entry.Date))
+	fmt.Fprintf(&sb, "## [%s] - %s\n\n", entry.Version.VersionString(), entry.Date)
 
 	// Added (for new features)
 	if len(entry.Added) > 0 {
@@ -102,13 +102,13 @@ func formatCommit(commit git.ConventionalCommit) string {
 	sb.WriteString("- ")
 
 	if commit.Scope != "" {
-		sb.WriteString(fmt.Sprintf("**%s**: ", commit.Scope))
+		fmt.Fprintf(&sb, "**%s**: ", commit.Scope)
 	}
 
 	sb.WriteString(commit.Description)
 
 	if commit.Hash != "" {
-		sb.WriteString(fmt.Sprintf(" ([%s](#/%s))", commit.Hash[:8], commit.Hash))
+		fmt.Fprintf(&sb, " ([%s](#/%s))", commit.Hash[:8], commit.Hash)
 	}
 
 	sb.WriteString("\n")
@@ -119,7 +119,7 @@ func formatCommit(commit git.ConventionalCommit) string {
 		bodyLines := strings.Split(commit.Body, "\n")
 		for _, line := range bodyLines {
 			if strings.TrimSpace(line) != "" {
-				sb.WriteString(fmt.Sprintf("  %s\n", line))
+				fmt.Fprintf(&sb, "  %s\n", line)
 			}
 		}
 	}

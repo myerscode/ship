@@ -1,12 +1,22 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
+
+// mustBindFlag binds a viper key to a cobra flag, panicking on failure.
+// Safe to use in init() where there is no caller to return an error to.
+func mustBindFlag(key string, flag *pflag.Flag) {
+	if err := viper.BindPFlag(key, flag); err != nil {
+		panic(fmt.Sprintf("failed to bind flag %q: %v", key, err))
+	}
+}
 
 var cfgFile string
 
@@ -49,13 +59,13 @@ func init() {
 	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID to use for signing commits and tags")
 
 	// Bind flags to viper
-	viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
-	viper.BindPFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
-	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
-	viper.BindPFlag("dry-run", rootCmd.PersistentFlags().Lookup("dry-run"))
-	viper.BindPFlag("directory", rootCmd.PersistentFlags().Lookup("directory"))
-	viper.BindPFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
-	viper.BindPFlag("signing-key", rootCmd.PersistentFlags().Lookup("signing-key"))
+	mustBindFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
+	mustBindFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
+	mustBindFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
+	mustBindFlag("dry-run", rootCmd.PersistentFlags().Lookup("dry-run"))
+	mustBindFlag("directory", rootCmd.PersistentFlags().Lookup("directory"))
+	mustBindFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
+	mustBindFlag("signing-key", rootCmd.PersistentFlags().Lookup("signing-key"))
 
 	// Set defaults
 	viper.SetDefault("debug", false)
@@ -89,9 +99,7 @@ func initConfig() {
 	viper.AutomaticEnv() // read in environment variables that match
 
 	// If a config file is found, read it in.
-	if err := viper.ReadInConfig(); err == nil {
-		// Config file usage will be logged in initLogger
-	}
+	_ = viper.ReadInConfig()
 }
 
 // initLogger initializes the logger based on the provided flags

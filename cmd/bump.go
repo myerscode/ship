@@ -66,10 +66,10 @@ func init() {
 	bumpCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
 	// Bind flags to viper for config file and env var support
-	viper.BindPFlag("push", bumpCmd.Flags().Lookup("push"))
-	viper.BindPFlag("force-bump", bumpCmd.Flags().Lookup("force-bump"))
-	viper.BindPFlag("type", bumpCmd.Flags().Lookup("type"))
-	viper.BindPFlag("bump-version", bumpCmd.Flags().Lookup("bump-version"))
+	mustBindFlag("push", bumpCmd.Flags().Lookup("push"))
+	mustBindFlag("force-bump", bumpCmd.Flags().Lookup("force-bump"))
+	mustBindFlag("type", bumpCmd.Flags().Lookup("type"))
+	mustBindFlag("bump-version", bumpCmd.Flags().Lookup("bump-version"))
 
 	// Set defaults
 	viper.SetDefault("push", false)

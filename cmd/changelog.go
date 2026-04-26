@@ -72,9 +72,9 @@ func init() {
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
 
 	// Bind flags to viper for config file and env var support
-	viper.BindPFlag("regenerate", changelogCmd.Flags().Lookup("regenerate"))
-	viper.BindPFlag("output", changelogCmd.Flags().Lookup("output"))
-	viper.BindPFlag("commit", changelogCmd.Flags().Lookup("commit"))
+	mustBindFlag("regenerate", changelogCmd.Flags().Lookup("regenerate"))
+	mustBindFlag("output", changelogCmd.Flags().Lookup("output"))
+	mustBindFlag("commit", changelogCmd.Flags().Lookup("commit"))
 
 	// Set defaults
 	viper.SetDefault("regenerate", false)

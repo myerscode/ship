@@ -63,7 +63,7 @@ func init() {
 	releaseCmd.Flags().Bool("release-commit", false, "create a separate empty release commit and tag it (default: tag the changelog commit)")
 
 	// Bind release-specific flags
-	viper.BindPFlag("release-commit", releaseCmd.Flags().Lookup("release-commit"))
+	mustBindFlag("release-commit", releaseCmd.Flags().Lookup("release-commit"))
 }
 
 // getCustomGitMessage returns the git commit message only if explicitly set by user
