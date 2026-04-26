@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"ship/internal/git"
 	"ship/internal/services"
@@ -30,7 +29,7 @@ Examples:
 
   # Show tag history for a specific directory
   ship history --directory /path/to/repo`,
-	Run: runHistory,
+	RunE: runHistory,
 }
 
 func init() {
@@ -76,14 +75,13 @@ func (m historyModel) View() string {
 	return baseStyle.Render(m.table.View()) + "\n\nPress 'q' to quit\n"
 }
 
-func runHistory(cmd *cobra.Command, args []string) {
+func runHistory(cmd *cobra.Command, args []string) error {
 	// Get configuration
 	config := services.GetCommonConfig()
 
 	// Validate directory
 	if err := config.ValidateDirectory(); err != nil {
-		logger.Error("Invalid directory", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid directory: %w", err)
 	}
 
 	logger.Info("Fetching tag history", "directory", config.Directory)
@@ -97,13 +95,12 @@ func runHistory(cmd *cobra.Command, args []string) {
 	// Get tag information
 	tagInfos, err := getTagHistory(gitSvc)
 	if err != nil {
-		logger.Error("Failed to get tag history", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to get tag history: %w", err)
 	}
 
 	if len(tagInfos) == 0 {
 		logger.Info("No tags found in repository")
-		return
+		return nil
 	}
 
 	// Create table columns
@@ -126,7 +123,7 @@ func runHistory(cmd *cobra.Command, args []string) {
 		table.WithColumns(columns),
 		table.WithRows(rows),
 		table.WithFocused(true),
-		table.WithHeight(min(len(rows)+2, 20)), // Limit height to 20 rows max
+		table.WithHeight(min(len(rows)+2, 20)),
 	)
 
 	// Style the table
@@ -145,9 +142,10 @@ func runHistory(cmd *cobra.Command, args []string) {
 	m := historyModel{table: t}
 	p := tea.NewProgram(m)
 	if _, err := p.Run(); err != nil {
-		logger.Error("Failed to run table interface", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to run table interface: %w", err)
 	}
+
+	return nil
 }
 
 // getTagHistory retrieves tag information sorted by date (latest first)
@@ -159,7 +157,7 @@ func getTagHistory(gitSvc *git.Service) ([]TagInfo, error) {
 	}
 
 	if len(versions) == 0 {
-		return nil, fmt.Errorf("no tags found in repository. Create some tags first using 'shipit bump'")
+		return nil, nil
 	}
 
 	// Get detailed information for each tag
@@ -186,7 +184,7 @@ func getTagHistory(gitSvc *git.Service) ([]TagInfo, error) {
 			Tag:            tagName,
 			Committer:      commit.Author,
 			CommitterEmail: commit.AuthorEmail,
-			Hash:           commit.Hash[:8], // Short hash
+			Hash:           commit.Hash[:8],
 			Date:           commit.Date,
 		})
 	}

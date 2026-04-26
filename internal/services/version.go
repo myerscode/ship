@@ -1,6 +1,8 @@
 package services
 
 import (
+	"fmt"
+
 	"ship/internal/git"
 	"ship/internal/support/logger"
 	"ship/internal/version"
@@ -16,8 +18,10 @@ func NewVersionService(gitSvc *git.Service) *VersionService {
 	return &VersionService{git: gitSvc}
 }
 
-// CalculateNewVersion determines what the new version should be
-func (vs *VersionService) CalculateNewVersion(currentVersion *version.Version, forceBump bool, bumpType string, customVersion string) *version.Version {
+// CalculateNewVersion determines what the new version should be.
+// Returns an error with a user-facing message describing why the version
+// could not be determined, allowing callers to fail fast with clear feedback.
+func (vs *VersionService) CalculateNewVersion(currentVersion *version.Version, forceBump bool, bumpType string, customVersion string) (*version.Version, error) {
 	if forceBump {
 		return vs.calculateForcedBump(currentVersion, bumpType, customVersion)
 	}
@@ -25,25 +29,21 @@ func (vs *VersionService) CalculateNewVersion(currentVersion *version.Version, f
 }
 
 // calculateForcedBump creates a new version with the specified bump type or custom version
-func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, bumpType string, customVersion string) *version.Version {
+func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, bumpType string, customVersion string) (*version.Version, error) {
 	// If custom version is specified, use it
 	if customVersion != "" {
 		logger.Info("Using custom version", "version", customVersion)
 
-		// Parse the custom version
 		newVersion, err := version.Parse(customVersion)
 		if err != nil {
-			logger.Error("Invalid custom version format. Must be valid semantic version (e.g., 2025.1.0)", "provided", customVersion, "error", err)
-			return nil
+			return nil, fmt.Errorf("invalid custom version %q: must be valid semantic version (e.g., 2025.1.0): %w", customVersion, err)
 		}
 
-		// Validate that the new version is greater than current
 		if !newVersion.IsGreaterThan(currentVersion) {
-			logger.Error("Custom version must be greater than current version", "current", currentVersion.VersionString(), "provided", customVersion)
-			return nil
+			return nil, fmt.Errorf("custom version %s must be greater than current version %s", customVersion, currentVersion.VersionString())
 		}
 
-		return newVersion
+		return newVersion, nil
 	}
 
 	// Otherwise use bump type
@@ -51,31 +51,27 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 
 	switch bumpType {
 	case "major":
-		return currentVersion.Bump(version.BumpMajor)
+		return currentVersion.Bump(version.BumpMajor), nil
 	case "minor":
-		return currentVersion.Bump(version.BumpMinor)
+		return currentVersion.Bump(version.BumpMinor), nil
 	case "patch":
-		return currentVersion.Bump(version.BumpPatch)
+		return currentVersion.Bump(version.BumpPatch), nil
 	default:
-		logger.Error("Invalid bump type. Must be one of: major, minor, patch", "provided", bumpType)
-		return nil
+		return nil, fmt.Errorf("invalid bump type %q: must be one of major, minor, patch", bumpType)
 	}
 }
 
 // calculateAutomaticBump analyzes commits to determine the appropriate bump type
-func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version) *version.Version {
+func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version) (*version.Version, error) {
 	logger.Debug("Analyzing commits for automatic bump type determination")
 
 	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
-
 	if err != nil {
-		logger.Error("Failed to get commits", "error", err)
-		return nil
+		return nil, fmt.Errorf("failed to get commits since %s: %w", currentVersion.VersionString(), err)
 	}
 
 	if len(commits) == 0 {
-		logger.Warn("No new commits found since last tag")
-		return nil
+		return nil, fmt.Errorf("no new commits found since %s", currentVersion.VersionString())
 	}
 
 	logger.Debug("Analyzing commits", "count", len(commits))
@@ -97,7 +93,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	bumpType := git.DetermineBumpType(conventionalCommits)
 	logger.Debug("Determined bump type", "type", bumpType)
 
-	return currentVersion.Bump(bumpType)
+	return currentVersion.Bump(bumpType), nil
 }
 
 // HasChangesSinceTag checks if there are any commits since the given version

@@ -55,7 +55,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	}
 
 	// Determine new version
-	newVersion := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType, opts.CustomVersion)
+	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType, opts.CustomVersion)
 
 	result := &ReleaseResult{
 		CurrentVersion: currentVersion,
@@ -68,9 +68,9 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		return result, nil
 	}
 
-	// For actual release, fail if no changes and not force-bump
-	if newVersion == nil {
-		return nil, fmt.Errorf("no changes found since last tag. Use --force-bump to create a release anyway")
+	// For actual release, fail if version calculation failed
+	if versionErr != nil {
+		return nil, versionErr
 	}
 
 	// Check if repository is clean

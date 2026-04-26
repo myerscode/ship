@@ -58,7 +58,7 @@ func TestExecuteRelease_NoChangesNoForce(t *testing.T) {
 
 	_, err := ExecuteRelease(opts)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "no changes found")
+	assert.Contains(t, err.Error(), "no new commits found")
 }
 
 func TestExecuteRelease_DirtyRepo(t *testing.T) {

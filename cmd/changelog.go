@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"os"
+	"fmt"
 	"path/filepath"
 
 	"ship/internal/git"
@@ -60,7 +60,7 @@ Git commit configuration:
   SHIP_GIT_COMMIT_USER_NAME="Bot Name"           # Git commit author name
   SHIP_GIT_COMMIT_USER_EMAIL="bot@example.com"  # Git commit author email
   SHIP_GIT_COMMIT_MESSAGE="Custom message"      # Git commit message`,
-	Run: runChangelog,
+	RunE: runChangelog,
 }
 
 func init() {
@@ -88,14 +88,13 @@ func init() {
 	viper.SetDefault("git-commit-message", defaultGitConfig.Message)
 }
 
-func runChangelog(cmd *cobra.Command, args []string) {
+func runChangelog(cmd *cobra.Command, args []string) error {
 	// Get configuration
 	config := services.GetChangelogConfig()
 
 	// Validate directory
 	if err := config.ValidateDirectory(); err != nil {
-		logger.Error("Invalid directory", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid directory: %w", err)
 	}
 
 	logger.Info("Starting changelog generation", "directory", config.Directory, "output", config.Output, "dry-run", config.DryRun, "commit", config.Commit)
@@ -111,13 +110,11 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	// Check if we have any tags
 	tags, err := gitSvc.GetAllTags()
 	if err != nil {
-		logger.Error("Failed to get repository tags", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to get repository tags: %w", err)
 	}
 
 	if len(tags) == 0 {
-		logger.Error("No tags found in repository. Create some tags first using 'shipit bump'")
-		os.Exit(1)
+		return fmt.Errorf("no tags found in repository — create some tags first using 'ship bump'")
 	}
 
 	// Determine output file path
@@ -126,48 +123,46 @@ func runChangelog(cmd *cobra.Command, args []string) {
 	// Determine what operation to perform
 	operation, err := changelogService.DetermineOperation(outputPath, config.Regenerate)
 	if err != nil {
-		logger.Error("Failed to determine changelog operation", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to determine changelog operation: %w", err)
 	}
 
 	// Handle special case for update operations
 	if operation.Type == "update" && len(tags) < 2 {
 		logger.Warn("Need at least 2 tags to update changelog. Use --regenerate to create full changelog.")
-		return
+		return nil
 	}
 
 	// Show preview for dry-run
 	if config.DryRun {
 		content, err := changelogService.GeneratePreview(operation)
 		if err != nil {
-			logger.Error("Failed to generate preview", "error", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to generate preview: %w", err)
 		}
 
 		confirmationService.LogDryRunPreview(content)
 		logger.Success("Dry run complete - no files written")
-		return
+		return nil
 	}
 
 	// Confirm before writing
 	if !confirmationService.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, config.AutoApprove) {
 		logger.Info("Changelog generation cancelled by user")
-		return
+		return nil
 	}
 
 	// Execute the changelog operation
 	if err := changelogService.ExecuteOperation(operation); err != nil {
-		logger.Error("Failed to execute changelog operation", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("failed to execute changelog operation: %w", err)
 	}
 
 	// Commit the changelog file if requested
 	if config.Commit {
 		logger.Info("Committing changelog to git", "file", config.Output)
 		if err := gitSvc.CommitFile(config.Output, config.GitUserName, config.GitUserEmail, config.GitCommitMessage); err != nil {
-			logger.Error("Failed to commit changelog", "error", err)
-			os.Exit(1)
+			return fmt.Errorf("failed to commit changelog: %w", err)
 		}
 		logger.Success("Changelog committed successfully")
 	}
+
+	return nil
 }

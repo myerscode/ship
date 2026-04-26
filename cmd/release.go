@@ -38,7 +38,7 @@ Examples:
 
   # Force a specific version bump
   ship release --force-bump --type minor`,
-	Run: runRelease,
+	RunE: runRelease,
 }
 
 func init() {
@@ -79,7 +79,7 @@ func getCustomGitMessage() string {
 	return ""
 }
 
-func runRelease(cmd *cobra.Command, args []string) {
+func runRelease(cmd *cobra.Command, args []string) error {
 	// Collect all options from viper
 	opts := release.ReleaseOptions{
 		Directory:     viper.GetString("directory"),
@@ -104,8 +104,7 @@ func runRelease(cmd *cobra.Command, args []string) {
 	// Validate directory
 	cleanedDir, err := validate.GitDirectory(opts.Directory)
 	if err != nil {
-		logger.Error("Invalid directory", "error", err)
-		return
+		return fmt.Errorf("invalid directory: %w", err)
 	}
 	opts.Directory = cleanedDir
 
@@ -117,8 +116,7 @@ func runRelease(cmd *cobra.Command, args []string) {
 
 		result, err := release.ExecuteRelease(opts)
 		if err != nil {
-			logger.Error("Failed to preview release", "error", err)
-			return
+			return fmt.Errorf("failed to preview release: %w", err)
 		}
 
 		logger.Print(fmt.Sprintf("Current version: %s", result.CurrentVersion.StringWithPrefix()))
@@ -150,14 +148,13 @@ func runRelease(cmd *cobra.Command, args []string) {
 
 		logger.Print(strings.Repeat("=", 60))
 		logger.Info("Dry run complete - no changes made")
-		return
+		return nil
 	}
 
 	// Execute the release
 	result, err := release.ExecuteRelease(opts)
 	if err != nil {
-		logger.Error("Release failed", "error", err)
-		return
+		return fmt.Errorf("release failed: %w", err)
 	}
 
 	// Report success
@@ -165,4 +162,6 @@ func runRelease(cmd *cobra.Command, args []string) {
 		"version", result.NewVersion.StringWithPrefix(),
 		"changelog-updated", result.ChangelogUpdated,
 		"tag-created", result.TagCreated)
+
+	return nil
 }
