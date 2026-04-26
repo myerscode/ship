@@ -167,22 +167,45 @@ func (cs *ChangelogService) ExecuteOperationForUpcomingVersion(op *ChangelogOper
 
 // previewUpdatedChangelog shows what the updated changelog would look like
 func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry changelog.ChangelogEntry) (string, error) {
-	// Read existing changelog content
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
+	return insertEntryIntoChangelog(string(existingContent), newEntry)
+}
+
+// updateExistingChangelog reads existing changelog and prepends new entry
+func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry) ([]changelog.ChangelogEntry, error) {
+	existingContent, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read existing changelog: %w", err)
+	}
+
+	updatedContent, err := insertEntryIntoChangelog(string(existingContent), newEntry)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := fsutil.WriteFile(path, []byte(updatedContent)); err != nil {
+		return nil, fmt.Errorf("failed to write updated changelog: %w", err)
+	}
+
+	return []changelog.ChangelogEntry{newEntry}, nil
+}
+
+// insertEntryIntoChangelog inserts a new changelog entry into existing changelog
+// content, placing it before the first existing version entry. Returns the
+// merged content or an error if the version already exists.
+func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry) (string, error) {
 	// Check if this version already exists
 	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.VersionString())
-	if strings.Contains(string(existingContent), newVersionStr) {
+	if strings.Contains(existingContent, newVersionStr) {
 		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.VersionString())
 	}
 
-	// Generate new entry markdown
+	// Generate and extract just the entry part (without the header)
 	newEntryMarkdown := changelog.FormatMarkdown([]changelog.ChangelogEntry{newEntry})
-
-	// Extract just the entry part (without the header)
 	newEntryLines := strings.Split(newEntryMarkdown, "\n")
 	var entryContent []string
 	inEntry := false
@@ -197,13 +220,12 @@ func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry change
 	}
 
 	// Find where to insert the new entry in existing content
-	existingLines := strings.Split(string(existingContent), "\n")
+	existingLines := strings.Split(existingContent, "\n")
 	var result []string
 	inserted := false
 
 	for _, line := range existingLines {
 		if !inserted && strings.HasPrefix(line, "## [") {
-			// Insert new entry before the first existing version entry
 			result = append(result, entryContent...)
 			result = append(result, "")
 			inserted = true
@@ -218,66 +240,4 @@ func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry change
 	}
 
 	return strings.Join(result, "\n"), nil
-}
-
-// updateExistingChangelog reads existing changelog and prepends new entry
-func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry) ([]changelog.ChangelogEntry, error) {
-	// Read existing changelog content
-	existingContent, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read existing changelog: %w", err)
-	}
-
-	// Check if this version already exists
-	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.VersionString())
-	if strings.Contains(string(existingContent), newVersionStr) {
-		return []changelog.ChangelogEntry{}, fmt.Errorf("version %s already exists in changelog", newEntry.Version.VersionString())
-	}
-
-	// Generate new entry markdown
-	newEntryMarkdown := changelog.FormatMarkdown([]changelog.ChangelogEntry{newEntry})
-
-	// Extract just the entry part (without the header)
-	newEntryLines := strings.Split(newEntryMarkdown, "\n")
-	var entryContent []string
-	inEntry := false
-
-	for _, line := range newEntryLines {
-		if strings.HasPrefix(line, "## [") {
-			inEntry = true
-		}
-		if inEntry && line != "" {
-			entryContent = append(entryContent, line)
-		}
-	}
-
-	// Find where to insert the new entry in existing content
-	existingLines := strings.Split(string(existingContent), "\n")
-	var result []string
-	inserted := false
-
-	for _, line := range existingLines {
-		if !inserted && strings.HasPrefix(line, "## [") {
-			// Insert new entry before the first existing version entry
-			result = append(result, entryContent...)
-			result = append(result, "")
-			inserted = true
-		}
-		result = append(result, line)
-	}
-
-	// If no existing entries found, append at the end
-	if !inserted {
-		result = append(result, "")
-		result = append(result, entryContent...)
-	}
-
-	// Write the updated content back to file
-	updatedContent := strings.Join(result, "\n")
-	if err := fsutil.WriteFile(path, []byte(updatedContent)); err != nil {
-		return nil, fmt.Errorf("failed to write updated changelog: %w", err)
-	}
-
-	// Return the new entry as a slice for consistency
-	return []changelog.ChangelogEntry{newEntry}, nil
 }
