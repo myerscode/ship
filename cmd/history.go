@@ -36,6 +36,9 @@ func init() {
 	rootCmd.AddCommand(historyCmd)
 }
 
+// maxHistoryTableHeight is the maximum number of visible rows in the history table.
+const maxHistoryTableHeight = 20
+
 // TagInfo represents information about a git tag
 type TagInfo struct {
 	Tag            string
@@ -123,7 +126,7 @@ func runHistory(cmd *cobra.Command, args []string) error {
 		table.WithColumns(columns),
 		table.WithRows(rows),
 		table.WithFocused(true),
-		table.WithHeight(min(len(rows)+2, 20)),
+		table.WithHeight(min(len(rows)+2, maxHistoryTableHeight)),
 	)
 
 	// Style the table
