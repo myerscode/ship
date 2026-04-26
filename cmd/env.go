@@ -40,8 +40,8 @@ func init() {
 // ConfigOption represents a single configuration option
 type ConfigOption struct {
 	Key          string
-	CurrentValue interface{}
-	DefaultValue interface{}
+	CurrentValue any
+	DefaultValue any
 	Source       string
 	EnvVar       string
 }
@@ -179,7 +179,7 @@ func runEnv(cmd *cobra.Command, args []string) {
 }
 
 // determineSource figures out where a configuration value came from
-func determineSource(key, envVar string, defaultValue interface{}) string {
+func determineSource(key, envVar string, defaultValue any) string {
 	currentValue := viper.Get(key)
 
 	// Check if set via command line flag first (highest priority)
@@ -214,7 +214,7 @@ func determineSource(key, envVar string, defaultValue interface{}) string {
 }
 
 // formatValue formats a value for display
-func formatValue(value interface{}) string {
+func formatValue(value any) string {
 	if value == nil {
 		return "<nil>"
 	}
@@ -236,6 +236,6 @@ func formatValue(value interface{}) string {
 }
 
 // valuesEqual compares two values for equality
-func valuesEqual(a, b interface{}) bool {
+func valuesEqual(a, b any) bool {
 	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
 }
