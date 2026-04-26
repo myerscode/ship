@@ -9,6 +9,14 @@ import (
 	"ship/internal/version"
 )
 
+// commitDelimiter is the null-byte character used to separate fields in git log output.
+// Using a null byte instead of a printable character like "|" prevents commit messages
+// or author names containing the delimiter from corrupting the parsed output.
+const commitDelimiter = "\x00"
+
+// commitLogFormat is the git pretty-format string for parsing commits, using null-byte delimiters.
+const commitLogFormat = "%H%x00%s%x00%an%x00%ae%x00%ad"
+
 // Config holds all git-related configuration in one place.
 type Config struct {
 	Path       string
@@ -83,9 +91,9 @@ func (s *Service) GetAllTags() ([]*version.Version, error) {
 func (s *Service) GetCommitsSinceTag(tag string) ([]Commit, error) {
 	var cmd *exec.Cmd
 	if tag == "" {
-		cmd = exec.Command("git", "-C", s.config.Path, "log", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+		cmd = exec.Command("git", "-C", s.config.Path, "log", "--pretty=format:"+commitLogFormat, "--date=short")
 	} else {
-		cmd = exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+		cmd = exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:"+commitLogFormat, "--date=short")
 	}
 	return s.parseCommitOutput(cmd)
 }
@@ -104,7 +112,7 @@ func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
 
 // GetCommitsUpToTag returns all commits up to the specified tag
 func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
-	cmd := exec.Command("git", "-C", s.config.Path, "log", tag, "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	cmd := exec.Command("git", "-C", s.config.Path, "log", tag, "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -119,7 +127,7 @@ func (s *Service) GetCommitsUpToVersion(v *version.Version) ([]Commit, error) {
 
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
 func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
-	cmd := exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:%H|%s|%an|%ae|%ad", "--date=short")
+	cmd := exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -168,7 +176,7 @@ func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 		return nil, fmt.Errorf("tag %s does not exist or has no commit", tagName)
 	}
 
-	infoCmd := exec.Command("git", "-C", s.config.Path, "log", "-1", "--pretty=format:%H|%s|%an|%ae|%ad", "--date=format:%d %B %Y at %H:%M:%S", commitHash)
+	infoCmd := exec.Command("git", "-C", s.config.Path, "log", "-1", "--pretty=format:"+commitLogFormat, "--date=format:%d %B %Y at %H:%M:%S", commitHash)
 	infoOut, infoErr := infoCmd.Output()
 	if infoErr != nil {
 		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
@@ -177,7 +185,7 @@ func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 	if line == "" {
 		return nil, fmt.Errorf("no commit info found for tag %s (commit %s)", tagName, commitHash)
 	}
-	parts := strings.Split(line, "|")
+	parts := strings.Split(line, commitDelimiter)
 	if len(parts) < 5 {
 		return nil, fmt.Errorf("invalid commit format for tag %s (commit %s)", tagName, commitHash)
 	}
@@ -328,6 +336,8 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 }
 
 // parseCommitOutput parses the output of a git log command into commits.
+// Fields are separated by null bytes to prevent commit messages containing
+// printable delimiters from corrupting the parsed output.
 func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	output, err := cmd.Output()
 	if err != nil {
@@ -342,7 +352,7 @@ func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	commits := make([]Commit, 0, len(lines))
 
 	for _, line := range lines {
-		parts := strings.Split(line, "|")
+		parts := strings.Split(line, commitDelimiter)
 		if len(parts) >= 5 {
 			commits = append(commits, Commit{
 				Hash:        parts[0],

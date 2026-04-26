@@ -98,6 +98,21 @@ func TestGetCommitsSinceTag(t *testing.T) {
 	})
 }
 
+func TestGetCommitsSinceTag_PipeInMessage(t *testing.T) {
+	gittest.InitRepository(t)
+
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "pipe.txt", "content", 0644)
+	gittest.StageFile(t, "pipe.txt")
+	gittest.Commit(t, "feat: add A | B support")
+
+	svc := NewService(Config{Path: "."})
+	commits, err := svc.GetCommitsSinceTag("v1.0.0")
+	require.NoError(t, err)
+	require.Len(t, commits, 1)
+	assert.Equal(t, "feat: add A | B support", commits[0].Message)
+}
+
 func TestCreateAndPushTag(t *testing.T) {
 	gittest.InitRepository(t)
 
