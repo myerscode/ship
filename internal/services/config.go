@@ -1,7 +1,9 @@
 package services
 
 import (
+	"os/exec"
 	"ship/internal/support/validate"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -14,12 +16,26 @@ type DefaultCommitConfig struct {
 }
 
 // GetDefaultCommitConfig returns the default git commit configuration.
+// It reads user.name and user.email from the local git config, falling back
+// to generic defaults only if git config values are not set.
 func GetDefaultCommitConfig() DefaultCommitConfig {
 	return DefaultCommitConfig{
-		UserName:  "Ship Bot",
-		UserEmail: "ship@localhost",
+		UserName:  gitConfigOrDefault("user.name", "Ship Bot"),
+		UserEmail: gitConfigOrDefault("user.email", "ship@localhost"),
 		Message:   "docs: update CHANGELOG.md",
 	}
+}
+
+// gitConfigOrDefault reads a git config value, returning fallback if unset or on error.
+func gitConfigOrDefault(key, fallback string) string {
+	out, err := exec.Command("git", "config", "--get", key).Output()
+	if err != nil {
+		return fallback
+	}
+	if val := strings.TrimSpace(string(out)); val != "" {
+		return val
+	}
+	return fallback
 }
 
 // CommonConfig contains configuration options common to all commands
