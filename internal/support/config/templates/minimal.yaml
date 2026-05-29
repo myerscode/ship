@@ -1,0 +1,6 @@
+# Ship Configuration
+
+# Git Commit Configuration
+git-commit-user-name: "{{.UserName}}"
+git-commit-user-email: "{{.UserEmail}}"
+git-commit-message: "{{.Message}}"

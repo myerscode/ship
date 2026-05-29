@@ -5,6 +5,7 @@ import (
 
 	"ship/internal/git"
 	"ship/internal/services"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 	"ship/internal/version"
 
@@ -80,25 +81,25 @@ func init() {
 
 func runBump(cmd *cobra.Command, args []string) error {
 	// Get configuration
-	config := services.GetBumpConfig()
+	cfg := config.GetBumpConfig()
 
 	// Validate directory
-	if err := config.ValidateDirectory(); err != nil {
+	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
-	logger.Debug("Starting version bump analysis", "directory", config.Directory, "dry-run", config.DryRun)
+	logger.Debug("Starting version bump analysis", "directory", cfg.Directory, "dry-run", cfg.DryRun)
 
 	// Initialize services
 	gitSvc := git.NewService(git.Config{
-		Path:       config.Directory,
-		SigningKey: config.SigningKey,
+		Path:       cfg.Directory,
+		SigningKey: cfg.SigningKey,
 	})
 	versionService := services.NewVersionService(gitSvc)
 	confirmationService := services.NewConfirmationService()
 
 	// Check if repository is clean (unless dry-run)
-	if !config.DryRun {
+	if !cfg.DryRun {
 		if err := gitSvc.ValidateClean(); err != nil {
 			return fmt.Errorf("repository validation failed: %w", err)
 		}
@@ -111,7 +112,7 @@ func runBump(cmd *cobra.Command, args []string) error {
 	}
 
 	// Determine new version
-	newVersion, err := versionService.CalculateNewVersion(currentVersion, config.ForceBump, config.BumpType, config.CustomVersion)
+	newVersion, err := versionService.CalculateNewVersion(currentVersion, cfg.ForceBump, cfg.BumpType, cfg.CustomVersion)
 	if err != nil {
 		return err
 	}
@@ -122,13 +123,13 @@ func runBump(cmd *cobra.Command, args []string) error {
 		"to", newVersion.VersionString())
 
 	// Handle dry-run
-	if confirmationService.HandleDryRun(config.DryRun, "Dry run complete - no changes made") {
+	if confirmationService.HandleDryRun(cfg.DryRun, "Dry run complete - no changes made") {
 		return nil
 	}
 
 	// Confirm the action before proceeding
 	tagName := newVersion.StringWithPrefix()
-	if !confirmationService.ConfirmBumpAction(tagName, config.Push, config.AutoApprove) {
+	if !confirmationService.ConfirmBumpAction(tagName, cfg.Push, cfg.AutoApprove) {
 		logger.Debug("Version bump cancelled by user")
 		return nil
 	}
@@ -142,7 +143,7 @@ func runBump(cmd *cobra.Command, args []string) error {
 	logger.Success("Tag created successfully", "tag", tagName)
 
 	// Push the tag if requested
-	if config.Push {
+	if cfg.Push {
 		logger.Debug("Pushing tag to remote", "tag", tagName)
 		if err := gitSvc.PushVersionTag(newVersion); err != nil {
 			return fmt.Errorf("failed to push tag %s: %w", tagName, err)

@@ -6,6 +6,7 @@ import (
 
 	"ship/internal/git"
 	"ship/internal/services"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
@@ -82,7 +83,7 @@ func init() {
 	viper.SetDefault("commit", false)
 
 	// Git commit configuration defaults
-	defaultGitConfig := services.GetDefaultCommitConfig()
+	defaultGitConfig := config.GetDefaultCommitConfig()
 	viper.SetDefault("git-commit-user-name", defaultGitConfig.UserName)
 	viper.SetDefault("git-commit-user-email", defaultGitConfig.UserEmail)
 	viper.SetDefault("git-commit-message", defaultGitConfig.Message)
@@ -90,19 +91,19 @@ func init() {
 
 func runChangelog(cmd *cobra.Command, args []string) error {
 	// Get configuration
-	config := services.GetChangelogConfig()
+	cfg := config.GetChangelogConfig()
 
 	// Validate directory
-	if err := config.ValidateDirectory(); err != nil {
+	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
-	logger.Info("Starting changelog generation", "directory", config.Directory, "output", config.Output, "dry-run", config.DryRun, "commit", config.Commit)
+	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", cfg.Output, "dry-run", cfg.DryRun, "commit", cfg.Commit)
 
 	// Initialize services
 	gitSvc := git.NewService(git.Config{
-		Path:       config.Directory,
-		SigningKey: config.SigningKey,
+		Path:       cfg.Directory,
+		SigningKey: cfg.SigningKey,
 	})
 	changelogService := services.NewChangelogService(gitSvc)
 	confirmationService := services.NewConfirmationService()
@@ -118,10 +119,10 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Determine output file path
-	outputPath := filepath.Join(config.Directory, config.Output)
+	outputPath := filepath.Join(cfg.Directory, cfg.Output)
 
 	// Determine what operation to perform
-	operation, err := changelogService.DetermineOperation(outputPath, config.Regenerate)
+	operation, err := changelogService.DetermineOperation(outputPath, cfg.Regenerate)
 	if err != nil {
 		return fmt.Errorf("failed to determine changelog operation: %w", err)
 	}
@@ -133,7 +134,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Show preview for dry-run
-	if config.DryRun {
+	if cfg.DryRun {
 		content, err := changelogService.GeneratePreview(operation)
 		if err != nil {
 			return fmt.Errorf("failed to generate preview: %w", err)
@@ -145,7 +146,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Confirm before writing
-	if !confirmationService.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, config.AutoApprove) {
+	if !confirmationService.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, cfg.AutoApprove) {
 		logger.Info("Changelog generation cancelled by user")
 		return nil
 	}
@@ -156,9 +157,9 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Commit the changelog file if requested
-	if config.Commit {
-		logger.Info("Committing changelog to git", "file", config.Output)
-		if err := gitSvc.CommitFile(config.Output, config.GitUserName, config.GitUserEmail, config.GitCommitMessage); err != nil {
+	if cfg.Commit {
+		logger.Info("Committing changelog to git", "file", cfg.Output)
+		if err := gitSvc.CommitFile(cfg.Output, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
 			return fmt.Errorf("failed to commit changelog: %w", err)
 		}
 		logger.Success("Changelog committed successfully")

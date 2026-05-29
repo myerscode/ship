@@ -11,6 +11,9 @@ Requires Go 1.19+ and a git repository.
 ## Quick Start
 
 ```bash
+# Generate a config file
+ship init
+
 # Create an initial tag if you don't have one
 git tag v0.1.0
 
@@ -49,4 +52,4 @@ ship release --push
 
 ## Configuration
 
-Ship can be configured via CLI flags, environment variables (`SHIP_` prefix), or a `.ship.yaml` file. See [Configuration](configuration.md) for details.
+Ship can be configured via CLI flags, environment variables (`SHIP_` prefix), or a `.ship.yaml` file. Run `ship init` to generate one interactively, or see [Configuration](configuration.md) for details.

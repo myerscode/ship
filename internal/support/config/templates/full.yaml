@@ -1,0 +1,31 @@
+# Ship Configuration
+# See https://github.com/myerscode/ship for documentation
+
+# Global Settings
+debug: false
+silent: false
+verbose: false
+dry-run: false
+directory: "."
+auto-approve: false
+
+# Version Bump Settings
+push: false
+force-bump: false
+type: "patch"
+
+# Changelog Settings
+output: "CHANGELOG.md"
+regenerate: false
+commit: false
+
+# Release Settings
+release-commit: false
+
+# Git Commit Configuration
+git-commit-user-name: "{{.UserName}}"
+git-commit-user-email: "{{.UserEmail}}"
+git-commit-message: "{{.Message}}"
+
+# GPG Signing
+signing-key: ""

@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"ship/internal/git"
-	"ship/internal/services"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 
 	"github.com/charmbracelet/bubbles/table"
@@ -80,19 +80,19 @@ func (m historyModel) View() string {
 
 func runHistory(cmd *cobra.Command, args []string) error {
 	// Get configuration
-	config := services.GetCommonConfig()
+	cfg := config.GetCommonConfig()
 
 	// Validate directory
-	if err := config.ValidateDirectory(); err != nil {
+	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
-	logger.Info("Fetching tag history", "directory", config.Directory)
+	logger.Info("Fetching tag history", "directory", cfg.Directory)
 
 	// Initialize repository service
 	gitSvc := git.NewService(git.Config{
-		Path:       config.Directory,
-		SigningKey: config.SigningKey,
+		Path:       cfg.Directory,
+		SigningKey: cfg.SigningKey,
 	})
 
 	// Get tag information

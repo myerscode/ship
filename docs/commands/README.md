@@ -8,6 +8,7 @@ ship [global-flags] <command> [command-flags]
 
 | Command | Description |
 |---------|-------------|
+| [init](init.md) | Create a .ship.yaml configuration file |
 | [release](release.md) | Complete release: bump + changelog + tag |
 | [bump](bump.md) | Bump version tag based on commits |
 | [changelog](changelog.md) | Generate or update CHANGELOG.md |

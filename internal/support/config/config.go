@@ -1,9 +1,10 @@
-package services
+package config
 
 import (
 	"os/exec"
-	"ship/internal/support/validate"
 	"strings"
+
+	"ship/internal/support/validate"
 
 	"github.com/spf13/viper"
 )
@@ -20,14 +21,14 @@ type DefaultCommitConfig struct {
 // to generic defaults only if git config values are not set.
 func GetDefaultCommitConfig() DefaultCommitConfig {
 	return DefaultCommitConfig{
-		UserName:  gitConfigOrDefault("user.name", "Ship Bot"),
-		UserEmail: gitConfigOrDefault("user.email", "ship@localhost"),
+		UserName:  GitConfigOrDefault("user.name", "Ship Bot"),
+		UserEmail: GitConfigOrDefault("user.email", "ship@localhost"),
 		Message:   "docs: update CHANGELOG.md",
 	}
 }
 
-// gitConfigOrDefault reads a git config value, returning fallback if unset or on error.
-func gitConfigOrDefault(key, fallback string) string {
+// GitConfigOrDefault reads a git config value, returning fallback if unset or on error.
+func GitConfigOrDefault(key, fallback string) string {
 	out, err := exec.Command("git", "config", "--get", key).Output()
 	if err != nil {
 		return fallback
