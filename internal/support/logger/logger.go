@@ -3,10 +3,14 @@ package logger
 import (
 	"os"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/log"
 )
 
 var logger *log.Logger
+
+// successLevel is a custom log level between Info and Warn, rendered in green.
+const successLevel = log.Level(2)
 
 // LogLevel represents the available log levels
 type LogLevel int
@@ -27,9 +31,18 @@ func Initialize(level LogLevel) {
 		TimeFormat:      "15:04:05",
 	})
 
+	// Register the custom success level style
+	styles := log.DefaultStyles()
+	styles.Levels[successLevel] = lipgloss.NewStyle().
+		SetString("DONE").
+		Bold(true).
+		MaxWidth(4).
+		Foreground(lipgloss.Color("42"))
+	logger.SetStyles(styles)
+
 	switch level {
 	case SilentLevel:
-		logger.SetLevel(log.FatalLevel) // Effectively silent except for fatal errors
+		logger.SetLevel(log.FatalLevel)
 	case ErrorLevel:
 		logger.SetLevel(log.ErrorLevel)
 	case WarnLevel:
@@ -87,10 +100,10 @@ func Print(msg any, keyvals ...any) {
 	}
 }
 
-// Success logs a success message (using info level with green styling)
+// Success logs a success message with a distinct green "DONE" level prefix.
 func Success(msg any, keyvals ...any) {
 	if logger != nil {
-		logger.Info(msg, keyvals...)
+		logger.Log(successLevel, msg, keyvals...)
 	}
 }
 
