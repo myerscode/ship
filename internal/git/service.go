@@ -3,6 +3,7 @@ package git
 import (
 	"fmt"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -26,6 +27,17 @@ type Config struct {
 // Service provides all git operations.
 type Service struct {
 	config Config
+}
+
+// validSigningKey matches hex key IDs and email-style identifiers.
+var validSigningKey = regexp.MustCompile(`^[A-Za-z0-9._@<>+-]+$`)
+
+// ValidateSigningKey returns an error if the key contains invalid characters.
+func ValidateSigningKey(key string) error {
+	if key != "" && !validSigningKey.MatchString(key) {
+		return fmt.Errorf("invalid signing key %q: must contain only alphanumeric characters, dots, underscores, +, -, @, <, >", key)
+	}
+	return nil
 }
 
 // NewService creates a new git service with the given config.
@@ -57,9 +69,9 @@ func (s *Service) GetLatestTag() (*version.Version, error) {
 	return nil, fmt.Errorf("no valid semantic version tags found")
 }
 
-// GetAllTags returns all tags sorted by version
+// GetAllTags returns all semantic version tags sorted in ascending order.
 func (s *Service) GetAllTags() ([]*version.Version, error) {
-	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l")
+	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l", "--sort=version:refname")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
@@ -80,6 +92,8 @@ func (s *Service) GetAllTags() ([]*version.Version, error) {
 		}
 	}
 
+	// Git's --sort=version:refname handles most cases, but we also sort in Go
+	// to guarantee correct ordering after filtering out non-semver tags.
 	sort.Slice(versions, func(i, j int) bool {
 		return versions[i].IsLessThan(versions[j])
 	})
@@ -220,6 +234,10 @@ func (s *Service) AddFile(filename string) error {
 
 // CreateTag creates a new git tag
 func (s *Service) CreateTag(tagName, message string) error {
+	if err := ValidateSigningKey(s.config.SigningKey); err != nil {
+		return err
+	}
+
 	args := []string{"-C", s.config.Path, "tag", "-a", tagName, "-m", message}
 	if s.config.SigningKey != "" {
 		args = append(args, "-u", s.config.SigningKey)
@@ -321,6 +339,7 @@ func (s *Service) CommitEmptyWithUser(userName, userEmail, message string) error
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	tag := v.VersionString()
+
 	// Try without prefix first
 	cmd := exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+tag)
 	if err := cmd.Run(); err == nil {
@@ -370,6 +389,10 @@ func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 // commitWithUser creates a commit using git -c flags for user identity,
 // avoiding permanent mutation of the repository's local git config.
 func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty bool) error {
+	if err := ValidateSigningKey(s.config.SigningKey); err != nil {
+		return err
+	}
+
 	args := []string{
 		"-C", s.config.Path,
 		"-c", fmt.Sprintf("user.name=%s", userName),
