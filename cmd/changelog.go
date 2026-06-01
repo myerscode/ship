@@ -18,20 +18,15 @@ var changelogCmd = &cobra.Command{
 	Use:   "changelog",
 	Short: "Generate or update CHANGELOG.md based on conventional commits",
 	Long: `Generate or update CHANGELOG.md using conventional commit messages.
-Follows the Keep a Changelog format (https://keepachangelog.com).
 
-The changelog includes these categories:
-- Added - New features (feat: commits)
-- Changed - Changes in existing functionality (breaking changes, perf: commits, refactor: commits)
-- Deprecated - Soon-to-be removed features
-- Removed - Now removed features  
-- Fixed - Bug fixes (fix: commits)
-- Security - Security improvements (security: commits)
+Commits are grouped into sections based on their conventional commit type.
+The default mapping can be customised via changelog-types and exclude-types
+in .ship.yaml. See 'ship env' for the current resolved configuration.
 
 Behavior:
 - If CHANGELOG.md doesn't exist, creates a new one with all existing tags
 - If CHANGELOG.md exists, adds an entry for the latest tag (between last two tags)
-- Only includes user-facing changes (skips docs, test, chore, ci, build, etc.)
+- Commit types not in the mapping are excluded from the changelog
 
 Examples:
   # Generate or update changelog
