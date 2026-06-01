@@ -105,7 +105,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
-	changelogService := services.NewChangelogService(gitSvc)
+	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
 	confirmationService := services.NewConfirmationService()
 
 	// Check if we have any tags

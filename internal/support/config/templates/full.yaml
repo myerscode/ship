@@ -29,3 +29,36 @@ git-commit-message: "{{.Message}}"
 
 # GPG Signing
 signing-key: ""
+
+# Changelog Type Mapping
+# Maps conventional commit types to changelog section headers.
+# Entries here merge with (and override) the built-in defaults:
+#
+#   feat, feature  → New Features
+#   fix, bugfix    → Bug Fixes
+#   perf           → Performance Improvements
+#   refactor       → Refactors
+#   test, tests    → Tests
+#   build, ci      → Build System
+#   doc, docs      → Documentation Changes
+#   style          → Code Style Changes
+#   chore          → Chores
+#   other          → Other Changes
+#
+# Use this to add new types or reassign existing ones to different sections.
+# Any string is accepted as a section header.
+# Multiple types can share the same header to group them together.
+#
+# changelog-types:
+#   deps: "Dependencies"
+#   dependencies: "Dependencies"
+#   improvement: "New Features"
+
+# Exclude Types
+# Types listed here are removed from the resolved mapping entirely.
+# Commits matching an excluded type will not appear in the changelog.
+# Exclusions are applied after merging defaults and changelog-types overrides.
+#
+# exclude-types:
+#   - chore
+#   - style

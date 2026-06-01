@@ -1,9 +1,13 @@
 package changelog
 
 import (
+	"math/rand"
+	"reflect"
 	"testing"
+	"testing/quick"
 
 	"ship/internal/git"
+	"ship/internal/support/config"
 	"ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
@@ -15,12 +19,12 @@ func newTestGenerator(t *testing.T) *Generator {
 	t.Helper()
 	gittest.InitRepository(t)
 	svc := git.NewService(git.Config{Path: "."})
-	return NewGenerator(svc)
+	return NewGenerator(svc, nil)
 }
 
 func TestNewGenerator(t *testing.T) {
 	svc := git.NewService(git.Config{Path: "/test/path"})
-	generator := NewGenerator(svc)
+	generator := NewGenerator(svc, nil)
 
 	assert.NotNil(t, generator)
 	assert.Equal(t, svc, generator.git)
@@ -45,7 +49,7 @@ func TestGenerateForAllTags_SingleTag(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, entries, 1)
 	assert.Equal(t, "1.0.0", entries[0].Version.VersionString())
-	assert.Len(t, entries[0].Added, 1)
+	assert.Len(t, entries[0].Sections["New Features"], 1)
 }
 
 func TestGenerateForAllTags_MultipleTags(t *testing.T) {
@@ -66,9 +70,9 @@ func TestGenerateForAllTags_MultipleTags(t *testing.T) {
 	assert.Len(t, entries, 2)
 	// Newest first
 	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
-	assert.Len(t, entries[0].Fixed, 1)
+	assert.Len(t, entries[0].Sections["Bug Fixes"], 1)
 	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
-	assert.Len(t, entries[1].Added, 1)
+	assert.Len(t, entries[1].Sections["New Features"], 1)
 }
 
 func TestGenerateForLatestTag_NeedsTwoTags(t *testing.T) {
@@ -100,7 +104,7 @@ func TestGenerateForLatestTag_Success(t *testing.T) {
 	entry, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", entry.Version.VersionString())
-	assert.Len(t, entry.Fixed, 1)
+	assert.Len(t, entry.Sections["Bug Fixes"], 1)
 }
 
 func TestGenerateForUpcomingVersion(t *testing.T) {
@@ -122,8 +126,8 @@ func TestGenerateForUpcomingVersion(t *testing.T) {
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
 	assert.Equal(t, "1.1.0", entry.Version.VersionString())
-	assert.Len(t, entry.Added, 1)
-	assert.Len(t, entry.Fixed, 1)
+	assert.Len(t, entry.Sections["New Features"], 1)
+	assert.Len(t, entry.Sections["Bug Fixes"], 1)
 }
 
 func TestGenerateForUpcomingVersion_NoTags(t *testing.T) {
@@ -137,7 +141,7 @@ func TestGenerateForUpcomingVersion_NoTags(t *testing.T) {
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.0", entry.Version.VersionString())
-	assert.Len(t, entry.Added, 1)
+	assert.Len(t, entry.Sections["New Features"], 1)
 }
 
 func TestCommitCategorization(t *testing.T) {
@@ -148,7 +152,6 @@ func TestCommitCategorization(t *testing.T) {
 	gittest.Commit(t, "feat: a feature")
 	gittest.Tag(t, "v1.0.0")
 
-	// Add various commit types
 	gittest.WriteFile(t, "b.txt", "b", 0644)
 	gittest.StageFile(t, "b.txt")
 	gittest.Commit(t, "feat!: breaking change")
@@ -160,45 +163,36 @@ func TestCommitCategorization(t *testing.T) {
 	gittest.Commit(t, "refactor: restructure code")
 	gittest.WriteFile(t, "e.txt", "e", 0644)
 	gittest.StageFile(t, "e.txt")
-	gittest.Commit(t, "security: fix vulnerability")
+	gittest.Commit(t, "docs: update readme")
 	gittest.WriteFile(t, "f.txt", "f", 0644)
 	gittest.StageFile(t, "f.txt")
-	gittest.Commit(t, "docs: update readme")
-	gittest.WriteFile(t, "g.txt", "g", 0644)
-	gittest.StageFile(t, "g.txt")
 	gittest.Commit(t, "fix: a bug")
 
 	upcoming := version.New(2, 0, 0)
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
 
-	// Breaking -> Changed, perf -> Changed, refactor -> Changed
-	assert.Len(t, entry.Changed, 3)
-	// security -> Security
-	assert.Len(t, entry.Security, 1)
-	// fix -> Fixed
-	assert.Len(t, entry.Fixed, 1)
-	// docs should be skipped
-	assert.Len(t, entry.Added, 0)
+	// Breaking -> Breaking Changes
+	assert.Len(t, entry.Sections["Breaking Changes"], 1)
+	// perf -> Performance Improvements
+	assert.Len(t, entry.Sections["Performance Improvements"], 1)
+	// refactor -> Refactors
+	assert.Len(t, entry.Sections["Refactors"], 1)
+	// fix -> Bug Fixes
+	assert.Len(t, entry.Sections["Bug Fixes"], 1)
+	// docs -> Documentation Changes
+	assert.Len(t, entry.Sections["Documentation Changes"], 1)
 }
 
 func TestHasCommits(t *testing.T) {
-	gen := newTestGenerator(t)
+	empty := ChangelogEntry{Version: version.New(1, 0, 0), Sections: map[string][]git.ConventionalCommit{}}
+	assert.False(t, hasCommits(empty))
 
-	empty := ChangelogEntry{Version: version.New(1, 0, 0)}
-	assert.False(t, gen.hasCommits(empty))
-
-	withAdded := ChangelogEntry{
-		Version: version.New(1, 0, 0),
-		Added:   []git.ConventionalCommit{{Type: "feat"}},
+	withFeats := ChangelogEntry{
+		Version:  version.New(1, 0, 0),
+		Sections: map[string][]git.ConventionalCommit{"New Features": {{Type: "feat"}}},
 	}
-	assert.True(t, gen.hasCommits(withAdded))
-
-	withFixed := ChangelogEntry{
-		Version: version.New(1, 0, 0),
-		Fixed:   []git.ConventionalCommit{{Type: "fix"}},
-	}
-	assert.True(t, gen.hasCommits(withFixed))
+	assert.True(t, hasCommits(withFeats))
 }
 
 func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
@@ -207,56 +201,174 @@ func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
 	gittest.WriteFile(t, "a.txt", "a", 0644)
 	gittest.StageFile(t, "a.txt")
 	gittest.Commit(t, "feat: first feature")
-	gittest.Tag(t, "1.0.0") // no v prefix
+	gittest.Tag(t, "1.0.0")
 
 	gittest.WriteFile(t, "b.txt", "b", 0644)
 	gittest.StageFile(t, "b.txt")
 	gittest.Commit(t, "fix: a bug fix")
-	gittest.Tag(t, "v1.0.1") // with v prefix
+	gittest.Tag(t, "v1.0.1")
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
 	assert.Len(t, entries, 2)
-	// Newest first, both show without v prefix
 	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
 	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
 }
 
 func TestCategoriseCommits(t *testing.T) {
 	v := version.New(1, 0, 0)
+	gen := &Generator{types: config.ChangelogTypes()}
 
 	commits := []git.ConventionalCommit{
 		{Type: "feat", Description: "new feature"},
 		{Type: "fix", Description: "bug fix"},
 		{Type: "perf", Description: "speed up"},
 		{Type: "refactor", Description: "restructure"},
-		{Type: "security", Description: "patch vuln"},
 		{Type: "feat", Breaking: true, Description: "breaking"},
 		{Type: "docs", Description: "update readme"},
 		{Type: "chore", Description: "update deps"},
-		{Type: "test", Description: "add tests"},
-		{Type: "ci", Description: "update pipeline"},
 	}
 
-	entry := categoriseCommits(v, commits)
+	entry := gen.categoriseCommits(v, commits)
 
 	assert.Equal(t, v, entry.Version)
 	assert.NotEmpty(t, entry.Date)
 
-	// feat -> Added (only the non-breaking one)
-	assert.Len(t, entry.Added, 1)
-	assert.Equal(t, "new feature", entry.Added[0].Description)
+	// feat -> New Features (only the non-breaking one)
+	assert.Len(t, entry.Sections["New Features"], 1)
+	assert.Equal(t, "new feature", entry.Sections["New Features"][0].Description)
 
-	// breaking + perf + refactor -> Changed
-	assert.Len(t, entry.Changed, 3)
+	// breaking -> Breaking Changes
+	assert.Len(t, entry.Sections["Breaking Changes"], 1)
 
-	// fix -> Fixed
-	assert.Len(t, entry.Fixed, 1)
+	// fix -> Bug Fixes
+	assert.Len(t, entry.Sections["Bug Fixes"], 1)
 
-	// security -> Security
-	assert.Len(t, entry.Security, 1)
+	// perf -> Performance Improvements
+	assert.Len(t, entry.Sections["Performance Improvements"], 1)
 
-	// docs, chore, test, ci -> skipped
-	assert.Len(t, entry.Deprecated, 0)
-	assert.Len(t, entry.Removed, 0)
+	// refactor -> Refactors
+	assert.Len(t, entry.Sections["Refactors"], 1)
+
+	// docs -> Documentation Changes
+	assert.Len(t, entry.Sections["Documentation Changes"], 1)
+
+	// chore -> Chores
+	assert.Len(t, entry.Sections["Chores"], 1)
+}
+
+func TestBreakingAlwaysBreakingChanges(t *testing.T) {
+	// Property 4: For any conventional commit with Breaking=true and any arbitrary
+	// type string, categoriseCommits SHALL place that commit in "Breaking Changes".
+
+	f := func(commitType string, header string) bool {
+		if commitType == "" {
+			return true
+		}
+
+		v := version.New(1, 0, 0)
+		types := config.TypeMapping{commitType: header}
+		gen := &Generator{types: types}
+
+		commit := git.ConventionalCommit{
+			Type:        commitType,
+			Breaking:    true,
+			Description: "some breaking change",
+		}
+
+		entry := gen.categoriseCommits(v, []git.ConventionalCommit{commit})
+
+		// Must appear in Breaking Changes
+		if len(entry.Sections["Breaking Changes"]) != 1 {
+			return false
+		}
+
+		// Must NOT appear in any other section
+		for header, commits := range entry.Sections {
+			if header != "Breaking Changes" && len(commits) > 0 {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	cfg := &quick.Config{MaxCount: 100}
+	if err := quick.Check(f, cfg); err != nil {
+		t.Errorf("Property violated: breaking changes must always map to Breaking Changes: %v", err)
+	}
+}
+
+// randomTypeMapping generates random TypeMapping values for property tests.
+type randomTypeMapping config.TypeMapping
+
+func (randomTypeMapping) Generate(r *rand.Rand, size int) reflect.Value {
+	typeKeys := []string{"feat", "fix", "perf", "refactor", "docs", "ci", "build", "test", "chore", "style", "improvement", "deps"}
+	headers := []string{"New Features", "Bug Fixes", "Performance Improvements", "Refactors", "Documentation Changes", "Build System", "Dependencies", "Infrastructure"}
+
+	m := make(config.TypeMapping)
+	count := r.Intn(size + 1)
+	for i := 0; i < count; i++ {
+		k := typeKeys[r.Intn(len(typeKeys))]
+		m[k] = headers[r.Intn(len(headers))]
+	}
+	return reflect.ValueOf(randomTypeMapping(m))
+}
+
+// randomCommitSlice generates random slices of non-breaking ConventionalCommits.
+type randomCommitSlice []git.ConventionalCommit
+
+func (randomCommitSlice) Generate(r *rand.Rand, size int) reflect.Value {
+	typeKeys := []string{"feat", "fix", "perf", "refactor", "docs", "ci", "build", "test", "chore", "style", "improvement", "deps", "unknown", "misc"}
+
+	count := r.Intn(size + 1)
+	commits := make([]git.ConventionalCommit, count)
+	for i := 0; i < count; i++ {
+		commits[i] = git.ConventionalCommit{
+			Type:        typeKeys[r.Intn(len(typeKeys))],
+			Breaking:    false,
+			Description: "commit description",
+		}
+	}
+	return reflect.ValueOf(randomCommitSlice(commits))
+}
+
+// TestCategorisationMatchesMapping verifies Property 5: Categorisation matches the resolved mapping.
+func TestCategorisationMatchesMapping(t *testing.T) {
+	f := func(mapping randomTypeMapping, commits randomCommitSlice) bool {
+		v := version.New(1, 0, 0)
+		gen := &Generator{types: config.TypeMapping(mapping)}
+
+		entry := gen.categoriseCommits(v, []git.ConventionalCommit(commits))
+
+		// Count expected commits per header
+		expectedCounts := make(map[string]int)
+		for _, commit := range commits {
+			header, exists := mapping[commit.Type]
+			if exists {
+				expectedCounts[header]++
+			}
+		}
+
+		// Verify counts match
+		for header, expectedCount := range expectedCounts {
+			if len(entry.Sections[header]) != expectedCount {
+				return false
+			}
+		}
+
+		// Verify no unexpected sections
+		for header, sectionCommits := range entry.Sections {
+			if expectedCounts[header] == 0 && len(sectionCommits) > 0 {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	cfg := &quick.Config{MaxCount: 100}
+	if err := quick.Check(f, cfg); err != nil {
+		t.Errorf("Property violated: categorisation must match the resolved mapping: %v", err)
+	}
 }

@@ -5,29 +5,30 @@ import (
 	"time"
 
 	"ship/internal/git"
+	"ship/internal/support/config"
 	"ship/internal/version"
 )
 
-// ChangelogEntry represents a single changelog entry
+// ChangelogEntry represents a single changelog entry.
+// Sections maps header names (e.g. "New Features", "Bug Fixes") to their commits.
 type ChangelogEntry struct {
-	Version    *version.Version
-	Date       string
-	Added      []git.ConventionalCommit // New features
-	Changed    []git.ConventionalCommit // Changes in existing functionality (including breaking changes)
-	Deprecated []git.ConventionalCommit // Soon-to-be removed features
-	Removed    []git.ConventionalCommit // Now removed features
-	Fixed      []git.ConventionalCommit // Bug fixes
-	Security   []git.ConventionalCommit // Security improvements
+	Version  *version.Version
+	Date     string
+	Sections map[string][]git.ConventionalCommit
 }
 
 // Generator handles changelog generation
 type Generator struct {
-	git *git.Service
+	git   *git.Service
+	types config.TypeMapping
 }
 
 // NewGenerator creates a new changelog generator
-func NewGenerator(gitSvc *git.Service) *Generator {
-	return &Generator{git: gitSvc}
+func NewGenerator(gitSvc *git.Service, types config.TypeMapping) *Generator {
+	if types == nil {
+		types = config.ChangelogTypes()
+	}
+	return &Generator{git: gitSvc, types: types}
 }
 
 // GenerateForAllTags generates changelog entries for all tags in reverse chronological order (newest first)
@@ -43,13 +44,9 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 
 	var entries []ChangelogEntry
 
-	// Generate entry for each tag, processing in reverse order (newest first)
 	for i := len(tags) - 1; i >= 0; i-- {
 		tag := tags[i]
 		var previousTag *version.Version
-
-		// For the first (oldest) tag, get all commits from beginning
-		// For subsequent tags, get commits since the previous tag
 		if i > 0 {
 			previousTag = tags[i-1]
 		}
@@ -59,8 +56,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.VersionString(), err)
 		}
 
-		// Only add entry if it has commits
-		if g.hasCommits(entry) {
+		if hasCommits(entry) {
 			entries = append(entries, entry)
 		}
 	}
@@ -79,7 +75,6 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 		return nil, fmt.Errorf("need at least 2 tags to generate changelog for latest")
 	}
 
-	// Get the latest tag and the one before it
 	latestTag := tags[len(tags)-1]
 	previousTag := tags[len(tags)-2]
 
@@ -103,7 +98,6 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 		latestTag = tags[len(tags)-1]
 	}
 
-	// Get commits since the latest tag (or all commits if no tags)
 	var commits []git.Commit
 	if latestTag == nil {
 		commits, err = g.git.GetCommitsSinceTag("")
@@ -115,14 +109,13 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 		return nil, fmt.Errorf("failed to get commits since latest tag: %w", err)
 	}
 
-	// Parse conventional commits
 	var conventionalCommits []git.ConventionalCommit
 	for _, commit := range commits {
 		conventionalCommit := git.ParseConventionalCommit(commit)
 		conventionalCommits = append(conventionalCommits, *conventionalCommit)
 	}
 
-	entry := categoriseCommits(upcomingVersion, conventionalCommits)
+	entry := g.categoriseCommits(upcomingVersion, conventionalCommits)
 	return &entry, nil
 }
 
@@ -132,10 +125,8 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 	var err error
 
 	if previousTag == nil {
-		// For the first tag, get all commits up to this tag
 		commits, err = g.git.GetCommitsUpToVersion(tag)
 	} else {
-		// For subsequent tags, get commits between previous tag and current tag
 		commits, err = g.git.GetCommitsBetweenVersions(previousTag, tag)
 	}
 
@@ -143,46 +134,47 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.VersionString(), err)
 	}
 
-	// Parse conventional commits
 	var conventionalCommits []git.ConventionalCommit
 	for _, commit := range commits {
 		conventionalCommit := git.ParseConventionalCommit(commit)
 		conventionalCommits = append(conventionalCommits, *conventionalCommit)
 	}
 
-	return categoriseCommits(tag, conventionalCommits), nil
+	return g.categoriseCommits(tag, conventionalCommits), nil
 }
 
-// categoriseCommits sorts conventional commits into Keep a Changelog categories.
-// Non-user-facing types (docs, test, chore, ci, build, etc.) are skipped.
-func categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
+// categoriseCommits sorts conventional commits into changelog sections
+// using the type mapping. Breaking changes always go to "Breaking Changes".
+func (g *Generator) categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
-		Version: v,
-		Date:    time.Now().Format("January 2, 2006"),
+		Version:  v,
+		Date:     time.Now().Format("January 2, 2006"),
+		Sections: make(map[string][]git.ConventionalCommit),
 	}
 
 	for _, commit := range commits {
-		switch {
-		case commit.Breaking:
-			entry.Changed = append(entry.Changed, commit)
-		case commit.Type == "feat":
-			entry.Added = append(entry.Added, commit)
-		case commit.Type == "fix":
-			entry.Fixed = append(entry.Fixed, commit)
-		case commit.Type == "perf":
-			entry.Changed = append(entry.Changed, commit)
-		case commit.Type == "security":
-			entry.Security = append(entry.Security, commit)
-		case commit.Type == "refactor":
-			entry.Changed = append(entry.Changed, commit)
+		if commit.Breaking {
+			entry.Sections["Breaking Changes"] = append(entry.Sections["Breaking Changes"], commit)
+			continue
 		}
+
+		header, exists := g.types[commit.Type]
+		if !exists {
+			continue
+		}
+
+		entry.Sections[header] = append(entry.Sections[header], commit)
 	}
 
 	return entry
 }
 
 // hasCommits checks if a changelog entry has any commits
-func (g *Generator) hasCommits(entry ChangelogEntry) bool {
-	return len(entry.Added) > 0 || len(entry.Changed) > 0 || len(entry.Fixed) > 0 ||
-		len(entry.Security) > 0 || len(entry.Deprecated) > 0 || len(entry.Removed) > 0
+func hasCommits(entry ChangelogEntry) bool {
+	for _, commits := range entry.Sections {
+		if len(commits) > 0 {
+			return true
+		}
+	}
+	return false
 }

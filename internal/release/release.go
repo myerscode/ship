@@ -5,6 +5,7 @@ import (
 
 	"ship/internal/git"
 	"ship/internal/services"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 	"ship/internal/version"
 )
@@ -45,7 +46,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		SigningKey: opts.SigningKey,
 	})
 	versionService := services.NewVersionService(gitSvc)
-	changelogService := services.NewChangelogService(gitSvc)
+	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
 	confirmationService := services.NewConfirmationService()
 
 	// Get current version

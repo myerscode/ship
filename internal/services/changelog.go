@@ -7,6 +7,7 @@ import (
 
 	"ship/internal/changelog"
 	"ship/internal/git"
+	"ship/internal/support/config"
 	"ship/internal/support/fsutil"
 	"ship/internal/support/logger"
 	"ship/internal/version"
@@ -18,9 +19,9 @@ type ChangelogService struct {
 }
 
 // NewChangelogService creates a new changelog service
-func NewChangelogService(gitSvc *git.Service) *ChangelogService {
+func NewChangelogService(gitSvc *git.Service, types config.TypeMapping) *ChangelogService {
 	return &ChangelogService{
-		generator: changelog.NewGenerator(gitSvc),
+		generator: changelog.NewGenerator(gitSvc, types),
 	}
 }
 

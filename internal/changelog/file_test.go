@@ -32,8 +32,8 @@ func TestWriteChangelog(t *testing.T) {
 		{
 			Version: version.New(1, 0, 0),
 			Date:    "2023-12-01",
-			Added: []git.ConventionalCommit{
-				{Type: "feat", Description: "initial release", Hash: "abc12345"},
+			Sections: map[string][]git.ConventionalCommit{
+				"New Features": {{Type: "feat", Description: "initial release", Hash: "abc12345"}},
 			},
 		},
 	}
@@ -59,6 +59,6 @@ func TestWriteChangelog(t *testing.T) {
 	contentStr := string(content)
 	assert.Contains(t, contentStr, "# Changelog")
 	assert.Contains(t, contentStr, "## [1.0.0] - 2023-12-01")
-	assert.Contains(t, contentStr, "### Added")
+	assert.Contains(t, contentStr, "### New Features")
 	assert.Contains(t, contentStr, "- initial release ([abc12345](#/abc12345))")
 }

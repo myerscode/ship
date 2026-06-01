@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ship/internal/git"
+	"ship/internal/support/config"
 )
 
 // FormatMarkdown formats changelog entries as markdown
@@ -30,62 +31,51 @@ func FormatMarkdown(entries []ChangelogEntry) string {
 	return sb.String()
 }
 
+// sectionOrder defines the rendering order for changelog sections.
+// Known sections render in this order; unknown sections are appended alphabetically.
+var sectionOrder = func() []string {
+	headers := make([]string, 0)
+	headers = append(headers, "Breaking Changes")
+	for _, ct := range config.DefaultChangelogTypes {
+		headers = append(headers, ct.Header)
+	}
+	return headers
+}()
+
 // formatEntry formats a single changelog entry
 func formatEntry(entry ChangelogEntry) string {
 	var sb strings.Builder
 
-	// Version header
 	fmt.Fprintf(&sb, "## [%s] - %s\n\n", entry.Version.VersionString(), entry.Date)
 
-	// Added (for new features)
-	if len(entry.Added) > 0 {
-		sb.WriteString("### Added\n\n")
-		for _, commit := range entry.Added {
+	// Render sections in stable order
+	rendered := make(map[string]bool)
+
+	for _, header := range sectionOrder {
+		commits, ok := entry.Sections[header]
+		if !ok || len(commits) == 0 {
+			continue
+		}
+		fmt.Fprintf(&sb, "### %s\n\n", header)
+		for _, commit := range commits {
 			sb.WriteString(formatCommit(commit))
 		}
 		sb.WriteString("\n")
+		rendered[header] = true
 	}
 
-	// Changed (for changes in existing functionality)
-	if len(entry.Changed) > 0 {
-		sb.WriteString("### Changed\n\n")
-		for _, commit := range entry.Changed {
-			sb.WriteString(formatCommit(commit))
+	// Render any remaining sections not in the default order (alphabetically)
+	var extra []string
+	for header := range entry.Sections {
+		if !rendered[header] && len(entry.Sections[header]) > 0 {
+			extra = append(extra, header)
 		}
-		sb.WriteString("\n")
 	}
+	sort.Strings(extra)
 
-	// Deprecated (for soon-to-be removed features)
-	if len(entry.Deprecated) > 0 {
-		sb.WriteString("### Deprecated\n\n")
-		for _, commit := range entry.Deprecated {
-			sb.WriteString(formatCommit(commit))
-		}
-		sb.WriteString("\n")
-	}
-
-	// Removed (for now removed features)
-	if len(entry.Removed) > 0 {
-		sb.WriteString("### Removed\n\n")
-		for _, commit := range entry.Removed {
-			sb.WriteString(formatCommit(commit))
-		}
-		sb.WriteString("\n")
-	}
-
-	// Fixed (for bug fixes)
-	if len(entry.Fixed) > 0 {
-		sb.WriteString("### Fixed\n\n")
-		for _, commit := range entry.Fixed {
-			sb.WriteString(formatCommit(commit))
-		}
-		sb.WriteString("\n")
-	}
-
-	// Security (for security improvements)
-	if len(entry.Security) > 0 {
-		sb.WriteString("### Security\n\n")
-		for _, commit := range entry.Security {
+	for _, header := range extra {
+		fmt.Fprintf(&sb, "### %s\n\n", header)
+		for _, commit := range entry.Sections[header] {
 			sb.WriteString(formatCommit(commit))
 		}
 		sb.WriteString("\n")
@@ -98,7 +88,6 @@ func formatEntry(entry ChangelogEntry) string {
 func formatCommit(commit git.ConventionalCommit) string {
 	var sb strings.Builder
 
-	// Format: - **scope**: description (hash)
 	sb.WriteString("- ")
 
 	if commit.Scope != "" {
@@ -113,9 +102,7 @@ func formatCommit(commit git.ConventionalCommit) string {
 
 	sb.WriteString("\n")
 
-	// Add body if present
 	if commit.Body != "" {
-		// Indent body content
 		bodyLines := strings.Split(commit.Body, "\n")
 		for _, line := range bodyLines {
 			if strings.TrimSpace(line) != "" {

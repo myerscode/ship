@@ -58,3 +58,45 @@ export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
 | `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Commit message |
 
 Use `ship env` to see the current effective configuration and where each value comes from.
+
+## Changelog Types
+
+Ship maps conventional commit types to changelog section headers. The built-in defaults are:
+
+| Commit Types | Changelog Section |
+|---|---|
+| `feat`, `feature` | New Features |
+| `fix`, `bugfix` | Bug Fixes |
+| `perf` | Performance Improvements |
+| `refactor` | Refactors |
+| `test`, `tests` | Tests |
+| `build`, `ci` | Build System |
+| `doc`, `docs` | Documentation Changes |
+| `style` | Code Style Changes |
+| `chore` | Chores |
+| `other` | Other Changes |
+
+### Adding or overriding types
+
+Use `changelog-types` to map additional commit types or reassign existing ones. Multiple types can share the same header:
+
+```yaml
+changelog-types:
+  deps: "Dependencies"
+  dependencies: "Dependencies"
+  improvement: "New Features"
+  feat: "Added"              # override a default
+```
+
+### Excluding types
+
+Use `exclude-types` to remove types from the changelog entirely. Excluded commits won't appear in any section:
+
+```yaml
+exclude-types:
+  - chore
+  - style
+  - other
+```
+
+Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded.
