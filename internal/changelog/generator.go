@@ -21,6 +21,7 @@ type ChangelogEntry struct {
 type Generator struct {
 	git   *git.Service
 	types config.TypeMapping
+	tags  []*version.Version // cached tags
 }
 
 // NewGenerator creates a new changelog generator
@@ -31,9 +32,22 @@ func NewGenerator(gitSvc *git.Service, types config.TypeMapping) *Generator {
 	return &Generator{git: gitSvc, types: types}
 }
 
+// getTags returns all tags, caching the result for the lifetime of the generator.
+func (g *Generator) getTags() ([]*version.Version, error) {
+	if g.tags != nil {
+		return g.tags, nil
+	}
+	tags, err := g.git.GetAllTags()
+	if err != nil {
+		return nil, err
+	}
+	g.tags = tags
+	return g.tags, nil
+}
+
 // GenerateForAllTags generates changelog entries for all tags in reverse chronological order (newest first)
 func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
-	tags, err := g.git.GetAllTags()
+	tags, err := g.getTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -66,7 +80,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 
 // GenerateForLatestTag generates changelog entry for the latest tag
 func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
-	tags, err := g.git.GetAllTags()
+	tags, err := g.getTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -88,7 +102,7 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 
 // GenerateForUpcomingVersion generates changelog entry for an upcoming version based on commits since the latest tag
 func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version) (*ChangelogEntry, error) {
-	tags, err := g.git.GetAllTags()
+	tags, err := g.getTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
