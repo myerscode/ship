@@ -77,23 +77,6 @@ type ChangelogConfig struct {
 	GitCommitMessage string
 }
 
-// ReleaseConfig contains configuration for release operations (combines bump + changelog)
-type ReleaseConfig struct {
-	CommonConfig
-	// Bump options
-	Push          bool
-	ForceBump     bool
-	BumpType      string
-	CustomVersion string
-	// Changelog options
-	Output           string
-	Regenerate       bool
-	Commit           bool
-	GitUserName      string
-	GitUserEmail     string
-	GitCommitMessage string
-}
-
 // GetCommonConfig extracts common configuration from viper
 func GetCommonConfig() CommonConfig {
 	return CommonConfig{
@@ -119,23 +102,6 @@ func GetBumpConfig() BumpConfig {
 func GetChangelogConfig() ChangelogConfig {
 	return ChangelogConfig{
 		CommonConfig:     GetCommonConfig(),
-		Output:           viper.GetString("output"),
-		Regenerate:       viper.GetBool("regenerate"),
-		Commit:           viper.GetBool("commit"),
-		GitUserName:      viper.GetString("git-commit-user-name"),
-		GitUserEmail:     viper.GetString("git-commit-user-email"),
-		GitCommitMessage: viper.GetString("git-commit-message"),
-	}
-}
-
-// GetReleaseConfig extracts release-specific configuration from viper
-func GetReleaseConfig() ReleaseConfig {
-	return ReleaseConfig{
-		CommonConfig:     GetCommonConfig(),
-		Push:             viper.GetBool("push"),
-		ForceBump:        viper.GetBool("force-bump"),
-		BumpType:         viper.GetString("type"),
-		CustomVersion:    viper.GetString("bump-version"),
 		Output:           viper.GetString("output"),
 		Regenerate:       viper.GetBool("regenerate"),
 		Commit:           viper.GetBool("commit"),
