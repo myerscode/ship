@@ -12,6 +12,7 @@ ship [global-flags] <command> [command-flags]
 | [release](release.md) | Complete release: bump + changelog + tag |
 | [bump](bump.md) | Bump version tag based on commits |
 | [changelog](changelog.md) | Generate or update CHANGELOG.md |
+| [check](check.md) | Validate commits follow conventional format |
 | [history](history.md) | View release history |
 | [env](env.md) | Show current configuration |
 

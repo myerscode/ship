@@ -26,9 +26,11 @@ ship release --push --auto-approve
 
 | Command | Description |
 |---------|-------------|
+| `ship init` | Create a .ship.yaml configuration file |
 | `ship release` | Complete release: bump + changelog + tag |
 | `ship bump` | Bump version tag based on commits |
 | `ship changelog` | Generate or update CHANGELOG.md |
+| `ship check` | Validate commits follow conventional format |
 | `ship history` | View release history |
 | `ship env` | Show current configuration |
 
