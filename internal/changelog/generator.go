@@ -100,6 +100,15 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	return &entry, nil
 }
 
+// parseCommits converts raw git commits into parsed conventional commits.
+func parseCommits(commits []git.Commit) []git.ConventionalCommit {
+	conventionalCommits := make([]git.ConventionalCommit, 0, len(commits))
+	for _, commit := range commits {
+		conventionalCommits = append(conventionalCommits, *git.ParseConventionalCommit(commit))
+	}
+	return conventionalCommits
+}
+
 // GenerateForUpcomingVersion generates changelog entry for an upcoming version based on commits since the latest tag
 func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version) (*ChangelogEntry, error) {
 	tags, err := g.getTags()
@@ -123,13 +132,7 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 		return nil, fmt.Errorf("failed to get commits since latest tag: %w", err)
 	}
 
-	var conventionalCommits []git.ConventionalCommit
-	for _, commit := range commits {
-		conventionalCommit := git.ParseConventionalCommit(commit)
-		conventionalCommits = append(conventionalCommits, *conventionalCommit)
-	}
-
-	entry := g.categoriseCommits(upcomingVersion, conventionalCommits)
+	entry := g.categoriseCommits(upcomingVersion, parseCommits(commits))
 	return &entry, nil
 }
 
@@ -148,13 +151,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.VersionString(), err)
 	}
 
-	var conventionalCommits []git.ConventionalCommit
-	for _, commit := range commits {
-		conventionalCommit := git.ParseConventionalCommit(commit)
-		conventionalCommits = append(conventionalCommits, *conventionalCommit)
-	}
-
-	return g.categoriseCommits(tag, conventionalCommits), nil
+	return g.categoriseCommits(tag, parseCommits(commits)), nil
 }
 
 // categoriseCommits sorts conventional commits into changelog sections
