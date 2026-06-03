@@ -98,7 +98,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	if err := changelogService.ExecuteOperationForUpcomingVersion(operation, newVersion); err != nil {
+	if err := changelogService.ExecuteOperation(operation, newVersion); err != nil {
 		return nil, err
 	}
 	result.ChangelogUpdated = true

@@ -130,7 +130,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 
 	// Show preview for dry-run
 	if cfg.DryRun {
-		content, err := changelogService.GeneratePreview(operation)
+		content, err := changelogService.GeneratePreview(operation, nil)
 		if err != nil {
 			return fmt.Errorf("failed to generate preview: %w", err)
 		}
@@ -147,7 +147,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Execute the changelog operation
-	if err := changelogService.ExecuteOperation(operation); err != nil {
+	if err := changelogService.ExecuteOperation(operation, nil); err != nil {
 		return fmt.Errorf("failed to execute changelog operation: %w", err)
 	}
 

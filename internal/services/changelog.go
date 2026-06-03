@@ -70,69 +70,40 @@ func (cs *ChangelogService) DetermineOperation(outputPath string, regenerate boo
 	}, nil
 }
 
-// GeneratePreview generates a preview of what the changelog would look like
-func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation) (string, error) {
-	var content string
+// GeneratePreview generates a preview of what the changelog would look like.
+// If upcomingVersion is nil, it previews the latest tag; otherwise the upcoming version.
+func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVersion *version.Version) (string, error) {
+	if op.Type != "update" {
+		return changelog.FormatMarkdown(op.Entries), nil
+	}
 
-	if op.Type == "update" {
-		// Generate the latest entry for preview
-		latestEntry, err := cs.generator.GenerateForLatestTag()
-		if err != nil {
-			return "", fmt.Errorf("failed to generate latest entry for preview: %w", err)
-		}
-		// For update operations, show preview of what the updated file would look like
-		var err2 error
-		content, err2 = cs.previewUpdatedChangelog(op.OutputPath, *latestEntry)
-		if err2 != nil {
-			return "", fmt.Errorf("failed to generate preview: %w", err2)
-		}
-	} else {
-		// For create/regenerate operations, show the generated content
-		content = changelog.FormatMarkdown(op.Entries)
+	entry, err := cs.generateEntry(upcomingVersion)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate entry for preview: %w", err)
+	}
+
+	content, err := cs.previewUpdatedChangelog(op.OutputPath, *entry)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate preview: %w", err)
 	}
 
 	return content, nil
 }
 
-// GeneratePreviewForUpcomingVersion generates a preview for an upcoming version
-func (cs *ChangelogService) GeneratePreviewForUpcomingVersion(op *ChangelogOperation, upcomingVersion *version.Version) (string, error) {
-	var content string
-
+// ExecuteOperation executes the changelog operation.
+// If upcomingVersion is nil, it uses the latest tag; otherwise the upcoming version.
+func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVersion *version.Version) error {
 	if op.Type == "update" {
-		// Generate entry for upcoming version for preview
-		upcomingEntry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+		entry, err := cs.generateEntry(upcomingVersion)
 		if err != nil {
-			return "", fmt.Errorf("failed to generate upcoming entry for preview: %w", err)
-		}
-		// For update operations, show preview of what the updated file would look like
-		var err2 error
-		content, err2 = cs.previewUpdatedChangelog(op.OutputPath, *upcomingEntry)
-		if err2 != nil {
-			return "", fmt.Errorf("failed to generate preview: %w", err2)
-		}
-	} else {
-		// For create/regenerate operations, show the generated content
-		content = changelog.FormatMarkdown(op.Entries)
-	}
-
-	return content, nil
-}
-
-// ExecuteOperation executes the changelog operation
-func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation) error {
-	if op.Type == "update" {
-		// Handle update operation
-		latestEntry, err := cs.generator.GenerateForLatestTag()
-		if err != nil {
-			return fmt.Errorf("failed to generate latest entry: %w", err)
+			return fmt.Errorf("failed to generate entry: %w", err)
 		}
 
-		_, err = cs.updateExistingChangelog(op.OutputPath, *latestEntry)
+		_, err = cs.updateExistingChangelog(op.OutputPath, *entry)
 		if err != nil {
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}
 	} else {
-		// Handle create/regenerate operations
 		if err := changelog.WriteChangelog(op.OutputPath, op.Entries); err != nil {
 			return fmt.Errorf("failed to write changelog: %w", err)
 		}
@@ -142,28 +113,12 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation) error {
 	return nil
 }
 
-// ExecuteOperationForUpcomingVersion executes the changelog operation for an upcoming version
-func (cs *ChangelogService) ExecuteOperationForUpcomingVersion(op *ChangelogOperation, upcomingVersion *version.Version) error {
-	if op.Type == "update" {
-		// Handle update operation for upcoming version
-		upcomingEntry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
-		if err != nil {
-			return fmt.Errorf("failed to generate entry for upcoming version: %w", err)
-		}
-
-		_, err = cs.updateExistingChangelog(op.OutputPath, *upcomingEntry)
-		if err != nil {
-			return fmt.Errorf("failed to update existing changelog: %w", err)
-		}
-	} else {
-		// Handle create/regenerate operations
-		if err := changelog.WriteChangelog(op.OutputPath, op.Entries); err != nil {
-			return fmt.Errorf("failed to write changelog: %w", err)
-		}
+// generateEntry generates a changelog entry for either the latest tag or an upcoming version.
+func (cs *ChangelogService) generateEntry(upcomingVersion *version.Version) (*changelog.ChangelogEntry, error) {
+	if upcomingVersion != nil {
+		return cs.generator.GenerateForUpcomingVersion(upcomingVersion)
 	}
-
-	logger.Success("Changelog updated successfully", "file", op.OutputPath)
-	return nil
+	return cs.generator.GenerateForLatestTag()
 }
 
 // previewUpdatedChangelog shows what the updated changelog would look like
