@@ -100,3 +100,37 @@ exclude-types:
 ```
 
 Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded.
+
+## Version Bump Types
+
+Ship determines the version bump level by looking at commit types. The defaults are:
+
+| Bump Level | Commit Types |
+|---|---|
+| Major | Any commit with `!` or `BREAKING CHANGE` footer (always) |
+| Minor | `feat`, `feature` |
+| Patch | `fix`, `bugfix`, `perf` |
+
+If no commits match major, minor or patch types, the bump defaults to patch.
+
+### Customising bump types
+
+Use `bump-major-types`, `bump-minor-types` and `bump-patch-types` to control which commit types trigger each bump level:
+
+```yaml
+bump-major-types:
+  - breaking
+
+bump-minor-types:
+  - feat
+  - feature
+  - improvement
+
+bump-patch-types:
+  - fix
+  - bugfix
+  - perf
+  - refactor
+```
+
+Breaking changes (`!` suffix or `BREAKING CHANGE` footer) always trigger a major bump in addition to any types listed in `bump-major-types`.

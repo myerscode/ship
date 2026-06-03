@@ -62,3 +62,27 @@ signing-key: ""
 # exclude-types:
 #   - chore
 #   - style
+
+# Version Bump Types
+# Controls which commit types trigger major, minor and patch version bumps.
+# Breaking changes (feat!, BREAKING CHANGE:) always trigger a major bump
+# in addition to any types listed in bump-major-types.
+#
+# Defaults:
+#   bump-major-types: []
+#   bump-minor-types: [feat, feature]
+#   bump-patch-types: [fix, bugfix, perf]
+#
+# bump-major-types:
+#   - breaking
+#
+# bump-minor-types:
+#   - feat
+#   - feature
+#   - improvement
+#
+# bump-patch-types:
+#   - fix
+#   - bugfix
+#   - perf
+#   - refactor

@@ -32,6 +32,14 @@ type ConventionalCommit struct {
 
 var (
 	// Conventional commit regex pattern
+	// Format: <type>(<scope>)!: <description>\n\n<body>\n\n<footer>
+	//
+	//   (\w+)              — type (e.g. feat, fix, chore)
+	//   (?:\(([^)]+)\))?   — optional scope in parentheses (e.g. (auth))
+	//   (!)?               — optional breaking change indicator
+	//   :\s*(.+)           — colon separator followed by the description
+	//   (?:\n\n([\s\S]*?))? — optional body (first paragraph after blank line)
+	//   (?:\n\n([\s\S]+))? — optional footer (second paragraph, e.g. BREAKING CHANGE: ...)
 	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)(?:\n\n([\s\S]*?))?(?:\n\n([\s\S]+))?$`)
 )
 
@@ -75,10 +83,24 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 }
 
 // DetermineBumpType determines the version bump type based on conventional commits
-func DetermineBumpType(commits []ConventionalCommit) string {
+// and the configured bump mapping.
+func DetermineBumpType(commits []ConventionalCommit, major, minor, patch []string) string {
 	hasMajor := false
 	hasMinor := false
 	hasPatch := false
+
+	majorSet := make(map[string]bool, len(major))
+	for _, t := range major {
+		majorSet[t] = true
+	}
+	minorSet := make(map[string]bool, len(minor))
+	for _, t := range minor {
+		minorSet[t] = true
+	}
+	patchSet := make(map[string]bool, len(patch))
+	for _, t := range patch {
+		patchSet[t] = true
+	}
 
 	for _, commit := range commits {
 		if commit.Breaking {
@@ -86,10 +108,11 @@ func DetermineBumpType(commits []ConventionalCommit) string {
 			continue
 		}
 
-		switch commit.Type {
-		case "feat":
+		if majorSet[commit.Type] {
+			hasMajor = true
+		} else if minorSet[commit.Type] {
 			hasMinor = true
-		case "fix", "perf":
+		} else if patchSet[commit.Type] {
 			hasPatch = true
 		}
 	}

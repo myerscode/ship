@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"ship/internal/git"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 	"ship/internal/version"
 )
@@ -90,7 +91,8 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	}
 
 	// Determine bump type
-	bumpType := git.DetermineBumpType(conventionalCommits)
+	bumpCfg := config.BumpTypes()
+	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor, bumpCfg.Patch)
 	logger.Debug("Determined bump type", "type", bumpType)
 
 	return currentVersion.Bump(bumpType), nil

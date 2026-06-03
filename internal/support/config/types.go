@@ -55,3 +55,42 @@ func ChangelogTypes() TypeMapping {
 
 	return merged
 }
+
+// BumpMapping defines which commit types trigger major, minor and patch version bumps.
+// Breaking changes (! suffix or BREAKING CHANGE footer) always trigger a major bump
+// regardless of this config.
+type BumpMapping struct {
+	Major []string // commit types that trigger a major bump
+	Minor []string // commit types that trigger a minor bump
+	Patch []string // commit types that trigger a patch bump
+}
+
+// DefaultBumpMajor is the default set of commit types that trigger a major bump.
+// Breaking changes always trigger a major bump in addition to any types listed here.
+var DefaultBumpMajor = []string{}
+
+// DefaultBumpMinor is the default set of commit types that trigger a minor bump.
+var DefaultBumpMinor = []string{"feat", "feature"}
+
+// DefaultBumpPatch is the default set of commit types that trigger a patch bump.
+var DefaultBumpPatch = []string{"fix", "bugfix", "perf"}
+
+// BumpTypes returns the resolved bump type configuration from defaults and config overrides.
+func BumpTypes() BumpMapping {
+	major := viper.GetStringSlice("bump-major-types")
+	if len(major) == 0 {
+		major = DefaultBumpMajor
+	}
+
+	minor := viper.GetStringSlice("bump-minor-types")
+	if len(minor) == 0 {
+		minor = DefaultBumpMinor
+	}
+
+	patch := viper.GetStringSlice("bump-patch-types")
+	if len(patch) == 0 {
+		patch = DefaultBumpPatch
+	}
+
+	return BumpMapping{Major: major, Minor: minor, Patch: patch}
+}
