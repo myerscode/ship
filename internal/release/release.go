@@ -106,7 +106,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	// Always commit the changelog in release mode
 	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix()) // keep prefix for creation
 	logger.Info("Committing changelog", "file", opts.Output)
-	if err := gitSvc.CommitFile(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
+	if err := gitSvc.Commit(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
 		return nil, err
 	}
 
@@ -118,7 +118,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 		}
 
 		logger.Info("Creating release commit", "message", releaseCommitMessage)
-		if err := gitSvc.CommitEmptyWithUser(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
+		if err := gitSvc.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
 			return nil, err
 		}
 

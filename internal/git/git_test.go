@@ -443,9 +443,9 @@ func TestCommitFile(t *testing.T) {
 	origName, _ := exec.Command("git", "config", "user.name").Output()
 	origEmail, _ := exec.Command("git", "config", "user.email").Output()
 
-	// Create a file and commit it via CommitFile
+	// Create a file and commit it via Commit
 	gittest.WriteFile(t, "newfile.txt", "hello", 0644)
-	err := svc.CommitFile("newfile.txt", "Test User", "test@example.com", "chore: add newfile")
+	err := svc.Commit("newfile.txt", "Test User", "test@example.com", "chore: add newfile")
 	require.NoError(t, err)
 
 	// Repo should be clean after commit
@@ -466,7 +466,7 @@ func TestCommitFile_UsesProvidedAuthor(t *testing.T) {
 	svc := NewService(Config{Path: "."})
 
 	gittest.WriteFile(t, "authored.txt", "content", 0644)
-	err := svc.CommitFile("authored.txt", "Custom Author", "custom@example.com", "chore: authored commit")
+	err := svc.Commit("authored.txt", "Custom Author", "custom@example.com", "chore: authored commit")
 	require.NoError(t, err)
 
 	// Verify the commit used the provided author
@@ -481,7 +481,7 @@ func TestCommitEmptyWithUser(t *testing.T) {
 	gittest.InitRepository(t)
 
 	svc := NewService(Config{Path: "."})
-	err := svc.CommitEmptyWithUser("Test User", "test@example.com", "chore: empty commit")
+	err := svc.CommitEmpty("Test User", "test@example.com", "chore: empty commit")
 	require.NoError(t, err)
 
 	// Verify the commit exists by checking log

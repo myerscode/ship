@@ -258,32 +258,6 @@ func (s *Service) PushTag(tagName string) error {
 	return nil
 }
 
-// Commit creates a git commit with the specified message
-func (s *Service) Commit(message string) error {
-	args := []string{"-C", s.config.Path, "commit", "-m", message}
-	if s.config.SigningKey != "" {
-		args = append(args, "-S")
-	}
-	cmd := exec.Command("git", args...)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to commit: %w", err)
-	}
-	return nil
-}
-
-// CommitEmpty creates an empty git commit with the specified message
-func (s *Service) CommitEmpty(message string) error {
-	args := []string{"-C", s.config.Path, "commit", "--allow-empty", "-m", message}
-	if s.config.SigningKey != "" {
-		args = append(args, "-S")
-	}
-	cmd := exec.Command("git", args...)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to create empty commit: %w", err)
-	}
-	return nil
-}
-
 // --- Higher-level operations ---
 
 // ValidateClean checks if the repository is in a clean state.
@@ -319,18 +293,18 @@ func (s *Service) PushVersionTag(v *version.Version) error {
 	return s.PushTag(v.StringWithPrefix())
 }
 
-// CommitFile stages and commits a file with the given user config.
+// Commit stages and commits a file with the given user config.
 // Uses git -c flags so the repository's local config is never mutated.
-func (s *Service) CommitFile(filename, userName, userEmail, message string) error {
+func (s *Service) Commit(filename, userName, userEmail, message string) error {
 	if err := s.AddFile(filename); err != nil {
 		return fmt.Errorf("failed to add file to git: %w", err)
 	}
 	return s.commitWithUser(userName, userEmail, message, false)
 }
 
-// CommitEmptyWithUser creates an empty commit with the given user config.
+// CommitEmpty creates an empty commit with the given user config.
 // Uses git -c flags so the repository's local config is never mutated.
-func (s *Service) CommitEmptyWithUser(userName, userEmail, message string) error {
+func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 	return s.commitWithUser(userName, userEmail, message, true)
 }
 

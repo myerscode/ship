@@ -154,7 +154,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	// Commit the changelog file if requested
 	if cfg.Commit {
 		logger.Info("Committing changelog to git", "file", cfg.Output)
-		if err := gitSvc.CommitFile(cfg.Output, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
+		if err := gitSvc.Commit(cfg.Output, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
 			return fmt.Errorf("failed to commit changelog: %w", err)
 		}
 		logger.Success("Changelog committed successfully")
