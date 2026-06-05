@@ -123,7 +123,7 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 
 	var commits []git.Commit
 	if latestTag == nil {
-		commits, err = g.git.GetCommitsSinceTag("")
+		commits, err = g.git.GetAllCommits()
 	} else {
 		commits, err = g.git.GetCommitsSinceVersion(latestTag)
 	}

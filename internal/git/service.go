@@ -101,21 +101,25 @@ func (s *Service) GetAllTags() ([]*version.Version, error) {
 	return versions, nil
 }
 
+// GetAllCommits returns all commits in the repository.
+func (s *Service) GetAllCommits() ([]Commit, error) {
+	cmd := exec.Command("git", "-C", s.config.Path, "log", "--pretty=format:"+commitLogFormat, "--date=short")
+	return s.parseCommitOutput(cmd)
+}
+
 // GetCommitsSinceTag returns commits since the specified tag
 func (s *Service) GetCommitsSinceTag(tag string) ([]Commit, error) {
-	var cmd *exec.Cmd
 	if tag == "" {
-		cmd = exec.Command("git", "-C", s.config.Path, "log", "--pretty=format:"+commitLogFormat, "--date=short")
-	} else {
-		cmd = exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:"+commitLogFormat, "--date=short")
+		return s.GetAllCommits()
 	}
+	cmd := exec.Command("git", "-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
 // GetCommitsSinceVersion returns commits since the given version, handling the v-prefix fallback.
 func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
 	if v.Major == 0 && v.Minor == 0 && v.Patch == 0 {
-		return s.GetCommitsSinceTag("")
+		return s.GetAllCommits()
 	}
 	tag, err := s.resolveVersionTag(v)
 	if err != nil {
