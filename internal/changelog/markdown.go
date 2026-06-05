@@ -96,8 +96,10 @@ func formatCommit(commit git.ConventionalCommit) string {
 
 	sb.WriteString(commit.Description)
 
-	if commit.Hash != "" {
+	if len(commit.Hash) >= 8 {
 		fmt.Fprintf(&sb, " ([%s](#/%s))", commit.Hash[:8], commit.Hash)
+	} else if commit.Hash != "" {
+		fmt.Fprintf(&sb, " ([%s](#/%s))", commit.Hash, commit.Hash)
 	}
 
 	sb.WriteString("\n")
