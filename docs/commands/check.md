@@ -8,30 +8,36 @@ ship check [flags]
 
 ## How It Works
 
-Fetches all commits since the last semantic version tag and checks each one against the conventional commit format:
+Fetches all commits since the last semantic version tag and classifies each one into three categories:
+
+- **Wanted** — valid conventional commit with a type in the resolved changelog mapping
+- **Ignored** — valid conventional commit but the type is not in the mapping (e.g. excluded via `exclude-types`)
+- **Violations** — does not follow the conventional commit format at all
+
+The expected format is:
 
 ```
 <type>(<scope>): <description>
 ```
 
-Commits that don't match this pattern are reported as failures. The command exits with code 1 if any non-conforming commits are found.
-
 ## Valid Types
+
+The allowed types are determined by the resolved type mapping from `.ship.yaml` (`changelog-types` and `exclude-types` keys) merged with built-in defaults. Run `ship env` to inspect the resolved configuration.
+
+The built-in defaults include:
 
 | Type | Purpose |
 |------|---------|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `docs` | Documentation |
+| `feat`, `feature` | New feature |
+| `fix`, `bugfix` | Bug fix |
+| `doc`, `docs` | Documentation |
 | `style` | Formatting, whitespace |
 | `refactor` | Code restructuring |
 | `perf` | Performance improvement |
-| `test` | Adding/updating tests |
-| `build` | Build system changes |
-| `ci` | CI configuration |
+| `test`, `tests` | Adding/updating tests |
+| `build`, `ci` | Build system changes |
 | `chore` | Maintenance tasks |
-| `revert` | Reverting a commit |
-| `security` | Security improvements |
+| `other` | Uncategorised changes |
 
 ## Examples
 
@@ -48,18 +54,19 @@ ship check --directory /path/to/repo
 
 ## Output
 
-Passing:
+All passing:
 ```
 ✓ All 5 commits follow conventional commit format
 ```
 
-Failing:
+With violations and ignored commits:
 ```
   ✗ abc12345 Update README
   ✗ def67890 wip stuff
-  ✗ ghi11111 fixed thing (unknown type "fixed")
 
-3 of 8 commits do not follow conventional commit format
+  ~ ghi11111 style: fix whitespace (style: type "style" not in changelog mapping)
+
+Checked 8 commits  wanted=5 ignored=1 violations=2
 ```
 
 ## Use Cases
@@ -71,17 +78,18 @@ Failing:
 
 ## Configuration
 
-The allowed commit types can be customised in `.ship.yaml`:
+The allowed commit types are controlled by the `changelog-types` and `exclude-types` keys in `.ship.yaml`. Types present in the resolved mapping are reported as "wanted"; valid conventional commits with a type not in the mapping are reported as "ignored".
 
 ```yaml
-commit-types:
-  - feat
-  - fix
-  - docs
-  - refactor
+# Add custom types to the mapping
+changelog-types:
+  hotfix: "Bug Fixes"
+  improvement: "New Features"
+
+# Exclude types from the changelog (commits will show as "ignored")
+exclude-types:
   - chore
-  - hotfix        # custom type
-  - improvement   # custom type
+  - style
 ```
 
-If `commit-types` is not set, the full default list is used. Setting it overrides the defaults entirely, so include all types you want to allow.
+See [Configuration](../configuration.md) for full details on type mapping.

@@ -11,18 +11,27 @@ ship changelog [flags]
 - If no changelog exists, creates one with entries for all tags
 - If a changelog exists, adds an entry for the latest tag
 - Existing content is preserved
+- Use `--regenerate` to rebuild from scratch
 
-### Commit Categorization
+### Commit Categorisation
 
-| Commit Type | Section |
-|-------------|---------|
-| `feat:` | Added |
-| `fix:` | Fixed |
-| `perf:`, `refactor:` | Changed |
-| `security:` | Security |
-| `feat!:`, `BREAKING CHANGE:` | Changed |
+Commits are grouped into sections based on the resolved type mapping. The built-in defaults are:
 
-Types like `docs`, `test`, `chore`, `ci`, `build`, `style` are excluded.
+| Commit Type | Changelog Section |
+|---|---|
+| `feat`, `feature` | New Features |
+| `fix`, `bugfix` | Bug Fixes |
+| `perf` | Performance Improvements |
+| `refactor` | Refactors |
+| `test`, `tests` | Tests |
+| `build`, `ci` | Build System |
+| `doc`, `docs` | Documentation Changes |
+| `style` | Code Style Changes |
+| `chore` | Chores |
+| `other` | Other Changes |
+| `feat!`, `BREAKING CHANGE` | Breaking Changes |
+
+The mapping is fully customisable via `changelog-types` and `exclude-types` in `.ship.yaml`. See [Configuration](../configuration.md) for details.
 
 ## Flags
 
@@ -35,10 +44,10 @@ Types like `docs`, `test`, `chore`, `ci`, `build`, `style` are excluded.
 ## Examples
 
 ```bash
-# Preview
+# Preview what would be generated
 ship changelog --dry-run
 
-# Generate/update
+# Generate or update
 ship changelog
 
 # Regenerate from scratch

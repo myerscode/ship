@@ -8,15 +8,17 @@ ship bump [flags]
 
 ## How It Works
 
-Analyzes commits since the last tag:
+Analyzes commits since the last tag to determine the appropriate version bump:
 
 | Commit | Bump | Example |
 |--------|------|---------|
-| `feat:` | Minor | 1.0.0 → 1.1.0 |
-| `fix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
-| `feat!:`, `BREAKING CHANGE:` | Major | 1.0.0 → 2.0.0 |
+| Breaking change (`!` or `BREAKING CHANGE` footer) | Major | 1.0.0 → 2.0.0 |
+| `feat:`, `feature:` | Minor | 1.0.0 → 1.1.0 |
+| `fix:`, `bugfix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
 
-The highest priority bump wins. If no relevant commits are found, no bump is suggested.
+The highest priority bump wins. If no relevant commits are found, defaults to patch.
+
+These mappings are configurable via `bump-major-types`, `bump-minor-types`, and `bump-patch-types` in `.ship.yaml`. See [Configuration](../configuration.md) for details.
 
 ## Flags
 

@@ -22,7 +22,7 @@ Reports non-conforming commits with their hash and message.
 
 The allowed commit types are determined by the resolved type mapping from
 .ship.yaml (changelog-types and exclude-types keys) merged with built-in
-defaults.
+defaults. Run 'ship env' to inspect the resolved configuration.
 
 Examples:
   # Check commits since last tag

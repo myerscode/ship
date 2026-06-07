@@ -24,6 +24,9 @@ since the last tag. It analyzes commit history to determine the appropriate vers
 - Features (feat:) → Minor version bump (1.0.0 → 1.1.0)  
 - Fixes (fix:, perf:) → Patch version bump (1.0.0 → 1.0.1)
 
+These defaults are configurable via bump-major-types, bump-minor-types, and
+bump-patch-types in .ship.yaml. Run 'ship env' to see current configuration.
+
 Examples:
   # Analyze commits and show what version would be bumped to
   ship bump --dry-run
