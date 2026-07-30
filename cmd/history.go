@@ -39,15 +39,6 @@ func init() {
 // maxHistoryTableHeight is the maximum number of visible rows in the history table.
 const maxHistoryTableHeight = 20
 
-// TagInfo represents information about a git tag
-type TagInfo struct {
-	Tag            string
-	Committer      string
-	CommitterEmail string
-	Hash           string
-	Date           string
-}
-
 // historyModel represents the Bubble Tea model for the history table
 type historyModel struct {
 	table table.Model
@@ -91,12 +82,12 @@ func runHistory(cmd *cobra.Command, args []string) error {
 
 	// Initialize repository service
 	gitSvc := git.NewService(git.Config{
-		Path:       cfg.Directory,
+		Path:      cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
 
 	// Get tag information
-	tagInfos, err := getTagHistory(gitSvc)
+	tagInfos, err := gitSvc.GetTagHistory()
 	if err != nil {
 		return fmt.Errorf("failed to get tag history: %w", err)
 	}
@@ -149,48 +140,4 @@ func runHistory(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
-}
-
-// getTagHistory retrieves tag information sorted by date (latest first)
-func getTagHistory(gitSvc *git.Service) ([]TagInfo, error) {
-	// Get all tags from the repository
-	versions, err := gitSvc.GetAllTags()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get tags: %w", err)
-	}
-
-	if len(versions) == 0 {
-		return nil, nil
-	}
-
-	// Get detailed information for each tag
-	var tagInfos []TagInfo
-
-	for i := len(versions) - 1; i >= 0; i-- { // Reverse order for latest first
-		v := versions[i]
-		tagName := v.VersionString()
-
-		commit, err := gitSvc.GetVersionTagCommitInfo(v)
-		if err != nil {
-			logger.Warn("Failed to get commit info for tag", "tag", tagName, "error", err)
-			tagInfos = append(tagInfos, TagInfo{
-				Tag:            tagName,
-				Committer:      "unknown",
-				CommitterEmail: "unknown",
-				Hash:           "unknown",
-				Date:           "unknown",
-			})
-			continue
-		}
-
-		tagInfos = append(tagInfos, TagInfo{
-			Tag:            tagName,
-			Committer:      commit.Author,
-			CommitterEmail: commit.AuthorEmail,
-			Hash:           commit.Hash[:8],
-			Date:           commit.Date,
-		})
-	}
-
-	return tagInfos, nil
 }

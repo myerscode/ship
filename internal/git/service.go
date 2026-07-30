@@ -297,6 +297,61 @@ func (s *Service) PushVersionTag(v *version.Version) error {
 	return s.PushTag(v.StringWithPrefix())
 }
 
+// TagInfo represents metadata about a git tag (committer, date, hash).
+type TagInfo struct {
+	Tag            string
+	Committer      string
+	CommitterEmail string
+	Hash           string
+	Date           string
+}
+
+// GetTagHistory retrieves tag information sorted by date (latest first).
+func (s *Service) GetTagHistory() ([]TagInfo, error) {
+	versions, err := s.GetAllTags()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	if len(versions) == 0 {
+		return nil, nil
+	}
+
+	var tagInfos []TagInfo
+
+	for i := len(versions) - 1; i >= 0; i-- {
+		v := versions[i]
+		tagName := v.VersionString()
+
+		commit, err := s.GetVersionTagCommitInfo(v)
+		if err != nil {
+			tagInfos = append(tagInfos, TagInfo{
+				Tag:            tagName,
+				Committer:      "unknown",
+				CommitterEmail: "unknown",
+				Hash:           "unknown",
+				Date:           "unknown",
+			})
+			continue
+		}
+
+		hash := commit.Hash
+		if len(hash) > 8 {
+			hash = hash[:8]
+		}
+
+		tagInfos = append(tagInfos, TagInfo{
+			Tag:            tagName,
+			Committer:      commit.Author,
+			CommitterEmail: commit.AuthorEmail,
+			Hash:           hash,
+			Date:           commit.Date,
+		})
+	}
+
+	return tagInfos, nil
+}
+
 // Commit stages and commits a file with the given user config.
 // Uses git -c flags so the repository's local config is never mutated.
 func (s *Service) Commit(filename, userName, userEmail, message string) error {

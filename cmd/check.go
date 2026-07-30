@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"ship/internal/git"
+	"ship/internal/services"
 	"ship/internal/support/config"
 	"ship/internal/support/logger"
 
@@ -38,21 +39,6 @@ func init() {
 	rootCmd.AddCommand(checkCmd)
 }
 
-// CheckResult holds the three-way classification of commits.
-type CheckResult struct {
-	Wanted     []CheckedCommit // type in resolved mapping
-	Ignored    []CheckedCommit // valid conventional commit, type not in mapping
-	Violations []CheckedCommit // not a conventional commit
-}
-
-// CheckedCommit represents a commit that has been classified.
-type CheckedCommit struct {
-	Hash    string
-	Message string
-	Type    string // parsed type (empty for violations)
-	Reason  string // explanation for ignored/violation
-}
-
 func runCheck(cmd *cobra.Command, args []string) error {
 	cfg := config.GetCommonConfig()
 
@@ -61,7 +47,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	}
 
 	gitSvc := git.NewService(git.Config{
-		Path:       cfg.Directory,
+		Path:      cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
 
@@ -84,7 +70,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	mapping := config.ChangelogTypes()
 
 	// Classify each commit into three categories
-	result := classifyCommits(commits, mapping)
+	result := services.ClassifyCommits(commits, mapping)
 
 	// Report results
 	total := len(commits)
@@ -127,42 +113,4 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		"wanted", len(result.Wanted), "ignored", len(result.Ignored), "violations", len(result.Violations))
 
 	return nil
-}
-
-// classifyCommits classifies commits into wanted, ignored, and violations
-// based on the resolved type mapping.
-func classifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResult {
-	var result CheckResult
-
-	for _, commit := range commits {
-		parsed := git.ParseConventionalCommit(commit)
-
-		hash := commit.Hash
-		if len(hash) > 8 {
-			hash = hash[:8]
-		}
-
-		if parsed.Type == "other" {
-			result.Violations = append(result.Violations, CheckedCommit{
-				Hash:    hash,
-				Message: commit.Message,
-				Reason:  "not a conventional commit",
-			})
-		} else if _, ok := mapping[parsed.Type]; ok {
-			result.Wanted = append(result.Wanted, CheckedCommit{
-				Hash:    hash,
-				Message: commit.Message,
-				Type:    parsed.Type,
-			})
-		} else {
-			result.Ignored = append(result.Ignored, CheckedCommit{
-				Hash:    hash,
-				Message: commit.Message,
-				Type:    parsed.Type,
-				Reason:  fmt.Sprintf("type %q not in changelog mapping", parsed.Type),
-			})
-		}
-	}
-
-	return result
 }

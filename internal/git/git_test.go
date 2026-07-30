@@ -657,3 +657,38 @@ func TestResolveVersionTag(t *testing.T) {
 		assert.Contains(t, err.Error(), "tag not found")
 	})
 }
+
+
+func TestGetTagHistory(t *testing.T) {
+	gittest.InitRepository(t)
+
+	t.Run("no tags returns nil", func(t *testing.T) {
+		svc := NewService(Config{Path: "."})
+		infos, err := svc.GetTagHistory()
+		require.NoError(t, err)
+		assert.Nil(t, infos)
+	})
+
+	t.Run("returns tags latest first with metadata", func(t *testing.T) {
+		gittest.Tag(t, "v1.0.0")
+		gittest.WriteFile(t, "h.txt", "h", 0644)
+		gittest.StageFile(t, "h.txt")
+		gittest.Commit(t, "feat: second")
+		gittest.Tag(t, "v2.0.0")
+
+		svc := NewService(Config{Path: "."})
+		infos, err := svc.GetTagHistory()
+		require.NoError(t, err)
+		require.Len(t, infos, 2)
+
+		// Latest first
+		assert.Equal(t, "2.0.0", infos[0].Tag)
+		assert.Equal(t, "1.0.0", infos[1].Tag)
+
+		// Metadata populated
+		assert.NotEmpty(t, infos[0].Committer)
+		assert.NotEmpty(t, infos[0].Hash)
+		assert.NotEmpty(t, infos[0].Date)
+		assert.Len(t, infos[0].Hash, 8)
+	})
+}

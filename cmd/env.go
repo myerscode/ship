@@ -5,6 +5,8 @@ import (
 	"os"
 	"sort"
 
+	"ship/internal/support/format"
+
 	"github.com/charmbracelet/bubbles/table"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
@@ -124,8 +126,8 @@ func runEnv(cmd *cobra.Command, args []string) {
 	// Convert options to table rows
 	rows := make([]table.Row, len(options))
 	for i, opt := range options {
-		currentStr := formatValue(opt.CurrentValue)
-		defaultStr := formatValue(opt.DefaultValue)
+		currentStr := format.Value(opt.CurrentValue)
+		defaultStr := format.Value(opt.DefaultValue)
 
 		// Truncate long values
 		if len(currentStr) > 23 {
@@ -205,7 +207,7 @@ func determineSource(key, envVar string, defaultValue any) string {
 	// Check if set in config file
 	if viper.ConfigFileUsed() != "" && viper.InConfig(key) {
 		// Only consider it from config if it's different from default
-		if !valuesEqual(currentValue, defaultValue) {
+		if !format.ValuesEqual(currentValue, defaultValue) {
 			return "config"
 		}
 	}
@@ -213,29 +215,3 @@ func determineSource(key, envVar string, defaultValue any) string {
 	return "default"
 }
 
-// formatValue formats a value for display
-func formatValue(value any) string {
-	if value == nil {
-		return "<nil>"
-	}
-
-	switch v := value.(type) {
-	case string:
-		if v == "" {
-			return `""`
-		}
-		return v
-	case bool:
-		if v {
-			return "true"
-		}
-		return "false"
-	default:
-		return fmt.Sprintf("%v", v)
-	}
-}
-
-// valuesEqual compares two values for equality
-func valuesEqual(a, b any) bool {
-	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
-}

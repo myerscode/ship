@@ -1,0 +1,91 @@
+package services
+
+import (
+	"testing"
+
+	"ship/internal/git"
+	"ship/internal/support/config"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestClassifyCommits_AllWanted(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features", "fix": "Bug Fixes"}
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: "feat: add login"},
+		{Hash: "1122334455667788", Message: "fix: resolve crash"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Len(t, result.Wanted, 2)
+	assert.Empty(t, result.Ignored)
+	assert.Empty(t, result.Violations)
+}
+
+func TestClassifyCommits_Violations(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features"}
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: "Update README"},
+		{Hash: "1122334455667788", Message: "WIP"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Empty(t, result.Wanted)
+	assert.Empty(t, result.Ignored)
+	assert.Len(t, result.Violations, 2)
+	assert.Equal(t, "not a conventional commit", result.Violations[0].Reason)
+}
+
+func TestClassifyCommits_Ignored(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features"}
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: "chore: update deps"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Empty(t, result.Wanted)
+	assert.Len(t, result.Ignored, 1)
+	assert.Equal(t, "chore", result.Ignored[0].Type)
+	assert.Contains(t, result.Ignored[0].Reason, "not in changelog mapping")
+	assert.Empty(t, result.Violations)
+}
+
+func TestClassifyCommits_MixedCategories(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features", "fix": "Bug Fixes"}
+	commits := []git.Commit{
+		{Hash: "aaaa111122223333", Message: "feat: new feature"},
+		{Hash: "bbbb111122223333", Message: "chore: tidy up"},
+		{Hash: "cccc111122223333", Message: "random message"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Len(t, result.Wanted, 1)
+	assert.Len(t, result.Ignored, 1)
+	assert.Len(t, result.Violations, 1)
+}
+
+func TestClassifyCommits_TruncatesLongHashes(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features"}
+	commits := []git.Commit{
+		{Hash: "aabbccddeeff00112233445566778899", Message: "feat: something"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Equal(t, "aabbccdd", result.Wanted[0].Hash)
+}
+
+func TestClassifyCommits_ShortHashPreserved(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features"}
+	commits := []git.Commit{
+		{Hash: "abc1234", Message: "feat: short hash"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Equal(t, "abc1234", result.Wanted[0].Hash)
+}
