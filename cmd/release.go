@@ -9,7 +9,6 @@ import (
 	"ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
@@ -44,25 +43,20 @@ Examples:
 func init() {
 	rootCmd.AddCommand(releaseCmd)
 
-	// Inherit flags from bump and changelog commands
-	bumpCmd.Flags().VisitAll(func(flag *pflag.Flag) {
-		releaseCmd.Flags().AddFlag(flag)
-	})
+	// Bump-related flags (shared with bump command)
+	releaseCmd.Flags().Bool("push", false, "push the new tag to remote repository after creating it")
+	releaseCmd.Flags().Bool("force-bump", false, "force a version bump regardless of conventional commits")
+	releaseCmd.Flags().StringP("type", "t", "", "specify bump type when using --force-bump (major, minor, patch)")
+	releaseCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
-	changelogCmd.Flags().VisitAll(func(flag *pflag.Flag) {
-		// Skip the commit flag since release always commits
-		if flag.Name == "commit" {
-			return
-		}
-		if releaseCmd.Flags().Lookup(flag.Name) == nil {
-			releaseCmd.Flags().AddFlag(flag)
-		}
-	})
+	// Changelog-related flags (shared with changelog command, excluding --commit)
+	releaseCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
+	releaseCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 
-	// Add release-specific flags
+	// Release-specific flags
 	releaseCmd.Flags().Bool("release-commit", false, "create a separate empty release commit and tag it (default: tag the changelog commit)")
 
-	// Bind release-specific flags
+	// Bind all release flags to viper
 	mustBindFlag("release-commit", releaseCmd.Flags().Lookup("release-commit"))
 }
 
