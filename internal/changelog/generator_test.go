@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 	"testing/quick"
+	"time"
 
 	"ship/internal/git"
 	"ship/internal/support/config"
@@ -371,4 +372,35 @@ func TestCategorisationMatchesMapping(t *testing.T) {
 	if err := quick.Check(f, cfg); err != nil {
 		t.Errorf("Property violated: categorisation must match the resolved mapping: %v", err)
 	}
+}
+
+
+func TestCategoriseCommits_UsesClockForDate(t *testing.T) {
+	fixedTime := time.Date(2025, time.March, 15, 0, 0, 0, 0, time.UTC)
+	gen := &Generator{
+		types: config.ChangelogTypes(),
+		Clock: func() time.Time { return fixedTime },
+	}
+
+	commits := []git.ConventionalCommit{
+		{Type: "feat", Description: "new thing"},
+	}
+
+	entry := gen.categoriseCommits(version.New(1, 0, 0), commits)
+
+	assert.Equal(t, "March 15, 2025", entry.Date)
+}
+
+func TestCategoriseCommits_DefaultsToTimeNow(t *testing.T) {
+	gen := &Generator{types: config.ChangelogTypes()}
+
+	commits := []git.ConventionalCommit{
+		{Type: "feat", Description: "new thing"},
+	}
+
+	entry := gen.categoriseCommits(version.New(1, 0, 0), commits)
+
+	// Should be today's date (not empty, and matches time.Now format)
+	expected := time.Now().Format("January 2, 2006")
+	assert.Equal(t, expected, entry.Date)
 }

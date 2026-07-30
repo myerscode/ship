@@ -22,6 +22,9 @@ type Generator struct {
 	git   *git.Service
 	types config.TypeMapping
 	tags  []*version.Version // cached tags
+	// Clock returns the current time. Defaults to time.Now if nil.
+	// Override in tests to control date output.
+	Clock func() time.Time
 }
 
 // NewGenerator creates a new changelog generator
@@ -30,6 +33,14 @@ func NewGenerator(gitSvc *git.Service, types config.TypeMapping) *Generator {
 		types = config.ChangelogTypes()
 	}
 	return &Generator{git: gitSvc, types: types}
+}
+
+// now returns the current time using the configured clock or time.Now.
+func (g *Generator) now() time.Time {
+	if g.Clock != nil {
+		return g.Clock()
+	}
+	return time.Now()
 }
 
 // getTags returns all tags, caching the result for the lifetime of the generator.
@@ -159,7 +170,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 func (g *Generator) categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
 		Version:  v,
-		Date:     time.Now().Format("January 2, 2006"),
+		Date:     g.now().Format("January 2, 2006"),
 		Sections: make(map[string][]git.ConventionalCommit),
 	}
 
