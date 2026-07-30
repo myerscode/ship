@@ -108,13 +108,16 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	opts.Directory = cleanedDir
 
+	// Create dependencies
+	deps := release.NewDeps(opts)
+
 	if opts.DryRun {
 		// Show what would happen
 		logger.Print("\n" + strings.Repeat("=", 60))
 		logger.Print("RELEASE PREVIEW")
 		logger.Print(strings.Repeat("=", 60))
 
-		result, err := release.ExecuteRelease(opts)
+		result, err := release.ExecuteRelease(opts, deps)
 		if err != nil {
 			return fmt.Errorf("failed to preview release: %w", err)
 		}
@@ -152,7 +155,7 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 
 	// Execute the release
-	result, err := release.ExecuteRelease(opts)
+	result, err := release.ExecuteRelease(opts, deps)
 	if err != nil {
 		return fmt.Errorf("release failed: %w", err)
 	}

@@ -26,7 +26,7 @@ type ReleaseOptions struct {
 	GitUserEmail  string
 	GitMessage    string
 	ReleaseCommit bool
-	SigningKey    string
+	SigningKey     string
 }
 
 // ReleaseResult contains the results of a release operation
@@ -38,15 +38,32 @@ type ReleaseResult struct {
 	TagCreated       bool
 }
 
-// ExecuteRelease performs a complete release operation
-func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
-	// Initialize services
+// Deps holds the service dependencies required by ExecuteRelease.
+// Constructing this explicitly allows callers to substitute fakes for testing.
+type Deps struct {
+	Git              *git.Service
+	VersionService   *services.VersionService
+	ChangelogService *services.ChangelogService
+}
+
+// NewDeps creates the default production dependencies from the given options.
+func NewDeps(opts ReleaseOptions) *Deps {
 	gitSvc := git.NewService(git.Config{
-		Path:       opts.Directory,
+		Path:      opts.Directory,
 		SigningKey: opts.SigningKey,
 	})
-	versionService := services.NewVersionService(gitSvc)
-	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
+	return &Deps{
+		Git:              gitSvc,
+		VersionService:   services.NewVersionService(gitSvc),
+		ChangelogService: services.NewChangelogService(gitSvc, config.ChangelogTypes()),
+	}
+}
+
+// ExecuteRelease performs a complete release operation using the provided dependencies.
+func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
+	gitSvc := deps.Git
+	versionService := deps.VersionService
+	changelogService := deps.ChangelogService
 
 	// Get current version
 	currentVersion, err := gitSvc.GetCurrentVersion()
@@ -103,7 +120,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	result.ChangelogUpdated = true
 
 	// Always commit the changelog in release mode
-	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix()) // keep prefix for creation
+	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
 	logger.Info("Committing changelog", "file", opts.Output)
 	if err := gitSvc.Commit(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
 		return nil, err
@@ -111,7 +128,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 
 	if opts.ReleaseCommit {
 		// Create an empty release commit and tag it
-		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix()) // keep prefix for creation
+		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
 		if opts.GitMessage != "" {
 			releaseCommitMessage = opts.GitMessage
 		}

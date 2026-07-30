@@ -24,6 +24,11 @@ func defaultOpts(dir string) ReleaseOptions {
 	}
 }
 
+func executeWithDefaults(opts ReleaseOptions) (*ReleaseResult, error) {
+	deps := NewDeps(opts)
+	return ExecuteRelease(opts, deps)
+}
+
 func TestExecuteRelease_DryRun(t *testing.T) {
 	gittest.InitRepository(t)
 
@@ -40,7 +45,7 @@ func TestExecuteRelease_DryRun(t *testing.T) {
 	opts.DryRun = true
 	opts.ForceBump = false
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.0", result.CurrentVersion.VersionString())
 	assert.NotNil(t, result.NewVersion)
@@ -56,7 +61,7 @@ func TestExecuteRelease_NoChangesNoForce(t *testing.T) {
 	opts := defaultOpts(".")
 	opts.ForceBump = false
 
-	_, err := ExecuteRelease(opts)
+	_, err := executeWithDefaults(opts)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "no new commits found")
 }
@@ -69,7 +74,7 @@ func TestExecuteRelease_DirtyRepo(t *testing.T) {
 
 	opts := defaultOpts(".")
 
-	_, err := ExecuteRelease(opts)
+	_, err := executeWithDefaults(opts)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "uncommitted changes")
 }
@@ -81,7 +86,7 @@ func TestExecuteRelease_ForcedPatch(t *testing.T) {
 
 	opts := defaultOpts(".")
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
 	assert.True(t, result.ChangelogUpdated)
@@ -102,7 +107,7 @@ func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 	opts := defaultOpts(".")
 	opts.ReleaseCommit = true
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
 	assert.True(t, result.TagCreated)
@@ -122,7 +127,7 @@ func TestExecuteRelease_CustomVersion(t *testing.T) {
 	opts := defaultOpts(".")
 	opts.CustomVersion = "2.0.0"
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.Equal(t, "2.0.0", result.NewVersion.VersionString())
 	assert.True(t, result.TagCreated)
@@ -136,7 +141,7 @@ func TestExecuteRelease_CustomOutputPath(t *testing.T) {
 	opts := defaultOpts(".")
 	opts.Output = "HISTORY.md"
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.True(t, result.ChangelogUpdated)
 	assert.FileExists(t, "HISTORY.md")
@@ -151,7 +156,7 @@ func TestExecuteRelease_CustomGitMessage(t *testing.T) {
 	opts.ReleaseCommit = true
 	opts.GitMessage = "custom release message"
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.True(t, result.TagCreated)
 
@@ -178,7 +183,7 @@ func TestExecuteRelease_Regenerate(t *testing.T) {
 	opts := defaultOpts(".")
 	opts.Regenerate = true
 
-	result, err := ExecuteRelease(opts)
+	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
 	assert.True(t, result.ChangelogUpdated)
 
