@@ -99,7 +99,7 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVer
 			return fmt.Errorf("failed to generate entry: %w", err)
 		}
 
-		_, err = cs.updateExistingChangelog(op.OutputPath, *entry)
+		err = cs.updateExistingChangelog(op.OutputPath, *entry)
 		if err != nil {
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}
@@ -132,22 +132,22 @@ func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry change
 }
 
 // updateExistingChangelog reads existing changelog and prepends new entry
-func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry) ([]changelog.ChangelogEntry, error) {
+func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry) error {
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read existing changelog: %w", err)
+		return fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
 	updatedContent, err := insertEntryIntoChangelog(string(existingContent), newEntry)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	if err := fsutil.WriteFile(path, []byte(updatedContent)); err != nil {
-		return nil, fmt.Errorf("failed to write updated changelog: %w", err)
+		return fmt.Errorf("failed to write updated changelog: %w", err)
 	}
 
-	return []changelog.ChangelogEntry{newEntry}, nil
+	return nil
 }
 
 // insertEntryIntoChangelog inserts a new changelog entry into existing changelog
