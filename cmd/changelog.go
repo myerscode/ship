@@ -101,7 +101,6 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		SigningKey: cfg.SigningKey,
 	})
 	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
-	confirmationService := services.NewConfirmationService()
 
 	// Check if we have any tags
 	tags, err := gitSvc.GetAllTags()
@@ -135,13 +134,13 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("failed to generate preview: %w", err)
 		}
 
-		confirmationService.LogDryRunPreview(content)
+		services.LogDryRunPreview(content)
 		logger.Success("Dry run complete - no files written")
 		return nil
 	}
 
 	// Confirm before writing
-	if !confirmationService.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, cfg.AutoApprove) {
+	if !services.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, cfg.AutoApprove) {
 		logger.Info("Changelog generation cancelled by user")
 		return nil
 	}

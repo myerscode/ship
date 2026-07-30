@@ -47,7 +47,6 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	})
 	versionService := services.NewVersionService(gitSvc)
 	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
-	confirmationService := services.NewConfirmationService()
 
 	// Get current version
 	currentVersion, err := gitSvc.GetCurrentVersion()
@@ -80,7 +79,7 @@ func ExecuteRelease(opts ReleaseOptions) (*ReleaseResult, error) {
 	}
 
 	// Confirm the release action (release always commits changelog)
-	if !confirmationService.ConfirmReleaseAction(
+	if !services.ConfirmReleaseAction(
 		currentVersion.VersionString(),
 		newVersion.VersionString(),
 		opts.Push,

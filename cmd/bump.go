@@ -99,7 +99,6 @@ func runBump(cmd *cobra.Command, args []string) error {
 		SigningKey: cfg.SigningKey,
 	})
 	versionService := services.NewVersionService(gitSvc)
-	confirmationService := services.NewConfirmationService()
 
 	// Check if repository is clean (unless dry-run)
 	if !cfg.DryRun {
@@ -126,13 +125,13 @@ func runBump(cmd *cobra.Command, args []string) error {
 		"to", newVersion.VersionString())
 
 	// Handle dry-run
-	if confirmationService.HandleDryRun(cfg.DryRun, "Dry run complete - no changes made") {
+	if services.HandleDryRun(cfg.DryRun, "Dry run complete - no changes made") {
 		return nil
 	}
 
 	// Confirm the action before proceeding
 	tagName := newVersion.StringWithPrefix()
-	if !confirmationService.ConfirmBumpAction(tagName, cfg.Push, cfg.AutoApprove) {
+	if !services.ConfirmBumpAction(tagName, cfg.Push, cfg.AutoApprove) {
 		logger.Debug("Version bump cancelled by user")
 		return nil
 	}
