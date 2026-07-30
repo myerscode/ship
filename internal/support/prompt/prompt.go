@@ -11,7 +11,7 @@ func Confirm(message string, autoApprove bool) bool {
 		return true
 	}
 
-	return BubblesConfirm(message, autoApprove)
+	return BubblesConfirm(message)
 }
 
 // ConfirmWithDetails prompts the user with detailed information before confirmation
@@ -21,5 +21,5 @@ func ConfirmWithDetails(title string, details []string, autoApprove bool) bool {
 		return true
 	}
 
-	return BubblesConfirmWithDetails(title, details, autoApprove)
+	return BubblesConfirmWithDetails(title, details)
 }
