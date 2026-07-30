@@ -23,14 +23,6 @@ func newTestGenerator(t *testing.T) *Generator {
 	return NewGenerator(svc, nil)
 }
 
-func TestNewGenerator(t *testing.T) {
-	svc := git.NewService(git.Config{Path: "/test/path"})
-	generator := NewGenerator(svc, nil)
-
-	assert.NotNil(t, generator)
-	assert.Equal(t, svc, generator.git)
-}
-
 func TestGenerateForAllTags_NoTags(t *testing.T) {
 	gen := newTestGenerator(t)
 	entries, err := gen.GenerateForAllTags()

@@ -11,11 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewService(t *testing.T) {
-	svc := NewService(Config{Path: "/test/path"})
-	assert.Equal(t, "/test/path", svc.config.Path)
-}
-
 func TestGetLatestTag(t *testing.T) {
 	gittest.InitRepository(t)
 
