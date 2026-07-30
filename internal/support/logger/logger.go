@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"io"
 	"os"
 
 	"github.com/charmbracelet/lipgloss"
@@ -22,6 +23,13 @@ const (
 	InfoLevel
 	DebugLevel
 )
+
+func init() {
+	// Start with a silent no-op logger so callers never hit a nil pointer.
+	// Initialize() replaces this with a properly configured logger.
+	logger = log.NewWithOptions(io.Discard, log.Options{})
+	logger.SetLevel(log.FatalLevel)
+}
 
 // Initialize sets up the logger with the specified log level
 func Initialize(level LogLevel) {
@@ -60,51 +68,37 @@ func Initialize(level LogLevel) {
 
 // Debug logs a debug message
 func Debug(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Debug(msg, keyvals...)
-	}
+	logger.Debug(msg, keyvals...)
 }
 
 // Info logs an info message
 func Info(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Info(msg, keyvals...)
-	}
+	logger.Info(msg, keyvals...)
 }
 
 // Warn logs a warning message
 func Warn(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Warn(msg, keyvals...)
-	}
+	logger.Warn(msg, keyvals...)
 }
 
 // Error logs an error message
 func Error(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Error(msg, keyvals...)
-	}
+	logger.Error(msg, keyvals...)
 }
 
 // Fatal logs a fatal message and exits
 func Fatal(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Fatal(msg, keyvals...)
-	}
+	logger.Fatal(msg, keyvals...)
 }
 
 // Print logs a message without level (always visible unless silent)
 func Print(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Print(msg, keyvals...)
-	}
+	logger.Print(msg, keyvals...)
 }
 
 // Success logs a success message with a distinct green "DONE" level prefix.
 func Success(msg any, keyvals ...any) {
-	if logger != nil {
-		logger.Log(successLevel, msg, keyvals...)
-	}
+	logger.Log(successLevel, msg, keyvals...)
 }
 
 // GetLogger returns the underlying logger instance for advanced usage
