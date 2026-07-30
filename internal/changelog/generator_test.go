@@ -49,7 +49,7 @@ func TestGenerateForAllTags_SingleTag(t *testing.T) {
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
 	assert.Len(t, entries, 1)
-	assert.Equal(t, "1.0.0", entries[0].Version.VersionString())
+	assert.Equal(t, "1.0.0", entries[0].Version.String())
 	assert.Len(t, entries[0].Sections["New Features"], 1)
 }
 
@@ -70,9 +70,9 @@ func TestGenerateForAllTags_MultipleTags(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, entries, 2)
 	// Newest first
-	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
+	assert.Equal(t, "1.0.1", entries[0].Version.String())
 	assert.Len(t, entries[0].Sections["Bug Fixes"], 1)
-	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
+	assert.Equal(t, "1.0.0", entries[1].Version.String())
 	assert.Len(t, entries[1].Sections["New Features"], 1)
 }
 
@@ -104,7 +104,7 @@ func TestGenerateForLatestTag_Success(t *testing.T) {
 
 	entry, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
-	assert.Equal(t, "1.0.1", entry.Version.VersionString())
+	assert.Equal(t, "1.0.1", entry.Version.String())
 	assert.Len(t, entry.Sections["Bug Fixes"], 1)
 }
 
@@ -126,7 +126,7 @@ func TestGenerateForUpcomingVersion(t *testing.T) {
 	upcoming := version.New(1, 1, 0)
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
-	assert.Equal(t, "1.1.0", entry.Version.VersionString())
+	assert.Equal(t, "1.1.0", entry.Version.String())
 	assert.Len(t, entry.Sections["New Features"], 1)
 	assert.Len(t, entry.Sections["Bug Fixes"], 1)
 }
@@ -141,7 +141,7 @@ func TestGenerateForUpcomingVersion_NoTags(t *testing.T) {
 	upcoming := version.New(1, 0, 0)
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
-	assert.Equal(t, "1.0.0", entry.Version.VersionString())
+	assert.Equal(t, "1.0.0", entry.Version.String())
 	assert.Len(t, entry.Sections["New Features"], 1)
 }
 
@@ -212,8 +212,8 @@ func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
 	assert.Len(t, entries, 2)
-	assert.Equal(t, "1.0.1", entries[0].Version.VersionString())
-	assert.Equal(t, "1.0.0", entries[1].Version.VersionString())
+	assert.Equal(t, "1.0.1", entries[0].Version.String())
+	assert.Equal(t, "1.0.0", entries[1].Version.String())
 }
 
 func TestCategoriseCommits(t *testing.T) {

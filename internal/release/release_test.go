@@ -53,7 +53,7 @@ func TestExecuteRelease_DryRun(t *testing.T) {
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
-	assert.Equal(t, "1.0.0", result.CurrentVersion.VersionString())
+	assert.Equal(t, "1.0.0", result.CurrentVersion.String())
 	assert.NotNil(t, result.NewVersion)
 	assert.False(t, result.TagCreated)
 	assert.False(t, result.ChangelogUpdated)
@@ -94,7 +94,7 @@ func TestExecuteRelease_ForcedPatch(t *testing.T) {
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
-	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
+	assert.Equal(t, "1.0.1", result.NewVersion.String())
 	assert.True(t, result.ChangelogUpdated)
 	assert.True(t, result.TagCreated)
 	assert.FileExists(t, "CHANGELOG.md")
@@ -115,7 +115,7 @@ func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
-	assert.Equal(t, "1.0.1", result.NewVersion.VersionString())
+	assert.Equal(t, "1.0.1", result.NewVersion.String())
 	assert.True(t, result.TagCreated)
 
 	// Should have changelog commit + release commit
@@ -135,7 +135,7 @@ func TestExecuteRelease_CustomVersion(t *testing.T) {
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
-	assert.Equal(t, "2.0.0", result.NewVersion.VersionString())
+	assert.Equal(t, "2.0.0", result.NewVersion.String())
 	assert.True(t, result.TagCreated)
 }
 

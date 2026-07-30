@@ -1,6 +1,7 @@
 package version
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -134,7 +135,7 @@ func TestString(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.expected, tt.version.VersionString())
+			assert.Equal(t, tt.expected, tt.version.String())
 		})
 	}
 }
@@ -142,6 +143,13 @@ func TestString(t *testing.T) {
 func TestStringWithPrefix(t *testing.T) {
 	v := &Version{Major: 1, Minor: 2, Patch: 3}
 	assert.Equal(t, "v1.2.3", v.StringWithPrefix())
+}
+
+func TestVersion_ImplementsStringer(t *testing.T) {
+	v := New(1, 2, 3)
+	// fmt.Stringer interface should work with %s and %v verbs
+	assert.Equal(t, "1.2.3", fmt.Sprintf("%s", v))
+	assert.Equal(t, "1.2.3", fmt.Sprintf("%v", v))
 }
 
 func TestBump(t *testing.T) {

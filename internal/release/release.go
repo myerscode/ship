@@ -111,8 +111,8 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 
 	// Confirm the release action (release always commits changelog)
 	if !services.ConfirmReleaseAction(
-		currentVersion.VersionString(),
-		newVersion.VersionString(),
+		currentVersion.String(),
+		newVersion.String(),
 		opts.Push,
 		true, // Always commit in release
 		opts.Changelog.Output,

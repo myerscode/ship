@@ -46,7 +46,7 @@ var sectionOrder = func() []string {
 func formatEntry(entry ChangelogEntry) string {
 	var sb strings.Builder
 
-	fmt.Fprintf(&sb, "## [%s] - %s\n\n", entry.Version.VersionString(), entry.Date)
+	fmt.Fprintf(&sb, "## [%s] - %s\n\n", entry.Version.String(), entry.Date)
 
 	// Render sections in stable order
 	rendered := make(map[string]bool)

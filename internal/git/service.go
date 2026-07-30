@@ -321,7 +321,7 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 
 	for i := len(versions) - 1; i >= 0; i-- {
 		v := versions[i]
-		tagName := v.VersionString()
+		tagName := v.String()
 
 		commit, err := s.GetVersionTagCommitInfo(v)
 		if err != nil {
@@ -371,7 +371,7 @@ func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
-	tag := v.VersionString()
+	tag := v.String()
 
 	// Try without prefix first
 	cmd := exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+tag)

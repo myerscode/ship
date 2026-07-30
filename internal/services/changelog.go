@@ -155,9 +155,9 @@ func (cs *ChangelogService) updateExistingChangelog(path string, newEntry change
 // merged content or an error if the version already exists.
 func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry) (string, error) {
 	// Check if this version already exists
-	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.VersionString())
+	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.String())
 	if strings.Contains(existingContent, newVersionStr) {
-		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.VersionString())
+		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
 	}
 
 	// Generate and extract just the entry part (without the header)

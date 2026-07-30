@@ -24,7 +24,7 @@ func TestCalculateNewVersion_ForcedPatch(t *testing.T) {
 	result, err := vs.CalculateNewVersion(current, true, "patch", "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, "1.0.1", result.VersionString())
+	assert.Equal(t, "1.0.1", result.String())
 }
 
 func TestCalculateNewVersion_ForcedMinor(t *testing.T) {
@@ -33,7 +33,7 @@ func TestCalculateNewVersion_ForcedMinor(t *testing.T) {
 	result, err := vs.CalculateNewVersion(current, true, "minor", "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, "1.1.0", result.VersionString())
+	assert.Equal(t, "1.1.0", result.String())
 }
 
 func TestCalculateNewVersion_ForcedMajor(t *testing.T) {
@@ -42,7 +42,7 @@ func TestCalculateNewVersion_ForcedMajor(t *testing.T) {
 	result, err := vs.CalculateNewVersion(current, true, "major", "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, "2.0.0", result.VersionString())
+	assert.Equal(t, "2.0.0", result.String())
 }
 
 func TestCalculateNewVersion_ForcedInvalidType(t *testing.T) {
@@ -61,7 +61,7 @@ func TestCalculateNewVersion_CustomVersion(t *testing.T) {
 	result, err := vs.CalculateNewVersion(current, true, "", "2.0.0")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, "2.0.0", result.VersionString())
+	assert.Equal(t, "2.0.0", result.String())
 }
 
 func TestCalculateNewVersion_CustomVersionInvalid(t *testing.T) {
@@ -95,7 +95,7 @@ func TestCalculateNewVersion_AutomaticBump(t *testing.T) {
 	result, err := vs.CalculateNewVersion(current, false, "", "")
 	require.NoError(t, err)
 	require.NotNil(t, result)
-	assert.Equal(t, "1.1.0", result.VersionString())
+	assert.Equal(t, "1.1.0", result.String())
 }
 
 func TestCalculateNewVersion_AutomaticNoCommits(t *testing.T) {

@@ -121,8 +121,8 @@ func runBump(cmd *cobra.Command, args []string) error {
 
 	// Show the planned change
 	logger.Info("Version bump planned",
-		"from", currentVersion.VersionString(),
-		"to", newVersion.VersionString())
+		"from", currentVersion.String(),
+		"to", newVersion.String())
 
 	// Handle dry-run
 	if services.HandleDryRun(cfg.DryRun, "Dry run complete - no changes made") {

@@ -78,7 +78,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 
 		entry, err := g.generateEntryForTag(tag, previousTag)
 		if err != nil {
-			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.VersionString(), err)
+			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
 		}
 
 		if hasCommits(entry) {
@@ -159,7 +159,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 	}
 
 	if err != nil {
-		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.VersionString(), err)
+		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.String(), err)
 	}
 
 	return g.categoriseCommits(tag, parseCommits(commits)), nil

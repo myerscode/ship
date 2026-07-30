@@ -41,7 +41,7 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 		}
 
 		if !newVersion.IsGreaterThan(currentVersion) {
-			return nil, fmt.Errorf("custom version %s must be greater than current version %s", customVersion, currentVersion.VersionString())
+			return nil, fmt.Errorf("custom version %s must be greater than current version %s", customVersion, currentVersion.String())
 		}
 
 		return newVersion, nil
@@ -68,11 +68,11 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 
 	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get commits since %s: %w", currentVersion.VersionString(), err)
+		return nil, fmt.Errorf("failed to get commits since %s: %w", currentVersion.String(), err)
 	}
 
 	if len(commits) == 0 {
-		return nil, fmt.Errorf("no new commits found since %s", currentVersion.VersionString())
+		return nil, fmt.Errorf("no new commits found since %s", currentVersion.String())
 	}
 
 	logger.Debug("Analyzing commits", "count", len(commits))

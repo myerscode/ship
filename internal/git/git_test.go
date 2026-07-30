@@ -40,7 +40,7 @@ func TestGetLatestTag(t *testing.T) {
 		svc := NewService(Config{Path: "."})
 		latestTag, err := svc.GetLatestTag()
 		require.NoError(t, err)
-		assert.Equal(t, "1.1.1", latestTag.VersionString())
+		assert.Equal(t, "1.1.1", latestTag.String())
 	})
 
 	t.Run("with mixed tag formats", func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestGetLatestTag(t *testing.T) {
 		svc := NewService(Config{Path: "."})
 		latestTag, err := svc.GetLatestTag()
 		require.NoError(t, err)
-		assert.Equal(t, "2.1.1", latestTag.VersionString())
+		assert.Equal(t, "2.1.1", latestTag.String())
 	})
 }
 
@@ -125,7 +125,7 @@ func TestCreateAndPushTag(t *testing.T) {
 		tags, err := svc.GetAllTags()
 		require.NoError(t, err)
 		assert.Len(t, tags, 1)
-		assert.Equal(t, "1.0.0", tags[0].VersionString())
+		assert.Equal(t, "1.0.0", tags[0].String())
 	})
 }
 
@@ -370,9 +370,9 @@ func TestGetAllTags(t *testing.T) {
 		assert.Len(t, tags, 3)
 
 		// Should be sorted in ascending order
-		assert.Equal(t, "1.0.0", tags[0].VersionString())
-		assert.Equal(t, "1.1.0", tags[1].VersionString())
-		assert.Equal(t, "2.0.0", tags[2].VersionString())
+		assert.Equal(t, "1.0.0", tags[0].String())
+		assert.Equal(t, "1.1.0", tags[1].String())
+		assert.Equal(t, "2.0.0", tags[2].String())
 	})
 }
 
@@ -402,7 +402,7 @@ func TestGetCurrentVersion(t *testing.T) {
 		svc := NewService(Config{Path: "."})
 		v, err := svc.GetCurrentVersion()
 		require.NoError(t, err)
-		assert.Equal(t, "0.0.0", v.VersionString())
+		assert.Equal(t, "0.0.0", v.String())
 	})
 
 	t.Run("with tags returns latest", func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestGetCurrentVersion(t *testing.T) {
 		svc := NewService(Config{Path: "."})
 		v, err := svc.GetCurrentVersion()
 		require.NoError(t, err)
-		assert.Equal(t, "1.2.0", v.VersionString())
+		assert.Equal(t, "1.2.0", v.String())
 	})
 }
 
@@ -431,7 +431,7 @@ func TestCreateVersionTag(t *testing.T) {
 	tags, err := svc.GetAllTags()
 	require.NoError(t, err)
 	assert.Len(t, tags, 1)
-	assert.Equal(t, "2.3.4", tags[0].VersionString())
+	assert.Equal(t, "2.3.4", tags[0].String())
 }
 
 func TestCommitFile(t *testing.T) {
