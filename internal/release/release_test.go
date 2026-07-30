@@ -14,13 +14,19 @@ import (
 
 func defaultOpts(dir string) ReleaseOptions {
 	return ReleaseOptions{
-		Directory:    dir,
-		Output:       "CHANGELOG.md",
-		AutoApprove:  true,
-		ForceBump:    true,
-		BumpType:     "patch",
-		GitUserName:  "Test User",
-		GitUserEmail: "test@example.com",
+		Directory:   dir,
+		AutoApprove: true,
+		Bump: BumpOpts{
+			Force: true,
+			Type:  "patch",
+		},
+		Changelog: ChangelogOpts{
+			Output: "CHANGELOG.md",
+		},
+		Git: GitIdentity{
+			UserName:  "Test User",
+			UserEmail: "test@example.com",
+		},
 	}
 }
 
@@ -43,7 +49,7 @@ func TestExecuteRelease_DryRun(t *testing.T) {
 
 	opts := defaultOpts(".")
 	opts.DryRun = true
-	opts.ForceBump = false
+	opts.Bump.Force = false
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
@@ -59,7 +65,7 @@ func TestExecuteRelease_NoChangesNoForce(t *testing.T) {
 	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
-	opts.ForceBump = false
+	opts.Bump.Force = false
 
 	_, err := executeWithDefaults(opts)
 	assert.Error(t, err)
@@ -125,7 +131,7 @@ func TestExecuteRelease_CustomVersion(t *testing.T) {
 	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
-	opts.CustomVersion = "2.0.0"
+	opts.Bump.CustomVersion = "2.0.0"
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
@@ -139,7 +145,7 @@ func TestExecuteRelease_CustomOutputPath(t *testing.T) {
 	gittest.Tag(t, "v1.0.0")
 
 	opts := defaultOpts(".")
-	opts.Output = "HISTORY.md"
+	opts.Changelog.Output = "HISTORY.md"
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
@@ -154,7 +160,7 @@ func TestExecuteRelease_CustomGitMessage(t *testing.T) {
 
 	opts := defaultOpts(".")
 	opts.ReleaseCommit = true
-	opts.GitMessage = "custom release message"
+	opts.Changelog.GitMessage = "custom release message"
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)
@@ -181,7 +187,7 @@ func TestExecuteRelease_Regenerate(t *testing.T) {
 	gittest.Commit(t, "docs: add changelog")
 
 	opts := defaultOpts(".")
-	opts.Regenerate = true
+	opts.Changelog.Regenerate = true
 
 	result, err := executeWithDefaults(opts)
 	require.NoError(t, err)

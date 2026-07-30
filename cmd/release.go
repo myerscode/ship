@@ -84,19 +84,24 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	opts := release.ReleaseOptions{
 		Directory:     viper.GetString("directory"),
 		Push:          viper.GetBool("push"),
-		ForceBump:     viper.GetBool("force-bump"),
-		BumpType:      viper.GetString("type"),
-		CustomVersion: viper.GetString("bump-version"),
-		Output:        viper.GetString("output"),
-		Regenerate:    viper.GetBool("regenerate"),
-		Commit:        true, // Release always commits
 		AutoApprove:   viper.GetBool("auto-approve"),
 		DryRun:        viper.GetBool("dry-run"),
-		GitUserName:   viper.GetString("git-commit-user-name"),
-		GitUserEmail:  viper.GetString("git-commit-user-email"),
-		GitMessage:    getCustomGitMessage(),
 		ReleaseCommit: viper.GetBool("release-commit"),
-		SigningKey:    viper.GetString("signing-key"),
+		Git: release.GitIdentity{
+			UserName:  viper.GetString("git-commit-user-name"),
+			UserEmail: viper.GetString("git-commit-user-email"),
+			SigningKey: viper.GetString("signing-key"),
+		},
+		Bump: release.BumpOpts{
+			Force:         viper.GetBool("force-bump"),
+			Type:          viper.GetString("type"),
+			CustomVersion: viper.GetString("bump-version"),
+		},
+		Changelog: release.ChangelogOpts{
+			Output:     viper.GetString("output"),
+			Regenerate: viper.GetBool("regenerate"),
+			GitMessage: getCustomGitMessage(),
+		},
 	}
 
 	logger.Info("Starting release process")

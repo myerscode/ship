@@ -10,23 +10,37 @@ import (
 	"ship/internal/version"
 )
 
-// ReleaseOptions contains all the options for a release operation
+// GitIdentity holds the git user configuration for commits and tags.
+type GitIdentity struct {
+	UserName   string
+	UserEmail  string
+	SigningKey string
+}
+
+// BumpOpts holds version-bump-related options.
+type BumpOpts struct {
+	Force         bool
+	Type          string
+	CustomVersion string
+}
+
+// ChangelogOpts holds changelog-related options.
+type ChangelogOpts struct {
+	Output     string
+	Regenerate bool
+	GitMessage string
+}
+
+// ReleaseOptions contains all the options for a release operation.
 type ReleaseOptions struct {
 	Directory     string
 	Push          bool
-	ForceBump     bool
-	BumpType      string
-	CustomVersion string
-	Output        string
-	Regenerate    bool
-	Commit        bool
 	AutoApprove   bool
 	DryRun        bool
-	GitUserName   string
-	GitUserEmail  string
-	GitMessage    string
 	ReleaseCommit bool
-	SigningKey     string
+	Git           GitIdentity
+	Bump          BumpOpts
+	Changelog     ChangelogOpts
 }
 
 // ReleaseResult contains the results of a release operation
@@ -50,7 +64,7 @@ type Deps struct {
 func NewDeps(opts ReleaseOptions) *Deps {
 	gitSvc := git.NewService(git.Config{
 		Path:      opts.Directory,
-		SigningKey: opts.SigningKey,
+		SigningKey: opts.Git.SigningKey,
 	})
 	return &Deps{
 		Git:              gitSvc,
@@ -72,12 +86,12 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 
 	// Determine new version
-	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.ForceBump, opts.BumpType, opts.CustomVersion)
+	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.Bump.Force, opts.Bump.Type, opts.Bump.CustomVersion)
 
 	result := &ReleaseResult{
 		CurrentVersion: currentVersion,
 		NewVersion:     newVersion,
-		ChangelogPath:  opts.Output,
+		ChangelogPath:  opts.Changelog.Output,
 	}
 
 	// If this is a dry run, return early (even if no changes)
@@ -101,7 +115,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		newVersion.VersionString(),
 		opts.Push,
 		true, // Always commit in release
-		opts.Output,
+		opts.Changelog.Output,
 		opts.ReleaseCommit,
 		opts.AutoApprove,
 	) {
@@ -109,7 +123,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 
 	// Update changelog for the new version
-	operation, err := changelogService.DetermineOperation(opts.Output, opts.Regenerate)
+	operation, err := changelogService.DetermineOperation(opts.Changelog.Output, opts.Changelog.Regenerate)
 	if err != nil {
 		return nil, err
 	}
@@ -121,20 +135,20 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 
 	// Always commit the changelog in release mode
 	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
-	logger.Info("Committing changelog", "file", opts.Output)
-	if err := gitSvc.Commit(opts.Output, opts.GitUserName, opts.GitUserEmail, changelogCommitMessage); err != nil {
+	logger.Info("Committing changelog", "file", opts.Changelog.Output)
+	if err := gitSvc.Commit(opts.Changelog.Output, opts.Git.UserName, opts.Git.UserEmail, changelogCommitMessage); err != nil {
 		return nil, err
 	}
 
 	if opts.ReleaseCommit {
 		// Create an empty release commit and tag it
 		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
-		if opts.GitMessage != "" {
-			releaseCommitMessage = opts.GitMessage
+		if opts.Changelog.GitMessage != "" {
+			releaseCommitMessage = opts.Changelog.GitMessage
 		}
 
 		logger.Info("Creating release commit", "message", releaseCommitMessage)
-		if err := gitSvc.CommitEmpty(opts.GitUserName, opts.GitUserEmail, releaseCommitMessage); err != nil {
+		if err := gitSvc.CommitEmpty(opts.Git.UserName, opts.Git.UserEmail, releaseCommitMessage); err != nil {
 			return nil, err
 		}
 
