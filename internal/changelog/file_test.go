@@ -14,14 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestFileExists(t *testing.T) {
-	// Test with non-existent file
-	assert.False(t, FileExists("/non/existent/file.txt"))
-
-	// Test with existing file (this test file itself)
-	assert.True(t, FileExists("file_test.go"))
-}
-
 func TestWriteChangelog(t *testing.T) {
 	// Create a temporary file
 	tmpDir := t.TempDir()
@@ -43,7 +35,7 @@ func TestWriteChangelog(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify file was created
-	assert.True(t, FileExists(testFile))
+	assert.True(t, fsutil.Exists(testFile))
 
 	// Verify secure file permissions on Unix only — Windows doesn't support Unix file modes
 	if runtime.GOOS != "windows" {

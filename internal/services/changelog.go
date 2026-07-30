@@ -35,7 +35,7 @@ type ChangelogOperation struct {
 
 // DetermineOperation determines what type of changelog operation to perform
 func (cs *ChangelogService) DetermineOperation(outputPath string, regenerate bool) (*ChangelogOperation, error) {
-	changelogExists := changelog.FileExists(outputPath)
+	changelogExists := fsutil.Exists(outputPath)
 
 	var entries []changelog.ChangelogEntry
 	var operation string

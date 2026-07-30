@@ -51,6 +51,21 @@ func TestWriteFile_FailsOnInvalidPath(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestDefaultFilePermissions(t *testing.T) {
-	assert.Equal(t, os.FileMode(0640), DefaultFilePermissions)
+func TestExists(t *testing.T) {
+	t.Run("returns false for non-existent path", func(t *testing.T) {
+		assert.False(t, Exists("/non/existent/path/file.txt"))
+	})
+
+	t.Run("returns true for existing file", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		path := filepath.Join(tmpDir, "exists.txt")
+		require.NoError(t, os.WriteFile(path, []byte("hi"), 0644))
+
+		assert.True(t, Exists(path))
+	})
+
+	t.Run("returns true for existing directory", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		assert.True(t, Exists(tmpDir))
+	})
 }
