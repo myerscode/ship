@@ -11,6 +11,7 @@ import (
 	"ship/internal/support/config"
 	"ship/internal/support/fsutil"
 	"ship/internal/support/logger"
+	"ship/internal/support/prompt"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -98,12 +99,13 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		}
 
 		if cfg.DryRun {
-			services.LogDryRunPreview(result)
+			logger.Info("Dry run - showing generated content:")
+			logger.Print(result)
 			logger.Success("Dry run complete - no files written")
 			return nil
 		}
 
-		if !services.ConfirmChangelogAction("reformat", outputPath, 0, cfg.AutoApprove) {
+		if !prompt.ConfirmWithDetails("Ready to update changelog", []string{fmt.Sprintf("reformat %s", outputPath), "Re-render through active template"}, cfg.AutoApprove) {
 			logger.Info("Reformat cancelled by user")
 			return nil
 		}
@@ -179,12 +181,21 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("failed to generate preview: %w", err)
 		}
 
-		services.LogDryRunPreview(content)
+		logger.Info("Dry run - showing generated content:")
+		logger.Print(content)
 		logger.Success("Dry run complete - no files written")
 		return nil
 	}
 
-	if !services.ConfirmChangelogAction(operation.Type, outputPath, operation.VersionCount, cfg.AutoApprove) {
+	var changelogDetails []string
+	changelogDetails = append(changelogDetails, fmt.Sprintf("%s %s", operation.Type, outputPath))
+	switch operation.Type {
+	case "update":
+		changelogDetails = append(changelogDetails, "Add entry for latest version")
+	default:
+		changelogDetails = append(changelogDetails, fmt.Sprintf("Include %d version entries", operation.VersionCount))
+	}
+	if !prompt.ConfirmWithDetails("Ready to update changelog", changelogDetails, cfg.AutoApprove) {
 		logger.Info("Changelog generation cancelled by user")
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"ship/internal/services"
 	"ship/internal/support/config"
 	"ship/internal/support/logger"
+	"ship/internal/support/prompt"
 	"ship/internal/version"
 
 	"github.com/spf13/cobra"
@@ -82,12 +83,17 @@ func runBump(cmd *cobra.Command, args []string) error {
 		"from", currentVersion.String(),
 		"to", newVersion.String())
 
-	if services.HandleDryRun(cfg.DryRun, "Dry run complete - no changes made") {
+	if cfg.DryRun {
+		logger.Success("Dry run complete - no changes made")
 		return nil
 	}
 
 	tagName := newVersion.StringWithPrefix()
-	if !services.ConfirmBumpAction(tagName, cfg.Push, cfg.AutoApprove) {
+	details := []string{fmt.Sprintf("Create tag: %s", tagName)}
+	if cfg.Push {
+		details = append(details, "Push tag to remote repository")
+	}
+	if !prompt.ConfirmWithDetails("Ready to bump version", details, cfg.AutoApprove) {
 		logger.Debug("Version bump cancelled by user")
 		return nil
 	}

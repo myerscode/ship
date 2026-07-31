@@ -7,6 +7,7 @@ import (
 	"ship/internal/services"
 	"ship/internal/support/config"
 	"ship/internal/support/logger"
+	"ship/internal/support/prompt"
 	"ship/internal/version"
 )
 
@@ -106,15 +107,20 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	if !services.ConfirmReleaseAction(
-		currentVersion.String(),
-		newVersion.String(),
-		opts.Push,
-		true, // Always commit in release
-		opts.Changelog.Output,
-		opts.ReleaseCommit,
-		opts.AutoApprove,
-	) {
+	var releaseDetails []string
+	releaseDetails = append(releaseDetails, fmt.Sprintf("Bump version: %s → %s", currentVersion.String(), newVersion.String()))
+	releaseDetails = append(releaseDetails, fmt.Sprintf("Update changelog: %s", opts.Changelog.Output))
+	releaseDetails = append(releaseDetails, "Commit changelog to git")
+	if opts.ReleaseCommit {
+		releaseDetails = append(releaseDetails, "Create empty release commit")
+		releaseDetails = append(releaseDetails, fmt.Sprintf("Tag release commit: %s", newVersion.StringWithPrefix()))
+	} else {
+		releaseDetails = append(releaseDetails, fmt.Sprintf("Tag changelog commit: %s", newVersion.StringWithPrefix()))
+	}
+	if opts.Push {
+		releaseDetails = append(releaseDetails, "Push tag to remote")
+	}
+	if !prompt.ConfirmWithDetails("Ready to create release", releaseDetails, opts.AutoApprove) {
 		return result, nil
 	}
 
