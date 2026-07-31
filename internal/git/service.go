@@ -45,8 +45,6 @@ func NewService(cfg Config) *Service {
 	return &Service{config: cfg}
 }
 
-// --- Query operations ---
-
 // GetLatestTag returns the latest semantic version tag
 func (s *Service) GetLatestTag() (*version.Version, error) {
 	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l", "--sort=-version:refname")
@@ -225,8 +223,6 @@ func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
 	return s.GetTagCommitInfo(tag)
 }
 
-// --- Mutation operations ---
-
 // AddFile adds a file to the git staging area
 func (s *Service) AddFile(filename string) error {
 	cmd := exec.Command("git", "-C", s.config.Path, "add", filename)
@@ -261,8 +257,6 @@ func (s *Service) PushTag(tagName string) error {
 	}
 	return nil
 }
-
-// --- Higher-level operations ---
 
 // ValidateClean checks if the repository is in a clean state.
 func (s *Service) ValidateClean() error {
@@ -366,8 +360,6 @@ func (s *Service) Commit(filename, userName, userEmail, message string) error {
 func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 	return s.commitWithUser(userName, userEmail, message, true)
 }
-
-// --- Internal helpers ---
 
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {

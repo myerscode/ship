@@ -12,30 +12,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-// releaseCmd represents the release command
 var releaseCmd = &cobra.Command{
 	Use:   "release",
 	Short: "Create a complete release with version bump and changelog",
-	Long: `Create a complete release by combining version bumping and changelog generation.
+	Long: `Perform a full release: analyze commits, bump version, update changelog,
+commit, tag, and optionally push. Combines bump + changelog into one step.
 
-The release process:
-1. Analyzes commits since last tag to determine new version
-2. Updates CHANGELOG.md with changes for the new version
-3. Commits the changelog changes
-4. Tags the changelog commit (default) OR creates empty release commit and tags it (with --release-commit)
-5. Optionally pushes the tag to remote (with --push)
-
-Examples:
-  # Preview complete release process
-  ship release --dry-run
-
-  # Create complete release locally
-  ship release
-
-  # Create and push complete release
+By default, tags the changelog commit. Use --release-commit to create a
+separate empty release commit for the tag.`,
+	Example: `  ship release --dry-run
   ship release --push --auto-approve
-
-  # Force a specific version bump
   ship release --force-bump --type minor`,
 	RunE: runRelease,
 }
@@ -74,7 +60,6 @@ func getCustomGitMessage() string {
 }
 
 func runRelease(cmd *cobra.Command, args []string) error {
-	// Collect all options from viper
 	opts := release.ReleaseOptions{
 		Directory:     viper.GetString("directory"),
 		Push:          viper.GetBool("push"),
@@ -100,18 +85,15 @@ func runRelease(cmd *cobra.Command, args []string) error {
 
 	logger.Info("Starting release process")
 
-	// Validate directory
 	cleanedDir, err := validate.GitDirectory(opts.Directory)
 	if err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 	opts.Directory = cleanedDir
 
-	// Create dependencies
 	deps := release.NewDeps(opts)
 
 	if opts.DryRun {
-		// Show what would happen
 		logger.Print("\n" + strings.Repeat("=", 60))
 		logger.Print("RELEASE PREVIEW")
 		logger.Print(strings.Repeat("=", 60))

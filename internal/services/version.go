@@ -90,7 +90,6 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 			"message", commit.Message)
 	}
 
-	// Determine bump type
 	bumpCfg := config.BumpTypes()
 	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor, bumpCfg.Patch)
 	logger.Debug("Determined bump type", "type", bumpType)

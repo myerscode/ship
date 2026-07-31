@@ -190,7 +190,6 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
 
-	// Verify no data loss: same number of entries
 	reparsed, err := changelog.Parse(result)
 	if err != nil {
 		return "", fmt.Errorf("reformatted changelog failed verification: %w", err)
@@ -206,25 +205,21 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 // new entry, and re-renders the full changelog via the active template.
 // Returns the merged content or an error if the version already exists.
 func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
-	// Parse existing changelog
 	parsed, err := changelog.Parse(existingContent)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse existing changelog: %w", err)
 	}
 
-	// Check for duplicate version via parsed data
 	for _, entry := range parsed.Entries {
 		if entry.Version != nil && newEntry.Version != nil && entry.Version.String() == newEntry.Version.String() {
 			return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
 		}
 	}
 
-	// Prepend new entry to existing entries
 	allEntries := make([]changelog.ChangelogEntry, 0, len(parsed.Entries)+1)
 	allEntries = append(allEntries, newEntry)
 	allEntries = append(allEntries, parsed.Entries...)
 
-	// Render via template
 	if tmpl == nil {
 		tmpl = changelog.DefaultTemplate()
 	}

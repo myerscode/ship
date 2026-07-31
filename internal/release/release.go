@@ -79,13 +79,11 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	versionService := deps.VersionService
 	changelogService := deps.ChangelogService
 
-	// Get current version
 	currentVersion, err := gitSvc.GetCurrentVersion()
 	if err != nil {
 		return nil, err
 	}
 
-	// Determine new version
 	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.Bump.Force, opts.Bump.Type, opts.Bump.CustomVersion)
 
 	result := &ReleaseResult{
@@ -104,12 +102,10 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, versionErr
 	}
 
-	// Check if repository is clean
 	if err := gitSvc.ValidateClean(); err != nil {
 		return nil, err
 	}
 
-	// Confirm the release action (release always commits changelog)
 	if !services.ConfirmReleaseAction(
 		currentVersion.String(),
 		newVersion.String(),
@@ -122,7 +118,6 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return result, nil
 	}
 
-	// Update changelog for the new version
 	operation, err := changelogService.DetermineOperation(opts.Changelog.Output, opts.Changelog.Regenerate)
 	if err != nil {
 		return nil, err
@@ -133,7 +128,6 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 	result.ChangelogUpdated = true
 
-	// Always commit the changelog in release mode
 	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
 	logger.Info("Committing changelog", "file", opts.Changelog.Output)
 	if err := gitSvc.Commit(opts.Changelog.Output, opts.Git.UserName, opts.Git.UserEmail, changelogCommitMessage); err != nil {
@@ -141,7 +135,6 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 
 	if opts.ReleaseCommit {
-		// Create an empty release commit and tag it
 		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
 		if opts.Changelog.GitMessage != "" {
 			releaseCommitMessage = opts.Changelog.GitMessage
@@ -152,13 +145,11 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 			return nil, err
 		}
 
-		// Create the tag on the release commit
 		logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
 		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 			return nil, err
 		}
 	} else {
-		// Tag the changelog commit directly
 		logger.Info("Creating tag on changelog commit", "tag", newVersion.StringWithPrefix())
 		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 			return nil, err
@@ -166,7 +157,6 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 	result.TagCreated = true
 
-	// Push the tag if requested
 	if opts.Push {
 		if err := gitSvc.PushVersionTag(newVersion); err != nil {
 			return nil, err

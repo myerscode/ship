@@ -12,24 +12,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// checkCmd represents the check command
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "Validate commits follow conventional commit format",
-	Long: `Check validates that commits since the last tag follow the conventional
-commit specification (https://www.conventionalcommits.org).
+	Long: `Validate that commits since the last tag conform to the conventional commit
+specification. Reports non-conforming commits with their hash and message.
 
-Reports non-conforming commits with their hash and message.
-
-The allowed commit types are determined by the resolved type mapping from
-.ship.yaml (changelog-types and exclude-types keys) merged with built-in
-defaults. Run 'ship env' to inspect the resolved configuration.
-
-Examples:
-  # Check commits since last tag
-  ship check
-
-  # Use in CI to gate merges
+Allowed types are determined by the resolved type mapping in .ship.yaml.`,
+	Example: `  ship check
   ship check || echo "Non-conventional commits found"`,
 	RunE:         runCheck,
 	SilenceUsage: true,
@@ -66,13 +56,10 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Build type mapping from config
 	mapping := config.ChangelogTypes()
 
-	// Classify each commit into three categories
 	result := services.ClassifyCommits(commits, mapping)
 
-	// Report results
 	total := len(commits)
 
 	if len(result.Violations) == 0 && len(result.Ignored) == 0 {
@@ -80,7 +67,6 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Print violations
 	if len(result.Violations) > 0 {
 		errorStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
 		hashStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
@@ -94,7 +80,6 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		fmt.Println()
 	}
 
-	// Print ignored commits
 	if len(result.Ignored) > 0 {
 		hashStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 		reasonStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
@@ -108,7 +93,6 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		fmt.Println()
 	}
 
-	// Display three-way summary
 	logger.Info(fmt.Sprintf("Checked %d commits", total),
 		"wanted", len(result.Wanted), "ignored", len(result.Ignored), "violations", len(result.Violations))
 

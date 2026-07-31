@@ -1,0 +1,566 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Define `Changelog` struct in `internal/changelog/parser.go`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534787
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419542394
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419629175
+      }
+    ],
+    "1.2 Implement `Parse(content string) (*Changelog, error)`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534823
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419635456
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420045999
+      }
+    ],
+    "1.3 Add error handling for unparseable input": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534845
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420052738
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420130548
+      }
+    ],
+    "1.4 Write parser unit tests": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534863
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420133996
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420211415
+      }
+    ],
+    "1.5 Write round-trip property test": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534888
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420214827
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420661961
+      }
+    ],
+    "2.1 Create default template in `internal/changelog/templates/default.tmpl`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534905
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420669787
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420831386
+      }
+    ],
+    "2.2 Define `ChangelogData`, `TemplateEntry`, `TemplateSection`, `TemplateCommit` types": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534923
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785420836100
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423527979
+      }
+    ],
+    "2.3 Implement template function map": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534939
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423531529
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423592559
+      }
+    ],
+    "2.4 Implement `LoadTemplate(path string)` and `DefaultTemplate()`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534956
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423596167
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423649774
+      }
+    ],
+    "2.5 Implement `Render(tmpl *template.Template, data ChangelogData) (string, error)`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419534980
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423653392
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423696583
+      }
+    ],
+    "2.6 Replace `FormatMarkdown` internals with template call": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535002
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423699992
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423805603
+      }
+    ],
+    "2.7 Add `--template` flag to changelog command": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535028
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785423809171
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424470100
+      }
+    ],
+    "2.8 Write template engine tests": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535052
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424473703
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424594243
+      }
+    ],
+    "3.1 Replace `insertEntryIntoChangelog` with parse-based approach": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535069
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424598991
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424696104
+      }
+    ],
+    "3.2 Implement duplicate detection via parsed data": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535087
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424699803
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424704401
+      }
+    ],
+    "3.3 Update existing update tests to verify new behavior": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535104
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424707952
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424809215
+      }
+    ],
+    "4.1 Implement reformat logic in changelog service": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535120
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424813572
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424924592
+      }
+    ],
+    "4.2 Add `--reformat` flag to changelog command": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535137
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785424928076
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425064783
+      }
+    ],
+    "4.3 Write reformat tests": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535156
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425068654
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425138192
+      }
+    ],
+    "5.1 Implement validation logic in `internal/changelog/validate.go`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535177
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425142453
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425252994
+      }
+    ],
+    "5.2 Implement tag cross-reference check": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535196
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425257352
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425340424
+      }
+    ],
+    "5.3 Add `--validate` flag to changelog command": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535214
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425344365
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425465881
+      }
+    ],
+    "5.4 Write validation tests": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535231
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425469871
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425482891
+      }
+    ],
+    "6.1 Implement version lookup in changelog service": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535252
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425487468
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425577167
+      }
+    ],
+    "6.2 Implement JSON output formatter": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535270
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425580916
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425686648
+      }
+    ],
+    "6.3 Add `--show`, `--latest`, `--diff`, `--format` flags": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535288
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425690682
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425836050
+      }
+    ],
+    "6.4 Write show/query tests": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535305
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425839913
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425911265
+      }
+    ],
+    "7.1 Add new config keys to viper setup": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535322
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425916086
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425989239
+      }
+    ],
+    "7.2 Update `cmd/env.go` options list": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535339
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785425998248
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426036644
+      }
+    ],
+    "7.3 Update config templates": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535357
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426040492
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426091823
+      }
+    ],
+    "7.4 Update `docs/commands/changelog.md`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535378
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426095685
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426183407
+      }
+    ],
+    "7.5 Update `docs/configuration.md`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535400
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426187348
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426251522
+      }
+    ],
+    "7.6 Update `README.md`": [
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785419535420
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426255519
+      },
+      {
+        "executionId": "4b35f321-49c9-486b-967f-af0fc569c2a9",
+        "chatSessionId": "sess_6e0c9a7a-f525-498b-89eb-506f44f10ea3",
+        "timestamp": 1785426295989
+      }
+    ]
+  }
+}

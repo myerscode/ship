@@ -13,30 +13,14 @@ import (
 	"github.com/spf13/viper"
 )
 
-// changelogShowCmd represents the "changelog show" subcommand
 var changelogShowCmd = &cobra.Command{
 	Use:   "show [version | from..to]",
 	Short: "Query and display changelog entries",
 	Long: `Display changelog entries without modifying the file.
-
-Pass a version to show that specific entry, a range (from..to) to show
-entries between two versions (inclusive), or --latest for the newest entry.
-
-Examples:
-  # Show a specific version
-  ship changelog show 1.2.0
-
-  # Show the latest entry
-  ship changelog show --latest
-
-  # Show a range of versions
-  ship changelog show 1.0.0..2.0.0
-
-  # Output as JSON (useful for scripting)
+Accepts a version, a range (from..to), or --latest.`,
+	Example: `  ship changelog show 1.2.0
   ship changelog show --latest --format json
-
-  # Read from a custom file
-  ship changelog show 1.0.0 --output HISTORY.md`,
+  ship changelog show 1.0.0..2.0.0`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runChangelogShow,
 }
@@ -67,7 +51,6 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 
 	changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
 
-	// Determine what to show
 	hasArg := len(args) == 1
 
 	if !hasArg && !latest {
@@ -93,9 +76,7 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 	} else {
 		arg := args[0]
 
-		// Check if it's a range (contains "..")
 		if from, to, err := validate.DiffRange(arg); err == nil {
-			// It's a range
 			entries, err := changelogService.FindRange(outputPath, from, to)
 			if err != nil {
 				return err
@@ -106,7 +87,6 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 			}
 			output = out
 		} else {
-			// It's a single version
 			entry, err := changelogService.FindVersion(outputPath, arg)
 			if err != nil {
 				return err

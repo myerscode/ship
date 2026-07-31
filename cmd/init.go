@@ -13,23 +13,13 @@ import (
 
 const configFileName = ".ship.yaml"
 
-// initCmd represents the init command
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Create a .ship.yaml configuration file",
-	Long: `Create a .ship.yaml configuration file in the current directory.
-
-By default, runs an interactive wizard to configure common options.
-Use --minimal or --full to skip interaction and generate a config directly.
-
-Examples:
-  # Interactive setup
-  ship init
-
-  # Generate minimal config (git commit settings only)
+	Long: `Create a .ship.yaml in the current directory. Runs an interactive wizard
+by default, or use --minimal/--full to skip interaction.`,
+	Example: `  ship init
   ship init --minimal
-
-  # Generate full config with all available options
   ship init --full`,
 	RunE: runInit,
 }
@@ -43,7 +33,6 @@ func init() {
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
-	// Check if config already exists
 	if _, err := os.Stat(configFileName); err == nil {
 		if !prompt.Confirm("A .ship.yaml already exists. Overwrite it?", false) {
 			logger.Info("Init cancelled")

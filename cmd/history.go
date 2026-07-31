@@ -13,22 +13,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// historyCmd represents the history command
 var historyCmd = &cobra.Command{
 	Use:   "history",
-	Short: "Show release history in a table",
-	Long: `History displays all git tags in chronological order (latest first) 
-in an interactive table showing the tag name, committer, email, date, and commit hash.
-
-The table is interactive and allows you to scroll through the tag history.
-Press 'q' or 'Ctrl+C' to exit the table view.
-
-Examples:
-  # Show tag history
-  ship history
-
-  # Show tag history for a specific directory
-  ship history --directory /path/to/repo`,
+	Short: "Show release history in an interactive table",
+	Long: `Display all semver tags in an interactive table showing tag name, committer,
+date, and commit hash. Press 'q' to exit.`,
 	RunE: runHistory,
 }
 
@@ -70,23 +59,19 @@ func (m historyModel) View() string {
 }
 
 func runHistory(cmd *cobra.Command, args []string) error {
-	// Get configuration
 	cfg := config.GetCommonConfig()
 
-	// Validate directory
 	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
 	logger.Info("Fetching tag history", "directory", cfg.Directory)
 
-	// Initialize repository service
 	gitSvc := git.NewService(git.Config{
 		Path:      cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
 
-	// Get tag information
 	tagInfos, err := gitSvc.GetTagHistory()
 	if err != nil {
 		return fmt.Errorf("failed to get tag history: %w", err)
@@ -97,7 +82,6 @@ func runHistory(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Create table columns
 	columns := []table.Column{
 		{Title: "Tag", Width: 12},
 		{Title: "Committer", Width: 18},
@@ -106,13 +90,11 @@ func runHistory(cmd *cobra.Command, args []string) error {
 		{Title: "Hash", Width: 10},
 	}
 
-	// Convert tag info to table rows
 	rows := make([]table.Row, len(tagInfos))
 	for i, info := range tagInfos {
 		rows[i] = table.Row{info.Tag, info.Committer, info.CommitterEmail, info.Date, info.Hash}
 	}
 
-	// Create table
 	t := table.New(
 		table.WithColumns(columns),
 		table.WithRows(rows),
@@ -120,7 +102,6 @@ func runHistory(cmd *cobra.Command, args []string) error {
 		table.WithHeight(min(len(rows)+2, maxHistoryTableHeight)),
 	)
 
-	// Style the table
 	s := table.DefaultStyles()
 	s.Header = s.Header.
 		BorderStyle(lipgloss.NormalBorder()).

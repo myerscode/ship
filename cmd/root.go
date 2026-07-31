@@ -20,16 +20,10 @@ func mustBindFlag(key string, flag *pflag.Flag) {
 
 var cfgFile string
 
-// rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:   "ship",
-	Short: "Ship - A powerful CLI tool for shipping applications",
-	Long: `Ship is a CLI application built with Cobra and Viper that helps you
-ship your applications with ease. Configure it via environment variables,
-config files, or command line flags.`,
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
-	// Run: func(cmd *cobra.Command, args []string) { },
+	Short: "Automate releases using conventional commits",
+	Long:  `Ship analyzes conventional commit history to determine version bumps, generate changelogs, manage git tags, and orchestrate the full release lifecycle.`,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -44,21 +38,17 @@ func Execute() {
 func init() {
 	cobra.OnInitialize(initConfig, initLogger)
 
-	// Global persistent flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.ship.yaml)")
 
-	// Logging flags - these are mutually exclusive
 	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
 	rootCmd.PersistentFlags().Bool("silent", false, "disable all logging output")
 	rootCmd.PersistentFlags().Bool("verbose", false, "enable verbose logging (info level and above)")
 
-	// Common operation flags
 	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
 	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
 	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
 	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID to use for signing commits and tags")
 
-	// Bind flags to viper
 	mustBindFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
 	mustBindFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
 	mustBindFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
@@ -67,7 +57,6 @@ func init() {
 	mustBindFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
 	mustBindFlag("signing-key", rootCmd.PersistentFlags().Lookup("signing-key"))
 
-	// Set defaults
 	viper.SetDefault("debug", false)
 	viper.SetDefault("silent", false)
 	viper.SetDefault("verbose", false)
@@ -80,25 +69,20 @@ func init() {
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
 	if cfgFile != "" {
-		// Use config file from the flag.
 		viper.SetConfigFile(cfgFile)
 	} else {
-		// Find home directory.
 		home, err := os.UserHomeDir()
 		cobra.CheckErr(err)
 
-		// Search config in home directory with name ".ship" (without extension).
 		viper.AddConfigPath(home)
 		viper.AddConfigPath(".")
 		viper.SetConfigType("yaml")
 		viper.SetConfigName(".ship")
 	}
 
-	// Set environment variable prefix
 	viper.SetEnvPrefix("SHIP")
-	viper.AutomaticEnv() // read in environment variables that match
+	viper.AutomaticEnv()
 
-	// If a config file is found, read it in.
 	_ = viper.ReadInConfig()
 }
 
