@@ -1,0 +1,345 @@
+package changelog
+
+import (
+	"testing"
+
+	"ship/internal/git"
+	"ship/internal/version"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestValidate_NoIssues(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  version.New(2, 0, 0),
+				Date:     "January 15, 2025",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "something"}}},
+			},
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "2024-06-01",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.Equal(t, 2, result.EntryCount)
+	assert.False(t, result.HasIssues())
+	assert.Empty(t, result.Issues)
+}
+
+func TestValidate_SortOrder(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "January 1, 2024",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+			{
+				Version:  version.New(2, 0, 0),
+				Date:     "January 15, 2025",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "feat"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.True(t, result.HasIssues())
+	var sortIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "sort_order" {
+			sortIssues = append(sortIssues, issue)
+		}
+	}
+	assert.Len(t, sortIssues, 1)
+	assert.Contains(t, sortIssues[0].Message, "1.0.0")
+	assert.Contains(t, sortIssues[0].Message, "2.0.0")
+}
+
+func TestValidate_SortOrder_SkipsUnreleased(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  nil, // Unreleased
+				Date:     "",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "wip"}}},
+			},
+			{
+				Version:  version.New(2, 0, 0),
+				Date:     "January 15, 2025",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "feat"}}},
+			},
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "January 1, 2024",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	// Should have no sort_order issues — Unreleased is skipped and 2.0.0 > 1.0.0
+	var sortIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "sort_order" {
+			sortIssues = append(sortIssues, issue)
+		}
+	}
+	assert.Empty(t, sortIssues)
+}
+
+func TestValidate_DuplicateVersions(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "January 15, 2025",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "January 1, 2025",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "another fix"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.True(t, result.HasIssues())
+	var dupIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "duplicate" {
+			dupIssues = append(dupIssues, issue)
+		}
+	}
+	assert.Len(t, dupIssues, 1)
+	assert.Contains(t, dupIssues[0].Message, "1.0.0")
+}
+
+func TestValidate_EmptySections(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version: version.New(2, 0, 0),
+				Date:    "January 15, 2025",
+				Sections: map[string][]git.ConventionalCommit{
+					"New Features": {{Description: "something"}},
+					"Bug Fixes":    {},
+				},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.True(t, result.HasIssues())
+	var emptyIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "empty_section" {
+			emptyIssues = append(emptyIssues, issue)
+		}
+	}
+	assert.Len(t, emptyIssues, 1)
+	assert.Contains(t, emptyIssues[0].Message, "Bug Fixes")
+	assert.Contains(t, emptyIssues[0].Message, "2.0.0")
+}
+
+func TestValidate_MissingDate(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.True(t, result.HasIssues())
+	var dateIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "missing_date" {
+			dateIssues = append(dateIssues, issue)
+		}
+	}
+	assert.Len(t, dateIssues, 1)
+	assert.Contains(t, dateIssues[0].Message, "1.0.0")
+}
+
+func TestValidate_UnparseableDate(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  version.New(1, 0, 0),
+				Date:     "not-a-real-date",
+				Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	assert.True(t, result.HasIssues())
+	var dateIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "unparseable_date" {
+			dateIssues = append(dateIssues, issue)
+		}
+	}
+	assert.Len(t, dateIssues, 1)
+	assert.Contains(t, dateIssues[0].Message, "not-a-real-date")
+}
+
+func TestValidate_DateFormats(t *testing.T) {
+	tests := []struct {
+		name  string
+		date  string
+		valid bool
+	}{
+		{"long format", "January 2, 2006", true},
+		{"ISO format", "2024-01-15", true},
+		{"short month format", "Jan 2, 2006", true},
+		{"day month year format", "02 Jan 2006", true},
+		{"invalid format", "15/01/2024", false},
+		{"garbage", "yesterday", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := &Changelog{
+				Entries: []ChangelogEntry{
+					{
+						Version:  version.New(1, 0, 0),
+						Date:     tt.date,
+						Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}},
+					},
+				},
+			}
+
+			result := Validate(cl)
+
+			if tt.valid {
+				// Should have no date-related issues
+				for _, issue := range result.Issues {
+					assert.NotEqual(t, "unparseable_date", issue.Type)
+				}
+			} else {
+				var found bool
+				for _, issue := range result.Issues {
+					if issue.Type == "unparseable_date" {
+						found = true
+					}
+				}
+				assert.True(t, found, "expected unparseable_date issue for %q", tt.date)
+			}
+		})
+	}
+}
+
+func TestValidate_UnreleasedSkippedForDateCheck(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version:  nil, // Unreleased — no date expected
+				Date:     "",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "wip"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	// No date issues for Unreleased entries
+	for _, issue := range result.Issues {
+		assert.NotEqual(t, "missing_date", issue.Type)
+		assert.NotEqual(t, "unparseable_date", issue.Type)
+	}
+}
+
+func TestValidate_EmptyChangelog(t *testing.T) {
+	cl := &Changelog{
+		Header:  "# Changelog\n",
+		Entries: []ChangelogEntry{},
+	}
+
+	result := Validate(cl)
+
+	assert.Equal(t, 0, result.EntryCount)
+	assert.False(t, result.HasIssues())
+}
+
+func TestValidate_MultipleIssues(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{
+				Version: version.New(1, 0, 0),
+				Date:    "January 1, 2024",
+				Sections: map[string][]git.ConventionalCommit{
+					"Bug Fixes": {},
+				},
+			},
+			{
+				Version:  version.New(2, 0, 0),
+				Date:     "",
+				Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "feat"}}},
+			},
+		},
+	}
+
+	result := Validate(cl)
+
+	// Should have: sort_order (1.0.0 before 2.0.0), empty_section, missing_date
+	assert.True(t, result.HasIssues())
+	assert.GreaterOrEqual(t, len(result.Issues), 3)
+}
+
+func TestValidateWithTags_MissingEntries(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{Version: version.New(2, 0, 0), Date: "January 15, 2025", Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "feat"}}}},
+			{Version: version.New(1, 0, 0), Date: "January 1, 2025", Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}}},
+		},
+	}
+
+	tags := []*version.Version{
+		version.New(3, 0, 0), // missing from changelog
+		version.New(2, 0, 0), // present
+		version.New(1, 0, 0), // present
+	}
+
+	result := ValidateWithTags(cl, tags)
+	// Should report 3.0.0 as missing
+	var missingIssues []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Type == "missing_entry" {
+			missingIssues = append(missingIssues, issue)
+		}
+	}
+	assert.Len(t, missingIssues, 1)
+	assert.Contains(t, missingIssues[0].Message, "3.0.0")
+}
+
+func TestValidateWithTags_AllPresent(t *testing.T) {
+	cl := &Changelog{
+		Entries: []ChangelogEntry{
+			{Version: version.New(1, 0, 0), Date: "January 1, 2025", Sections: map[string][]git.ConventionalCommit{"Bug Fixes": {{Description: "fix"}}}},
+		},
+	}
+
+	tags := []*version.Version{version.New(1, 0, 0)}
+
+	result := ValidateWithTags(cl, tags)
+	for _, issue := range result.Issues {
+		assert.NotEqual(t, "missing_entry", issue.Type)
+	}
+}

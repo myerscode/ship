@@ -75,6 +75,10 @@ func runEnv(cmd *cobra.Command, args []string) {
 		{Key: "git-commit-user-name", DefaultValue: "", EnvVar: "SHIP_GIT_COMMIT_USER_NAME"},
 		{Key: "git-commit-user-email", DefaultValue: "", EnvVar: "SHIP_GIT_COMMIT_USER_EMAIL"},
 		{Key: "git-commit-message", DefaultValue: "docs: update CHANGELOG.md", EnvVar: "SHIP_GIT_COMMIT_MESSAGE"},
+		{Key: "changelog-template", DefaultValue: "", EnvVar: "SHIP_CHANGELOG_TEMPLATE"},
+		{Key: "changelog-date-format", DefaultValue: "January 2, 2006", EnvVar: "SHIP_CHANGELOG_DATE_FORMAT"},
+		{Key: "changelog-header", DefaultValue: "", EnvVar: "SHIP_CHANGELOG_HEADER"},
+		{Key: "repository-url", DefaultValue: "", EnvVar: "SHIP_REPOSITORY_URL"},
 
 		// Release command flags
 		{Key: "release-commit", DefaultValue: false, EnvVar: "SHIP_RELEASE_COMMIT"},

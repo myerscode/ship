@@ -19,6 +19,26 @@ output: "CHANGELOG.md"
 regenerate: false
 commit: false
 
+# Changelog Template
+# Path to a custom Go template file for changelog rendering.
+# When not set, the built-in default template is used.
+# changelog-template: "./my-template.tmpl"
+
+# Changelog Date Format
+# Go time format string for entry dates in the changelog.
+# See https://pkg.go.dev/time#pkg-constants for format reference.
+changelog-date-format: "January 2, 2006"
+
+# Changelog Header
+# Custom preamble text for the changelog file.
+# When empty, the standard Keep a Changelog header is used.
+# changelog-header: "# My Project Changelog\n\nCustom header text.\n"
+
+# Repository URL
+# Base URL for commit links in changelog templates.
+# Used by the commitURL template function to generate links.
+# repository-url: "https://github.com/user/repo"
+
 # Release Settings
 release-commit: false
 

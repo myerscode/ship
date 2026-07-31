@@ -71,7 +71,13 @@ type ChangelogConfig struct {
 	CommonConfig
 	Output           string
 	Regenerate       bool
+	Reformat         bool
+	Validate         bool
 	Commit           bool
+	Template         string
+	DateFormat       string
+	Header           string
+	RepositoryURL    string
 	GitUserName      string
 	GitUserEmail     string
 	GitCommitMessage string
@@ -104,7 +110,13 @@ func GetChangelogConfig() ChangelogConfig {
 		CommonConfig:     GetCommonConfig(),
 		Output:           viper.GetString("output"),
 		Regenerate:       viper.GetBool("regenerate"),
+		Reformat:         viper.GetBool("reformat"),
+		Validate:         viper.GetBool("validate"),
 		Commit:           viper.GetBool("commit"),
+		Template:         viper.GetString("changelog-template"),
+		DateFormat:       viper.GetString("changelog-date-format"),
+		Header:           viper.GetString("changelog-header"),
+		RepositoryURL:    viper.GetString("repository-url"),
 		GitUserName:      viper.GetString("git-commit-user-name"),
 		GitUserEmail:     viper.GetString("git-commit-user-email"),
 		GitCommitMessage: viper.GetString("git-commit-message"),

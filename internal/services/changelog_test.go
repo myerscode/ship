@@ -1,0 +1,371 @@
+package services
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"text/template"
+
+	"ship/internal/changelog"
+	"ship/internal/git"
+	"ship/internal/version"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestInsertEntryIntoChangelog_IntoExistingChangelog(t *testing.T) {
+	existing := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - January 1, 2025
+
+### New Features
+
+- initial release ([abc12345](#/abc1234500000000))
+
+`
+
+	newEntry := changelog.ChangelogEntry{
+		Version: version.New(2, 0, 0),
+		Date:    "January 15, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "new feature", Hash: "abc12345deadbeef"}},
+		},
+	}
+
+	result, err := insertEntryIntoChangelog(existing, newEntry, nil)
+	require.NoError(t, err)
+
+	// Header is preserved
+	assert.Contains(t, result, "# Changelog")
+	assert.Contains(t, result, "Keep a Changelog")
+
+	// New entry appears first (before existing 1.0.0)
+	newIdx := strings.Index(result, "## [2.0.0]")
+	oldIdx := strings.Index(result, "## [1.0.0]")
+	assert.Greater(t, oldIdx, newIdx, "new entry should appear before existing entry")
+
+	// Existing entry is preserved
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
+	assert.Contains(t, result, "initial release")
+
+	// New entry content is present
+	assert.Contains(t, result, "## [2.0.0] - January 15, 2025")
+	assert.Contains(t, result, "new feature")
+}
+
+func TestInsertEntryIntoChangelog_DuplicateVersionDetection(t *testing.T) {
+	existing := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - January 1, 2025
+
+### Bug Fixes
+
+- fix something ([aabb1122](#/aabb112233445566))
+
+`
+
+	duplicateEntry := changelog.ChangelogEntry{
+		Version: version.New(1, 0, 0),
+		Date:    "January 10, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "duplicate", Hash: "dead1234beefcafe"}},
+		},
+	}
+
+	_, err := insertEntryIntoChangelog(existing, duplicateEntry, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "1.0.0")
+	assert.Contains(t, err.Error(), "already exists")
+}
+
+func TestInsertEntryIntoChangelog_WithCustomTemplate(t *testing.T) {
+	existing := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - January 1, 2025
+
+### New Features
+
+- initial release ([abc12345](#/abc1234500000000))
+
+`
+
+	newEntry := changelog.ChangelogEntry{
+		Version: version.New(2, 0, 0),
+		Date:    "January 15, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "awesome feature", Hash: "dead1234beefcafe"}},
+		},
+	}
+
+	customTmpl := template.Must(
+		template.New("changelog").Funcs(template.FuncMap{
+			"splitLines": func(s string) []string { return strings.Split(s, "\n") },
+		}).Parse(`{{.Header}}{{range .Entries}}## {{.Version}} ({{.Date}})
+
+{{range .Sections}}**{{.Name}}**
+
+{{range .Commits}}- {{.Description}}
+{{end}}
+{{end}}
+{{end}}`),
+	)
+
+	result, err := insertEntryIntoChangelog(existing, newEntry, customTmpl)
+	require.NoError(t, err)
+
+	// Custom template format: "## 2.0.0 (January 15, 2025)" instead of "## [2.0.0] - January 15, 2025"
+	assert.Contains(t, result, "## 2.0.0 (January 15, 2025)")
+	assert.Contains(t, result, "**New Features**")
+	assert.Contains(t, result, "- awesome feature")
+
+	// Also re-renders existing entries through the custom template
+	assert.Contains(t, result, "## 1.0.0 (January 1, 2025)")
+}
+
+func TestInsertEntryIntoChangelog_HeaderOnlyChangelog(t *testing.T) {
+	existing := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+`
+
+	firstEntry := changelog.ChangelogEntry{
+		Version: version.New(1, 0, 0),
+		Date:    "January 1, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "first release", Hash: "1111222233334444"}},
+		},
+	}
+
+	result, err := insertEntryIntoChangelog(existing, firstEntry, nil)
+	require.NoError(t, err)
+
+	// Header is preserved
+	assert.Contains(t, result, "# Changelog")
+	assert.Contains(t, result, "Keep a Changelog")
+
+	// First entry is present
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
+	assert.Contains(t, result, "first release")
+}
+
+func TestReformat_PreservesAllEntries(t *testing.T) {
+	// Create a temp changelog file
+	content := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - February 1, 2025
+
+### New Features
+
+- second feature ([bbbb2222](#/bbbb222233334444))
+
+## [1.0.0] - January 1, 2025
+
+### Bug Fixes
+
+- initial fix ([cccc3333](#/cccc333344445555))
+
+`
+	tmpFile := t.TempDir() + "/CHANGELOG.md"
+	require.NoError(t, writeTestFile(tmpFile, content))
+
+	cs := &ChangelogService{}
+	result, err := cs.Reformat(tmpFile, nil)
+	require.NoError(t, err)
+
+	// Both entries are preserved
+	assert.Contains(t, result, "## [2.0.0] - February 1, 2025")
+	assert.Contains(t, result, "second feature")
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
+	assert.Contains(t, result, "initial fix")
+
+	// Header is preserved
+	assert.Contains(t, result, "# Changelog")
+	assert.Contains(t, result, "Keep a Changelog")
+}
+
+func TestReformat_WithCustomTemplate(t *testing.T) {
+	content := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - January 1, 2025
+
+### New Features
+
+- awesome feature ([abc12345](#/abc1234500000000))
+
+`
+	tmpFile := t.TempDir() + "/CHANGELOG.md"
+	require.NoError(t, writeTestFile(tmpFile, content))
+
+	// Custom template that still produces parseable output (uses ## [version] - date format)
+	customTmpl := template.Must(
+		template.New("changelog").Funcs(template.FuncMap{
+			"splitLines": func(s string) []string { return strings.Split(s, "\n") },
+		}).Parse(`{{.Header}}{{range .Entries}}## [{{.Version}}] - {{.Date}}
+
+{{range .Sections}}### {{.Name}}
+
+{{range .Commits}}- {{.Description}}
+{{end}}
+{{end}}{{end}}`),
+	)
+
+	cs := &ChangelogService{}
+	result, err := cs.Reformat(tmpFile, customTmpl)
+	require.NoError(t, err)
+
+	// Entry content preserved
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
+	assert.Contains(t, result, "### New Features")
+	assert.Contains(t, result, "- awesome feature")
+}
+
+func TestReformat_NonParseableTemplateReturnsError(t *testing.T) {
+	content := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - January 1, 2025
+
+### New Features
+
+- awesome feature ([abc12345](#/abc1234500000000))
+
+`
+	tmpFile := t.TempDir() + "/CHANGELOG.md"
+	require.NoError(t, writeTestFile(tmpFile, content))
+
+	// Custom template that produces non-parseable output (no ## [version] format)
+	customTmpl := template.Must(
+		template.New("changelog").Funcs(template.FuncMap{
+			"splitLines": func(s string) []string { return strings.Split(s, "\n") },
+		}).Parse(`{{.Header}}{{range .Entries}}## {{.Version}} ({{.Date}})
+
+{{range .Sections}}**{{.Name}}**
+
+{{range .Commits}}- {{.Description}}
+{{end}}
+{{end}}
+{{end}}`),
+	)
+
+	cs := &ChangelogService{}
+	_, err := cs.Reformat(tmpFile, customTmpl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reformat would lose data")
+}
+
+func TestReformat_DryRunDoesNotWriteFile(t *testing.T) {
+	content := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - January 1, 2025
+
+### New Features
+
+- awesome feature ([abc12345](#/abc1234500000000))
+
+`
+	tmpFile := t.TempDir() + "/CHANGELOG.md"
+	require.NoError(t, writeTestFile(tmpFile, content))
+
+	cs := &ChangelogService{}
+	result, err := cs.Reformat(tmpFile, nil)
+	require.NoError(t, err)
+	assert.NotEmpty(t, result)
+
+	// Verify the original file is unchanged (Reformat is read-only / dry-run safe)
+	fileContent, err := os.ReadFile(tmpFile)
+	require.NoError(t, err)
+	assert.Equal(t, content, string(fileContent), "Reformat should not modify the file on disk")
+}
+
+func TestReformat_FileNotFound(t *testing.T) {
+	cs := &ChangelogService{}
+	_, err := cs.Reformat("/nonexistent/path/CHANGELOG.md", nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to read changelog")
+}
+
+func writeTestFile(path string, content string) error {
+	return os.WriteFile(path, []byte(content), 0644)
+}
+
+func TestInsertEntryIntoChangelog_PreservesMultipleExistingEntries(t *testing.T) {
+	existing := `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [3.0.0] - March 1, 2025
+
+### Breaking Changes
+
+- breaking thing ([aaaa1111](#/aaaa111122223333))
+
+## [2.0.0] - February 1, 2025
+
+### New Features
+
+- second feature ([bbbb2222](#/bbbb222233334444))
+
+## [1.0.0] - January 1, 2025
+
+### Bug Fixes
+
+- initial fix ([cccc3333](#/cccc333344445555))
+
+`
+
+	newEntry := changelog.ChangelogEntry{
+		Version: version.New(4, 0, 0),
+		Date:    "April 1, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "latest feature", Hash: "dddd444455556666"}},
+		},
+	}
+
+	result, err := insertEntryIntoChangelog(existing, newEntry, nil)
+	require.NoError(t, err)
+
+	// New entry comes first
+	assert.Contains(t, result, "## [4.0.0] - April 1, 2025")
+	assert.Contains(t, result, "latest feature")
+
+	// All existing entries are preserved
+	assert.Contains(t, result, "## [3.0.0] - March 1, 2025")
+	assert.Contains(t, result, "breaking thing")
+	assert.Contains(t, result, "## [2.0.0] - February 1, 2025")
+	assert.Contains(t, result, "second feature")
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
+	assert.Contains(t, result, "initial fix")
+
+	// Verify ordering: 4.0.0 > 3.0.0 > 2.0.0 > 1.0.0
+	idx4 := strings.Index(result, "## [4.0.0]")
+	idx3 := strings.Index(result, "## [3.0.0]")
+	idx2 := strings.Index(result, "## [2.0.0]")
+	idx1 := strings.Index(result, "## [1.0.0]")
+	assert.Greater(t, idx3, idx4)
+	assert.Greater(t, idx2, idx3)
+	assert.Greater(t, idx1, idx2)
+}

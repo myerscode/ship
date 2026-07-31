@@ -1,0 +1,235 @@
+package changelog
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"text/template"
+	"time"
+
+	"github.com/spf13/viper"
+
+	"ship/internal/git"
+)
+
+// templateFuncMap returns the function map available to changelog templates.
+func templateFuncMap() template.FuncMap {
+	return template.FuncMap{
+		"truncate": func(n int, s string) string {
+			if len(s) > n {
+				return s[:n]
+			}
+			return s
+		},
+		"upper": strings.ToUpper,
+		"lower": strings.ToLower,
+		"dateFormat": func(format, date string) string {
+			formats := []string{
+				"January 2, 2006",
+				"2006-01-02",
+				"Jan 2, 2006",
+				"02 Jan 2006",
+				"2006-01-02T15:04:05Z07:00",
+			}
+			for _, f := range formats {
+				t, err := time.Parse(f, date)
+				if err == nil {
+					return t.Format(format)
+				}
+			}
+			return date
+		},
+		"commitURL": func(hash string) string {
+			repoURL := viper.GetString("repository-url")
+			if repoURL == "" {
+				return ""
+			}
+			return fmt.Sprintf("%s/commit/%s", strings.TrimRight(repoURL, "/"), hash)
+		},
+		"sorted": func(sections []TemplateSection) []TemplateSection {
+			result := make([]TemplateSection, len(sections))
+			copy(result, sections)
+			sort.Slice(result, func(i, j int) bool {
+				return result[i].Name < result[j].Name
+			})
+			return result
+		},
+		"join":       strings.Join,
+		"splitLines": func(s string) []string { return strings.Split(s, "\n") },
+	}
+}
+
+// DefaultTemplate returns the built-in embedded changelog template.
+func DefaultTemplate() *template.Template {
+	tmpl, err := template.New("changelog").Funcs(templateFuncMap()).Parse(defaultTemplateStr)
+	if err != nil {
+		// This should never happen since the embedded template is tested
+		panic(fmt.Sprintf("failed to parse embedded default template: %v", err))
+	}
+	return tmpl
+}
+
+// LoadTemplate loads a custom changelog template from the given file path.
+// If path is empty, returns the default template.
+// Returns clear errors for template syntax issues.
+func LoadTemplate(path string) (*template.Template, error) {
+	if path == "" {
+		return DefaultTemplate(), nil
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read template file %q: %w", path, err)
+	}
+	tmpl, err := template.New("changelog").Funcs(templateFuncMap()).Parse(string(content))
+	if err != nil {
+		return nil, fmt.Errorf("template syntax error in %q: %w", path, err)
+	}
+	return tmpl, nil
+}
+
+// defaultHeader is the standard Keep a Changelog preamble used when no custom header is provided.
+const defaultHeader = `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+`
+
+// ChangelogData is the root context passed to templates.
+type ChangelogData struct {
+	Header  string
+	Entries []TemplateEntry
+}
+
+// TemplateEntry wraps ChangelogEntry with template-friendly accessors.
+type TemplateEntry struct {
+	Version  string // "1.2.3"
+	Date     string // formatted date
+	Sections []TemplateSection
+}
+
+// TemplateSection provides ordered iteration (maps don't have stable order in templates).
+type TemplateSection struct {
+	Name    string
+	Commits []TemplateCommit
+}
+
+// TemplateCommit exposes commit fields for template use.
+type TemplateCommit struct {
+	Description string
+	Scope       string
+	Hash        string
+	ShortHash   string // first 8 chars
+	Author      string
+	Breaking    bool
+	Body        string
+}
+
+// NewChangelogData converts a header and slice of ChangelogEntry into the template-friendly ChangelogData.
+func NewChangelogData(header string, entries []ChangelogEntry) ChangelogData {
+	if header == "" {
+		// Check for configured custom header, fall back to default
+		if configured := viper.GetString("changelog-header"); configured != "" {
+			header = configured
+		} else {
+			header = defaultHeader
+		}
+	}
+
+	templateEntries := make([]TemplateEntry, 0, len(entries))
+	for _, entry := range entries {
+		templateEntries = append(templateEntries, convertEntry(entry))
+	}
+
+	return ChangelogData{
+		Header:  header,
+		Entries: templateEntries,
+	}
+}
+
+// convertEntry converts a single ChangelogEntry to a TemplateEntry with ordered sections.
+func convertEntry(entry ChangelogEntry) TemplateEntry {
+	versionStr := "Unreleased"
+	if entry.Version != nil {
+		versionStr = entry.Version.String()
+	}
+	te := TemplateEntry{
+		Version: versionStr,
+		Date:    entry.Date,
+	}
+
+	// Render known sections in sectionOrder first
+	rendered := make(map[string]bool)
+	for _, name := range sectionOrder {
+		commits, ok := entry.Sections[name]
+		if !ok || len(commits) == 0 {
+			continue
+		}
+		te.Sections = append(te.Sections, TemplateSection{
+			Name:    name,
+			Commits: convertCommits(commits),
+		})
+		rendered[name] = true
+	}
+
+	// Remaining sections alphabetically
+	var extra []string
+	for name := range entry.Sections {
+		if !rendered[name] && len(entry.Sections[name]) > 0 {
+			extra = append(extra, name)
+		}
+	}
+	sort.Strings(extra)
+
+	for _, name := range extra {
+		te.Sections = append(te.Sections, TemplateSection{
+			Name:    name,
+			Commits: convertCommits(entry.Sections[name]),
+		})
+	}
+
+	return te
+}
+
+// convertCommits converts a slice of git.ConventionalCommit to []TemplateCommit.
+func convertCommits(commits []git.ConventionalCommit) []TemplateCommit {
+	result := make([]TemplateCommit, 0, len(commits))
+	for _, c := range commits {
+		result = append(result, convertCommit(c))
+	}
+	return result
+}
+
+// convertCommit converts a single git.ConventionalCommit to a TemplateCommit.
+func convertCommit(c git.ConventionalCommit) TemplateCommit {
+	shortHash := c.Hash
+	if len(shortHash) > 8 {
+		shortHash = shortHash[:8]
+	}
+
+	return TemplateCommit{
+		Description: c.Description,
+		Scope:       c.Scope,
+		Hash:        c.Hash,
+		ShortHash:   shortHash,
+		Author:      c.Author,
+		Breaking:    c.Breaking,
+		Body:        c.Body,
+	}
+}
+
+// Render executes the given template with the provided data and returns the rendered string.
+// It never writes to disk directly — the caller handles file I/O.
+func Render(tmpl *template.Template, data ChangelogData) (string, error) {
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return "", fmt.Errorf("template rendering failed: %w", err)
+	}
+	return buf.String(), nil
+}
+
+

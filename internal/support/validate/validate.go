@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 // GitDirectory validates that the given path is an existing directory
@@ -33,4 +34,18 @@ func GitDirectory(path string) (string, error) {
 	}
 
 	return cleaned, nil
+}
+
+// DiffRange parses a "from..to" version range string.
+// Returns an error with a user-friendly message if the format is invalid.
+func DiffRange(diff string) (from, to string, err error) {
+	parts := strings.SplitN(diff, "..", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", fmt.Errorf("invalid diff range %q: expected format 'from..to' (e.g. '1.0.0..2.0.0')", diff)
+	}
+	// Reject results that start with a dot (e.g. from "1.0.0...2.0.0" → to=".2.0.0")
+	if strings.HasPrefix(parts[1], ".") {
+		return "", "", fmt.Errorf("invalid diff range %q: expected format 'from..to' (e.g. '1.0.0..2.0.0')", diff)
+	}
+	return parts[0], parts[1], nil
 }

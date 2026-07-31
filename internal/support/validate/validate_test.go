@@ -51,3 +51,34 @@ func TestGitDirectory_CleansPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, result, "/./")
 }
+
+func TestDiffRange(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		from    string
+		to      string
+		wantErr bool
+	}{
+		{"valid range", "1.0.0..2.0.0", "1.0.0", "2.0.0", false},
+		{"valid with zeros", "0.1.0..1.0.0", "0.1.0", "1.0.0", false},
+		{"no separator", "norange", "", "", true},
+		{"empty from", "..2.0.0", "", "", true},
+		{"empty to", "1.0.0..", "", "", true},
+		{"empty string", "", "", "", true},
+		{"triple dots is invalid", "1.0.0...2.0.0", "", "", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			from, to, err := DiffRange(tt.input)
+			if tt.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.from, from)
+				assert.Equal(t, tt.to, to)
+			}
+		})
+	}
+}

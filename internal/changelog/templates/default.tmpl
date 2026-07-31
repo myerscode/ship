@@ -1,0 +1,9 @@
+{{.Header}}{{range .Entries}}## [{{.Version}}] - {{.Date}}
+
+{{range .Sections}}### {{.Name}}
+
+{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{.Description}}{{if .Hash}} ([{{.ShortHash}}](#/{{.Hash}})){{end}}
+{{if .Body}}{{range $line := splitLines .Body}}{{if ne $line ""}}  {{$line}}
+{{end}}{{end}}{{end}}{{end}}
+{{end}}
+{{end}}

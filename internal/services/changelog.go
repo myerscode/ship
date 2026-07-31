@@ -3,7 +3,7 @@ package services
 import (
 	"fmt"
 	"os"
-	"strings"
+	"text/template"
 
 	"ship/internal/changelog"
 	"ship/internal/git"
@@ -72,9 +72,10 @@ func (cs *ChangelogService) DetermineOperation(outputPath string, regenerate boo
 
 // GeneratePreview generates a preview of what the changelog would look like.
 // If upcomingVersion is nil, it previews the latest tag; otherwise the upcoming version.
-func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVersion *version.Version) (string, error) {
+// If tmpl is nil, the default template is used.
+func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVersion *version.Version, tmpl *template.Template) (string, error) {
 	if op.Type != "update" {
-		return changelog.FormatMarkdown(op.Entries), nil
+		return cs.renderEntries(op.Entries, tmpl), nil
 	}
 
 	entry, err := cs.generateEntry(upcomingVersion)
@@ -82,7 +83,7 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 		return "", fmt.Errorf("failed to generate entry for preview: %w", err)
 	}
 
-	content, err := cs.previewUpdatedChangelog(op.OutputPath, *entry)
+	content, err := cs.previewUpdatedChangelog(op.OutputPath, *entry, tmpl)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate preview: %w", err)
 	}
@@ -92,19 +93,21 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 
 // ExecuteOperation executes the changelog operation.
 // If upcomingVersion is nil, it uses the latest tag; otherwise the upcoming version.
-func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVersion *version.Version) error {
+// If tmpl is nil, the default template is used.
+func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVersion *version.Version, tmpl *template.Template) error {
 	if op.Type == "update" {
 		entry, err := cs.generateEntry(upcomingVersion)
 		if err != nil {
 			return fmt.Errorf("failed to generate entry: %w", err)
 		}
 
-		err = cs.updateExistingChangelog(op.OutputPath, *entry)
+		err = cs.updateExistingChangelog(op.OutputPath, *entry, tmpl)
 		if err != nil {
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}
 	} else {
-		if err := changelog.WriteChangelog(op.OutputPath, op.Entries); err != nil {
+		content := cs.renderEntries(op.Entries, tmpl)
+		if err := fsutil.WriteFile(op.OutputPath, []byte(content)); err != nil {
 			return fmt.Errorf("failed to write changelog: %w", err)
 		}
 	}
@@ -122,23 +125,23 @@ func (cs *ChangelogService) generateEntry(upcomingVersion *version.Version) (*ch
 }
 
 // previewUpdatedChangelog shows what the updated changelog would look like
-func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry changelog.ChangelogEntry) (string, error) {
+func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
-	return insertEntryIntoChangelog(string(existingContent), newEntry)
+	return insertEntryIntoChangelog(string(existingContent), newEntry, tmpl)
 }
 
 // updateExistingChangelog reads existing changelog and prepends new entry
-func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry) error {
+func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry, tmpl *template.Template) error {
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
-	updatedContent, err := insertEntryIntoChangelog(string(existingContent), newEntry)
+	updatedContent, err := insertEntryIntoChangelog(string(existingContent), newEntry, tmpl)
 	if err != nil {
 		return err
 	}
@@ -150,50 +153,86 @@ func (cs *ChangelogService) updateExistingChangelog(path string, newEntry change
 	return nil
 }
 
-// insertEntryIntoChangelog inserts a new changelog entry into existing changelog
-// content, placing it before the first existing version entry. Returns the
-// merged content or an error if the version already exists.
-func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry) (string, error) {
-	// Check if this version already exists
-	newVersionStr := fmt.Sprintf("## [%s]", newEntry.Version.String())
-	if strings.Contains(existingContent, newVersionStr) {
-		return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+// renderEntries renders changelog entries using the given template (or default if nil).
+func (cs *ChangelogService) renderEntries(entries []changelog.ChangelogEntry, tmpl *template.Template) string {
+	if tmpl == nil {
+		return changelog.FormatMarkdown(entries)
+	}
+	data := changelog.NewChangelogData("", entries)
+	result, err := changelog.Render(tmpl, data)
+	if err != nil {
+		// Fallback to default rendering on template error
+		return changelog.FormatMarkdown(entries)
+	}
+	return result
+}
+
+// Reformat parses the changelog at the given path and re-renders it through the active template.
+// Returns the reformatted content as a string. Does not write to disk — the caller handles I/O.
+func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (string, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("failed to read changelog: %w", err)
 	}
 
-	// Generate and extract just the entry part (without the header)
-	newEntryMarkdown := changelog.FormatMarkdown([]changelog.ChangelogEntry{newEntry})
-	newEntryLines := strings.Split(newEntryMarkdown, "\n")
-	var entryContent []string
-	inEntry := false
+	parsed, err := changelog.Parse(string(content))
+	if err != nil {
+		return "", fmt.Errorf("failed to parse changelog: %w", err)
+	}
 
-	for _, line := range newEntryLines {
-		if strings.HasPrefix(line, "## [") {
-			inEntry = true
+	if tmpl == nil {
+		tmpl = changelog.DefaultTemplate()
+	}
+
+	data := changelog.NewChangelogData(parsed.Header, parsed.Entries)
+	result, err := changelog.Render(tmpl, data)
+	if err != nil {
+		return "", fmt.Errorf("failed to render changelog: %w", err)
+	}
+
+	// Verify no data loss: same number of entries
+	reparsed, err := changelog.Parse(result)
+	if err != nil {
+		return "", fmt.Errorf("reformatted changelog failed verification: %w", err)
+	}
+	if len(reparsed.Entries) != len(parsed.Entries) {
+		return "", fmt.Errorf("reformat would lose data: input has %d entries, output has %d", len(parsed.Entries), len(reparsed.Entries))
+	}
+
+	return result, nil
+}
+
+// insertEntryIntoChangelog parses the existing changelog content, prepends the
+// new entry, and re-renders the full changelog via the active template.
+// Returns the merged content or an error if the version already exists.
+func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
+	// Parse existing changelog
+	parsed, err := changelog.Parse(existingContent)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse existing changelog: %w", err)
+	}
+
+	// Check for duplicate version via parsed data
+	for _, entry := range parsed.Entries {
+		if entry.Version != nil && newEntry.Version != nil && entry.Version.String() == newEntry.Version.String() {
+			return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
 		}
-		if inEntry && line != "" {
-			entryContent = append(entryContent, line)
-		}
 	}
 
-	// Find where to insert the new entry in existing content
-	existingLines := strings.Split(existingContent, "\n")
-	var result []string
-	inserted := false
+	// Prepend new entry to existing entries
+	allEntries := make([]changelog.ChangelogEntry, 0, len(parsed.Entries)+1)
+	allEntries = append(allEntries, newEntry)
+	allEntries = append(allEntries, parsed.Entries...)
 
-	for _, line := range existingLines {
-		if !inserted && strings.HasPrefix(line, "## [") {
-			result = append(result, entryContent...)
-			result = append(result, "")
-			inserted = true
-		}
-		result = append(result, line)
+	// Render via template
+	if tmpl == nil {
+		tmpl = changelog.DefaultTemplate()
+	}
+	data := changelog.NewChangelogData(parsed.Header, allEntries)
+	result, err := changelog.Render(tmpl, data)
+	if err != nil {
+		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
 
-	// If no existing entries found, append at the end
-	if !inserted {
-		result = append(result, "")
-		result = append(result, entryContent...)
-	}
-
-	return strings.Join(result, "\n"), nil
+	return result, nil
 }

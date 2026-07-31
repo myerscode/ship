@@ -20,6 +20,9 @@ output: "CHANGELOG.md"
 git_commit_user_name: "Release Bot"
 git_commit_user_email: "releases@company.com"
 git_commit_message: "docs: update CHANGELOG.md"
+changelog-template: ""
+changelog-date-format: "January 2, 2006"
+repository-url: "https://github.com/user/repo"
 ```
 
 ## Environment Variables
@@ -32,6 +35,8 @@ export SHIP_PUSH=true
 export SHIP_COMMIT=true
 export SHIP_GIT_COMMIT_USER_NAME="Release Bot"
 export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
+export SHIP_CHANGELOG_TEMPLATE="./my-template.tmpl"
+export SHIP_REPOSITORY_URL="https://github.com/user/repo"
 ```
 
 ## All Options
@@ -51,6 +56,10 @@ export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
 | `output` | `CHANGELOG.md` | `SHIP_OUTPUT` | Changelog file |
 | `regenerate` | `false` | `SHIP_REGENERATE` | Regenerate changelog |
 | `commit` | `false` | `SHIP_COMMIT` | Auto-commit changelog |
+| `changelog-template` | | `SHIP_CHANGELOG_TEMPLATE` | Path to custom template file |
+| `changelog-date-format` | `January 2, 2006` | `SHIP_CHANGELOG_DATE_FORMAT` | Date format for entries |
+| `changelog-header` | | `SHIP_CHANGELOG_HEADER` | Custom changelog preamble |
+| `repository-url` | | `SHIP_REPOSITORY_URL` | Base URL for commit links |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
 | `signing-key` | | `SHIP_SIGNING_KEY` | GPG signing key ID |
 | `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
@@ -100,6 +109,62 @@ exclude-types:
 ```
 
 Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded.
+
+## Changelog Rendering
+
+Ship uses a Go template engine to render changelogs. You can customise the output format, date display, header text, and commit links.
+
+### Template
+
+Set a custom Go template file to control how changelog entries are rendered:
+
+```yaml
+changelog-template: "./my-changelog.tmpl"
+```
+
+The template receives the full changelog data context including header, entries, versions, dates, sections, and commits. If no template is specified, Ship uses a built-in default that produces standard Keep a Changelog format.
+
+See `ship changelog --template` to override on a per-invocation basis.
+
+### Date Format
+
+Control how dates are displayed in version headings using a Go time format string:
+
+```yaml
+changelog-date-format: "2006-01-02"
+```
+
+The default format is `January 2, 2006`. Common alternatives:
+
+| Format String | Example Output |
+|---|---|
+| `January 2, 2006` | January 15, 2025 |
+| `2006-01-02` | 2025-01-15 |
+| `02 Jan 2006` | 15 Jan 2025 |
+| `Mon Jan 2, 2006` | Wed Jan 15, 2025 |
+
+### Custom Header
+
+Replace the default Keep a Changelog preamble with custom text:
+
+```yaml
+changelog-header: |
+  # Changelog
+
+  All notable changes to this project will be documented in this file.
+```
+
+If empty (the default), Ship uses the standard Keep a Changelog header.
+
+### Repository URL
+
+Provide a base URL for your repository to enable commit links in the changelog:
+
+```yaml
+repository-url: "https://github.com/user/repo"
+```
+
+When set, the `commitURL` template function generates links to individual commits. If not configured, commit hashes are rendered without links.
 
 ## Version Bump Types
 

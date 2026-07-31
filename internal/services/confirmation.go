@@ -42,9 +42,12 @@ func ConfirmBumpAction(tagName string, push bool, autoApprove bool) bool {
 func ConfirmChangelogAction(operation, outputPath string, versionCount int, autoApprove bool) bool {
 	var details []string
 	details = append(details, fmt.Sprintf("%s %s", operation, outputPath))
-	if operation == "update" {
+	switch operation {
+	case "update":
 		details = append(details, "Add entry for latest version")
-	} else {
+	case "reformat":
+		details = append(details, "Re-render through active template")
+	default:
 		details = append(details, fmt.Sprintf("Include %d version entries", versionCount))
 	}
 

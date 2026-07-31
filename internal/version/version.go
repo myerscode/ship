@@ -176,3 +176,14 @@ func IsValid(versionStr string) bool {
 	_, err := Parse(versionStr)
 	return err == nil
 }
+
+// Normalize parses a version string (handling optional "v" prefix) and returns
+// the canonical string representation without prefix. If the string is not a
+// valid semver, it is returned unchanged.
+func Normalize(versionStr string) string {
+	v, err := Parse(versionStr)
+	if err != nil {
+		return versionStr
+	}
+	return v.String()
+}

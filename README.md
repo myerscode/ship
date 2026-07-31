@@ -5,7 +5,8 @@ A CLI tool for automating software releases using [conventional commits](https:/
 ## Features
 
 - Automatic version bumping based on commit analysis
-- Changelog generation following [Keep a Changelog](https://keepachangelog.com/)
+- Changelog generation following [Keep a Changelog](https://keepachangelog.com/) with custom templates
+- Query, validate, and reformat existing changelogs
 - Git tag management with optional GPG signing
 - Safe by default with confirmation prompts and dry-run mode
 - Automation-friendly with `--auto-approve` and environment variable support
@@ -29,7 +30,7 @@ ship release --push --auto-approve
 | `ship init` | Create a .ship.yaml configuration file |
 | `ship release` | Complete release: bump + changelog + tag |
 | `ship bump` | Bump version tag based on commits |
-| `ship changelog` | Generate or update CHANGELOG.md |
+| `ship changelog` | Generate, update, query, or validate CHANGELOG.md |
 | `ship check` | Validate commits follow conventional format |
 | `ship history` | View release history |
 | `ship env` | Show current configuration |

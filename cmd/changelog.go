@@ -2,11 +2,14 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 
+	"ship/internal/changelog"
 	"ship/internal/git"
 	"ship/internal/services"
 	"ship/internal/support/config"
+	"ship/internal/support/fsutil"
 	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
@@ -64,18 +67,32 @@ func init() {
 
 	// Define flags specific to the changelog command
 	changelogCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
+	changelogCmd.Flags().Bool("reformat", false, "reformat existing changelog through the active template")
+	changelogCmd.Flags().Bool("validate", false, "validate structural correctness of the changelog")
 	changelogCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
+	changelogCmd.Flags().String("template", "", "path to custom Go template file for changelog rendering")
 
 	// Bind flags to viper for config file and env var support
 	mustBindFlag("regenerate", changelogCmd.Flags().Lookup("regenerate"))
+	mustBindFlag("reformat", changelogCmd.Flags().Lookup("reformat"))
+	mustBindFlag("validate", changelogCmd.Flags().Lookup("validate"))
 	mustBindFlag("output", changelogCmd.Flags().Lookup("output"))
 	mustBindFlag("commit", changelogCmd.Flags().Lookup("commit"))
+	mustBindFlag("changelog-template", changelogCmd.Flags().Lookup("template"))
 
 	// Set defaults
 	viper.SetDefault("regenerate", false)
+	viper.SetDefault("reformat", false)
+	viper.SetDefault("validate", false)
 	viper.SetDefault("output", "CHANGELOG.md")
 	viper.SetDefault("commit", false)
+	viper.SetDefault("changelog-template", "")
+
+	// Changelog configuration defaults
+	viper.SetDefault("changelog-date-format", "January 2, 2006")
+	viper.SetDefault("changelog-header", "")
+	viper.SetDefault("repository-url", "")
 
 	// Git commit configuration defaults
 	defaultGitConfig := config.GetDefaultCommitConfig()
@@ -93,7 +110,82 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
+	// Load template (uses default if cfg.Template is empty)
+	tmpl, err := changelog.LoadTemplate(cfg.Template)
+	if err != nil {
+		return fmt.Errorf("failed to load template: %w", err)
+	}
+
 	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", cfg.Output, "dry-run", cfg.DryRun, "commit", cfg.Commit)
+
+	// Enforce mutual exclusivity between reformat and validate
+	if cfg.Reformat && cfg.Validate {
+		return fmt.Errorf("--reformat and --validate are mutually exclusive")
+	}
+
+	// Handle reformat mode (mutually exclusive with generate/update)
+	if cfg.Reformat {
+		outputPath := filepath.Join(cfg.Directory, cfg.Output)
+		changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
+
+		result, err := changelogService.Reformat(outputPath, tmpl)
+		if err != nil {
+			return fmt.Errorf("failed to reformat changelog: %w", err)
+		}
+
+		if cfg.DryRun {
+			services.LogDryRunPreview(result)
+			logger.Success("Dry run complete - no files written")
+			return nil
+		}
+
+		if !services.ConfirmChangelogAction("reformat", outputPath, 0, cfg.AutoApprove) {
+			logger.Info("Reformat cancelled by user")
+			return nil
+		}
+
+		if err := fsutil.WriteFile(outputPath, []byte(result)); err != nil {
+			return fmt.Errorf("failed to write reformatted changelog: %w", err)
+		}
+
+		logger.Success("Changelog reformatted successfully", "file", outputPath)
+		return nil
+	}
+
+	// Handle validate mode (mutually exclusive with generate/update and reformat)
+	if cfg.Validate {
+		outputPath := filepath.Join(cfg.Directory, cfg.Output)
+
+		// Read and parse the changelog
+		content, err := os.ReadFile(outputPath)
+		if err != nil {
+			return fmt.Errorf("failed to read changelog: %w", err)
+		}
+		parsed, err := changelog.Parse(string(content))
+		if err != nil {
+			return fmt.Errorf("failed to parse changelog: %w", err)
+		}
+
+		// Get git tags for cross-reference (optional — don't fail if git not available)
+		gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
+		tags, _ := gitSvc.GetAllTags() // Ignore error — validate works without tags
+
+		// Run validation
+		var result *changelog.ValidationResult
+		if len(tags) > 0 {
+			result = changelog.ValidateWithTags(parsed, tags)
+		} else {
+			result = changelog.Validate(parsed)
+		}
+
+		// Output summary
+		printValidationResult(result)
+
+		if result.HasIssues() {
+			return fmt.Errorf("%d issue(s) found", len(result.Issues))
+		}
+		return nil
+	}
 
 	// Initialize services
 	gitSvc := git.NewService(git.Config{
@@ -129,7 +221,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 
 	// Show preview for dry-run
 	if cfg.DryRun {
-		content, err := changelogService.GeneratePreview(operation, nil)
+		content, err := changelogService.GeneratePreview(operation, nil, tmpl)
 		if err != nil {
 			return fmt.Errorf("failed to generate preview: %w", err)
 		}
@@ -146,7 +238,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Execute the changelog operation
-	if err := changelogService.ExecuteOperation(operation, nil); err != nil {
+	if err := changelogService.ExecuteOperation(operation, nil, tmpl); err != nil {
 		return fmt.Errorf("failed to execute changelog operation: %w", err)
 	}
 
@@ -161,3 +253,19 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 
 	return nil
 }
+
+func printValidationResult(result *changelog.ValidationResult) {
+	logger.Info(fmt.Sprintf("✓ %d version entries found", result.EntryCount))
+
+	for _, issue := range result.Issues {
+		logger.Warn(fmt.Sprintf("✗ %s", issue.Message))
+	}
+
+	if !result.HasIssues() {
+		logger.Success("No issues found")
+	} else {
+		logger.Warn(fmt.Sprintf("\n%d issue(s) found", len(result.Issues)))
+	}
+}
+
+

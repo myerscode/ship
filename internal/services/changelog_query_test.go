@@ -1,0 +1,168 @@
+package services
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const testChangelog = `# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [Unreleased]
+
+### New Features
+
+- upcoming feature
+
+## [3.0.0] - March 1, 2025
+
+### Breaking Changes
+
+- breaking thing ([aaaa1111](#/aaaa111122223333))
+
+## [2.0.0] - February 1, 2025
+
+### New Features
+
+- second feature ([bbbb2222](#/bbbb222233334444))
+
+## [1.0.0] - January 1, 2025
+
+### Bug Fixes
+
+- initial fix ([cccc3333](#/cccc333344445555))
+
+`
+
+func setupTestChangelog(t *testing.T) (string, *ChangelogService) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(path, []byte(testChangelog), 0644))
+	cs := &ChangelogService{}
+	return path, cs
+}
+
+func TestFindVersion_Found(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entry, err := cs.FindVersion(path, "2.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", entry.Version.String())
+	assert.Equal(t, "February 1, 2025", entry.Date)
+	assert.Contains(t, entry.Sections, "New Features")
+}
+
+func TestFindVersion_NotFound(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	_, err := cs.FindVersion(path, "9.9.9")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "9.9.9")
+	assert.Contains(t, err.Error(), "not found")
+}
+
+func TestFindVersion_FileNotFound(t *testing.T) {
+	cs := &ChangelogService{}
+	_, err := cs.FindVersion("/nonexistent/CHANGELOG.md", "1.0.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to read changelog")
+}
+
+func TestFindLatest_ReturnsNewestVersionedEntry(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entry, err := cs.FindLatest(path)
+	require.NoError(t, err)
+	assert.Equal(t, "3.0.0", entry.Version.String())
+	assert.Equal(t, "March 1, 2025", entry.Date)
+}
+
+func TestFindLatest_SkipsUnreleased(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entry, err := cs.FindLatest(path)
+	require.NoError(t, err)
+	// Should skip Unreleased (nil version) and return 3.0.0
+	assert.NotNil(t, entry.Version)
+	assert.Equal(t, "3.0.0", entry.Version.String())
+}
+
+func TestFindLatest_NoVersionedEntries(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "CHANGELOG.md")
+	content := `# Changelog
+
+## [Unreleased]
+
+### New Features
+
+- something in progress
+
+`
+	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
+
+	cs := &ChangelogService{}
+	_, err := cs.FindLatest(path)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no versioned entries found")
+}
+
+func TestFindRange_InclusiveBounds(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entries, err := cs.FindRange(path, "1.0.0", "3.0.0")
+	require.NoError(t, err)
+	require.Len(t, entries, 3)
+	assert.Equal(t, "3.0.0", entries[0].Version.String())
+	assert.Equal(t, "2.0.0", entries[1].Version.String())
+	assert.Equal(t, "1.0.0", entries[2].Version.String())
+}
+
+func TestFindRange_SubsetRange(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entries, err := cs.FindRange(path, "2.0.0", "3.0.0")
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	assert.Equal(t, "3.0.0", entries[0].Version.String())
+	assert.Equal(t, "2.0.0", entries[1].Version.String())
+}
+
+func TestFindRange_SingleVersion(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	entries, err := cs.FindRange(path, "2.0.0", "2.0.0")
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "2.0.0", entries[0].Version.String())
+}
+
+func TestFindRange_NotFound(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	_, err := cs.FindRange(path, "0.1.0", "0.5.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no entries found between")
+}
+
+func TestFindRange_FileNotFound(t *testing.T) {
+	cs := &ChangelogService{}
+	_, err := cs.FindRange("/nonexistent/CHANGELOG.md", "1.0.0", "2.0.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to read changelog")
+}
+
+func TestFindVersion_VPrefixNormalized(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	// "v2.0.0" should find "2.0.0"
+	entry, err := cs.FindVersion(path, "v2.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", entry.Version.String())
+}

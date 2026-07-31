@@ -128,7 +128,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	if err := changelogService.ExecuteOperation(operation, newVersion); err != nil {
+	if err := changelogService.ExecuteOperation(operation, newVersion, nil); err != nil {
 		return nil, err
 	}
 	result.ChangelogUpdated = true
