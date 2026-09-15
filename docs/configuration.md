@@ -1,4 +1,9 @@
-# Configuration
+---
+title: Configuration
+description: Configure Ship via CLI flags, environment variables, and .ship.yaml.
+sidebar:
+  order: 2
+---
 
 Configuration is applied in order of precedence (highest to lowest):
 

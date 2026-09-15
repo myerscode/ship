@@ -1,4 +1,9 @@
-# changelog
+---
+title: changelog
+description: Generate or update CHANGELOG.md in Keep a Changelog format.
+sidebar:
+  order: 4
+---
 
 Generates or updates CHANGELOG.md following the [Keep a Changelog](https://keepachangelog.com/) format.
 

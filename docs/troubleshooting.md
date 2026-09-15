@@ -1,4 +1,9 @@
-# Troubleshooting
+---
+title: Troubleshooting
+description: Diagnose and resolve common Ship issues.
+sidebar:
+  order: 4
+---
 
 ## Debug Logging
 

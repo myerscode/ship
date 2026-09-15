@@ -1,4 +1,9 @@
-# init
+---
+title: init
+description: Create a .ship.yaml configuration file in the current directory.
+sidebar:
+  order: 1
+---
 
 Creates a `.ship.yaml` configuration file in the current directory.
 

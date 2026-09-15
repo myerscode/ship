@@ -1,4 +1,9 @@
-# release
+---
+title: release
+description: Complete release — version bump, changelog, commit, tag, and optional push.
+sidebar:
+  order: 2
+---
 
 Creates a complete release: version bump, changelog update, commit, tag, and optional push.
 

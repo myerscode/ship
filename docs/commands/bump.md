@@ -1,4 +1,9 @@
-# bump
+---
+title: bump
+description: Bump the version tag based on conventional commit analysis.
+sidebar:
+  order: 3
+---
 
 Bumps the version tag based on conventional commit analysis.
 

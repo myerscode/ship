@@ -1,4 +1,9 @@
-# env
+---
+title: env
+description: Show the current effective configuration, its defaults, and sources.
+sidebar:
+  order: 7
+---
 
 Displays the current effective configuration, showing each option's value, default, and source.
 

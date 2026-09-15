@@ -1,4 +1,9 @@
-# history
+---
+title: history
+description: View release history in an interactive table.
+sidebar:
+  order: 6
+---
 
 Displays release history in an interactive table.
 

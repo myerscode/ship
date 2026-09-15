@@ -1,4 +1,9 @@
-# check
+---
+title: check
+description: Validate commits follow the conventional commit specification.
+sidebar:
+  order: 5
+---
 
 Validates that commits since the last tag follow the [conventional commit](https://www.conventionalcommits.org) specification.
 

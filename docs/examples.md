@@ -1,4 +1,9 @@
-# Examples
+---
+title: Examples
+description: Common Ship workflows and usage patterns.
+sidebar:
+  order: 3
+---
 
 ## Daily Workflow
 

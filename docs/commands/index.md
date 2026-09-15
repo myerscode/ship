@@ -1,4 +1,9 @@
-# Commands
+---
+title: Commands
+description: Ship command reference
+sidebar:
+  order: 0
+---
 
 ```bash
 ship [global-flags] <command> [command-flags]

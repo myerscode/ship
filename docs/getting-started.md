@@ -1,4 +1,9 @@
-# Getting Started
+---
+title: Getting Started
+description: Install Ship and run your first release workflow.
+sidebar:
+  order: 1
+---
 
 ## Installation
 
