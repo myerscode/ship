@@ -147,9 +147,11 @@ func TestStringWithPrefix(t *testing.T) {
 
 func TestVersion_ImplementsStringer(t *testing.T) {
 	v := New(1, 2, 3)
-	// fmt.Stringer interface should work with %s and %v verbs
-	assert.Equal(t, "1.2.3", fmt.Sprintf("%s", v))
-	assert.Equal(t, "1.2.3", fmt.Sprintf("%v", v))
+	// fmt.Stringer interface should work with %s and %v verbs.
+	// We intentionally exercise the verb path here, so staticcheck's
+	// "use String() instead of fmt.Sprintf" (S1025) does not apply.
+	assert.Equal(t, "1.2.3", fmt.Sprintf("%s", v)) //nolint:staticcheck // testing the %s verb via Stringer
+	assert.Equal(t, "1.2.3", fmt.Sprintf("%v", v)) //nolint:staticcheck // testing the %v verb via Stringer
 }
 
 func TestBump(t *testing.T) {
