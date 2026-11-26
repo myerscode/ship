@@ -6,12 +6,10 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
-  changelog:
-    uses: myerscode/.github/.github/workflows/update-changelog.yml@main
-
-  update-readme:
+  update-docs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -19,21 +17,49 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # A PAT is needed so the PR triggers CI and the auto-merge workflow
+          # (events created with GITHUB_TOKEN do not trigger other workflows).
+          token: ${{ secrets.NIGHTLY_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update README version references
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          tag="${{ github.event.release.tag_name }}"
           if [ -f README.md ]; then
-            sed -i "s|go install github.com/myerscode/ship@v[0-9]*\.[0-9]*\.[0-9]*|go install github.com/myerscode/ship@$tag|g" README.md
-            sed -i "s|go install github.com/myerscode/ship$|go install github.com/myerscode/ship@$tag|g" README.md
+            sed -i "s|go install github.com/myerscode/ship@v[0-9]*\.[0-9]*\.[0-9]*|go install github.com/myerscode/ship@$TAG|g" README.md
+            sed -i "s|go install github.com/myerscode/ship$|go install github.com/myerscode/ship@$TAG|g" README.md
           fi
 
-      - name: Commit updates
-        uses: stefanzweifel/git-auto-commit-action@v7
+      # Replaces the shared update-changelog workflow, which pushes straight to
+      # main and is rejected by branch protection.
+      - name: Update CHANGELOG
+        uses: stefanzweifel/changelog-updater-action@v1
         with:
-          branch: main
-          commit_message: "docs: update version references for ${{ github.event.release.tag_name }}"
-          file_pattern: README.md
+          latest-version: ${{ github.event.release.tag_name }}
+          release-notes: ${{ github.event.release.body }}
+
+      - name: Commit updates and open pull request
+        env:
+          GH_TOKEN: ${{ secrets.NIGHTLY_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+
+          if git diff --quiet; then
+            echo "No documentation updates needed"
+            exit 0
+          fi
+
+          branch="chore/post-release-docs-$TAG"
+          git checkout -b "$branch"
+          git add README.md CHANGELOG.md
+          git commit -m "docs: update version references for $TAG"
+          # Force: bot-owned branch, so a rerun replaces it
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "docs: update version references for $TAG" \
+            --body "Automated post-release README and changelog update. Auto-merges once required checks pass."
 
   verify-go-module:
     runs-on: ubuntu-latest
@@ -47,16 +73,17 @@ jobs:
           go-version: stable
 
       - name: Verify module availability
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          tag="${{ github.event.release.tag_name }}"
           module="github.com/myerscode/ship"
           max_attempts=3
           attempt=1
 
           while [ $attempt -le $max_attempts ]; do
-            echo "Attempt $attempt/$max_attempts: Checking $module@$tag..."
-            if go list -m "$module@$tag" >/dev/null 2>&1; then
-              echo "Go module available at $module@$tag"
+            echo "Attempt $attempt/$max_attempts: Checking $module@$TAG..."
+            if go list -m "$module@$TAG" >/dev/null 2>&1; then
+              echo "Go module available at $module@$TAG"
               break
             fi
             echo "Not yet available, waiting..."
