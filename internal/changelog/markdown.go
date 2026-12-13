@@ -10,9 +10,11 @@ import (
 func FormatMarkdown(entries []ChangelogEntry) string {
 	// Sort entries by version (newest first)
 	// Nil-version entries (Unreleased) sort to the front
-	sort.Slice(entries, func(i, j int) bool {
+	// Sort a copy so the caller's slice is left untouched.
+	entries = append([]ChangelogEntry(nil), entries...)
+	sort.SliceStable(entries, func(i, j int) bool {
 		if entries[i].Version == nil {
-			return true
+			return entries[j].Version != nil
 		}
 		if entries[j].Version == nil {
 			return false

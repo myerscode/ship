@@ -346,3 +346,20 @@ func TestFormatMarkdown_WithUnreleasedEntry(t *testing.T) {
 	assert.Contains(t, result, "upcoming feature")
 	assert.Contains(t, result, "initial release")
 }
+
+func TestFormatMarkdown_DoesNotReorderCallersSlice(t *testing.T) {
+	entries := []ChangelogEntry{
+		{Version: version.New(1, 0, 0), Date: "January 1, 2025"},
+		{Version: version.New(2, 0, 0), Date: "February 1, 2025"},
+		{Date: "March 1, 2025"},
+		{Date: "April 1, 2025"},
+	}
+
+	out := FormatMarkdown(entries)
+
+	assert.Equal(t, "1.0.0", entries[0].Version.String())
+	assert.Equal(t, "2.0.0", entries[1].Version.String())
+	assert.Less(t, strings.Index(out, "March 1, 2025"), strings.Index(out, "April 1, 2025"), "unreleased entries keep their relative order")
+	assert.Less(t, strings.Index(out, "April 1, 2025"), strings.Index(out, "## [2.0.0]"))
+	assert.Less(t, strings.Index(out, "## [2.0.0]"), strings.Index(out, "## [1.0.0]"))
+}
