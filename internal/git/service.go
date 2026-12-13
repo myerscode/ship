@@ -49,58 +49,54 @@ func NewService(cfg Config) *Service {
 	return &Service{config: cfg}
 }
 
-// GetLatestTag returns the latest semantic version tag
-func (s *Service) GetLatestTag() (*version.Version, error) {
-	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l", "--sort=-version:refname")
-	output, err := cmd.Output()
+// listVersions returns the semver tags reported by `git tag -l <extraArgs>` sorted
+// ascending by semver precedence, and whether git listed any tag at all.
+func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, error) {
+	args := append([]string{"-C", s.config.Path, "tag", "-l"}, extraArgs...)
+	output, err := exec.Command("git", args...).Output()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get tags: %w", err)
-	}
-
-	tags := strings.Split(strings.TrimSpace(string(output)), "\n")
-	if len(tags) == 0 || tags[0] == "" {
-		return nil, fmt.Errorf("no tags found")
-	}
-
-	for _, tag := range tags {
-		if version.IsValid(tag) {
-			return version.Parse(tag)
-		}
-	}
-
-	return nil, fmt.Errorf("no valid semantic version tags found")
-}
-
-// GetAllTags returns all semantic version tags sorted in ascending order.
-func (s *Service) GetAllTags() ([]*version.Version, error) {
-	cmd := exec.Command("git", "-C", s.config.Path, "tag", "-l", "--sort=version:refname")
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get tags: %w", err)
+		return nil, false, fmt.Errorf("failed to get tags: %w", err)
 	}
 
 	tagStrings := strings.Split(strings.TrimSpace(string(output)), "\n")
 	if len(tagStrings) == 0 || tagStrings[0] == "" {
-		return []*version.Version{}, nil
+		return []*version.Version{}, false, nil
 	}
 
 	var versions []*version.Version
 	for _, tagStr := range tagStrings {
-		if version.IsValid(tagStr) {
-			v, err := version.Parse(tagStr)
-			if err == nil {
-				versions = append(versions, v)
-			}
+		if v, err := version.Parse(tagStr); err == nil {
+			versions = append(versions, v)
 		}
 	}
 
-	// Git's --sort=version:refname handles most cases, but we also sort in Go
-	// to guarantee correct ordering after filtering out non-semver tags.
-	sort.Slice(versions, func(i, j int) bool {
+	// Sort in Go so ordering follows semver precedence rather than git's version:refname.
+	sort.SliceStable(versions, func(i, j int) bool {
 		return versions[i].IsLessThan(versions[j])
 	})
 
-	return versions, nil
+	return versions, true, nil
+}
+
+// GetLatestTag returns the latest semantic version tag
+func (s *Service) GetLatestTag() (*version.Version, error) {
+	versions, anyTags, err := s.listVersions()
+	if err != nil {
+		return nil, err
+	}
+	if !anyTags {
+		return nil, fmt.Errorf("no tags found")
+	}
+	if len(versions) == 0 {
+		return nil, fmt.Errorf("no valid semantic version tags found")
+	}
+	return versions[len(versions)-1], nil
+}
+
+// GetAllTags returns all semantic version tags sorted in ascending order.
+func (s *Service) GetAllTags() ([]*version.Version, error) {
+	versions, _, err := s.listVersions()
+	return versions, err
 }
 
 // GetAllCommits returns all commits in the repository.

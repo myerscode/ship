@@ -90,3 +90,20 @@ func TestAddFile_OptionLikeName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "--output=evil\n", string(staged))
 }
+
+func TestGetLatestTag_PrefersFinalOverPreRelease(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "1.0.1-rc.2")
+	gittest.Tag(t, "1.0.1-rc.10")
+
+	svc := NewService(Config{Path: "."})
+	latest, err := svc.GetLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.1-rc.10", latest.String())
+
+	gittest.Tag(t, "1.0.1")
+	latest, err = svc.GetLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.1", latest.String())
+}
