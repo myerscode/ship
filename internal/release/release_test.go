@@ -197,3 +197,27 @@ func TestExecuteRelease_Regenerate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "# Changelog")
 }
+
+func TestExecuteRelease_DirectoryOutsideCwd(t *testing.T) {
+	gittest.InitRepository(t)
+	repoDir, err := os.Getwd()
+	require.NoError(t, err)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert initial")
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "feat: Gerald feature")
+
+	elsewhere := t.TempDir()
+	t.Chdir(elsewhere)
+
+	result, err := executeWithDefaults(defaultOpts(repoDir))
+	require.NoError(t, err)
+	assert.True(t, result.TagCreated)
+
+	assert.FileExists(t, filepath.Join(repoDir, "CHANGELOG.md"))
+	assert.NoFileExists(t, filepath.Join(elsewhere, "CHANGELOG.md"))
+}
