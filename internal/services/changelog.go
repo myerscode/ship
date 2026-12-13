@@ -3,6 +3,8 @@ package services
 import (
 	"fmt"
 	"os"
+	"regexp"
+	"strings"
 	"text/template"
 
 	"ship/internal/changelog"
@@ -201,9 +203,13 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 	return result, nil
 }
 
-// insertEntryIntoChangelog parses the existing changelog content, prepends the
-// new entry, and re-renders the full changelog via the active template.
-// Returns the merged content or an error if the version already exists.
+// firstVersionHeading matches the first "## [" heading line in a changelog.
+var firstVersionHeading = regexp.MustCompile(`(?m)^## \[`)
+
+// insertEntryIntoChangelog renders only the new entry and splices it into the
+// existing text before the first version heading (or at the end of the header
+// when there is none). Every other byte of the existing content is untouched.
+// Returns an error if the version already exists.
 func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
 	parsed, err := changelog.Parse(existingContent)
 	if err != nil {
@@ -216,18 +222,22 @@ func insertEntryIntoChangelog(existingContent string, newEntry changelog.Changel
 		}
 	}
 
-	allEntries := make([]changelog.ChangelogEntry, 0, len(parsed.Entries)+1)
-	allEntries = append(allEntries, newEntry)
-	allEntries = append(allEntries, parsed.Entries...)
-
 	if tmpl == nil {
 		tmpl = changelog.DefaultTemplate()
 	}
-	data := changelog.NewChangelogData(parsed.Header, allEntries)
-	result, err := changelog.Render(tmpl, data)
+	data := changelog.NewChangelogData("", []changelog.ChangelogEntry{newEntry})
+	data.Header = ""
+	rendered, err := changelog.Render(tmpl, data)
 	if err != nil {
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
+	rendered = strings.TrimRight(rendered, "\n") + "\n\n"
 
-	return result, nil
+	if loc := firstVersionHeading.FindStringIndex(existingContent); loc != nil {
+		return existingContent[:loc[0]] + rendered + existingContent[loc[0]:], nil
+	}
+	if strings.TrimSpace(existingContent) == "" {
+		return changelog.NewChangelogData("", nil).Header + rendered, nil
+	}
+	return strings.TrimRight(existingContent, "\n") + "\n\n" + rendered, nil
 }
