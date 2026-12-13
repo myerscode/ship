@@ -31,7 +31,7 @@ func init() {
 	rootCmd.AddCommand(releaseCmd)
 
 	// Bump-related flags (shared with bump command)
-	releaseCmd.Flags().Bool("push", false, "push the new tag to remote repository after creating it")
+	releaseCmd.Flags().Bool("push", false, "push the new tag (only the tag, not the branch) to the remote after creating it")
 	releaseCmd.Flags().Bool("force-bump", false, "force a version bump regardless of conventional commits")
 	releaseCmd.Flags().StringP("type", "t", "", "specify bump type when using --force-bump (major, minor, patch)")
 	releaseCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
@@ -125,12 +125,12 @@ func runRelease(cmd *cobra.Command, args []string) error {
 				logger.Print("3. Create empty release commit")
 				logger.Print(fmt.Sprintf("4. Tag release commit: %s", result.NewVersion.StringWithPrefix()))
 				if opts.Push {
-					logger.Print("5. Push tag to remote")
+					logger.Print("5. Push tag to remote (the branch is not pushed)")
 				}
 			} else {
 				logger.Print(fmt.Sprintf("3. Tag changelog commit: %s", result.NewVersion.StringWithPrefix()))
 				if opts.Push {
-					logger.Print("4. Push tag to remote")
+					logger.Print("4. Push tag to remote (the branch is not pushed)")
 				}
 			}
 		}

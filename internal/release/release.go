@@ -122,7 +122,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		releaseDetails = append(releaseDetails, fmt.Sprintf("Tag changelog commit: %s", newVersion.StringWithPrefix()))
 	}
 	if opts.Push {
-		releaseDetails = append(releaseDetails, "Push tag to remote")
+		releaseDetails = append(releaseDetails, "Push tag to remote (the branch is not pushed)")
 	}
 	confirmed, err := prompt.ConfirmWithDetails("Ready to create release", releaseDetails, opts.AutoApprove)
 	if err != nil {
@@ -155,32 +155,35 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, err
 	}
 
+	tagName := newVersion.StringWithPrefix()
+
 	if opts.ReleaseCommit {
-		releaseCommitMessage := fmt.Sprintf("%s release", newVersion.StringWithPrefix())
+		releaseCommitMessage := fmt.Sprintf("%s release", tagName)
 		if opts.Changelog.GitMessage != "" {
 			releaseCommitMessage = opts.Changelog.GitMessage
 		}
 
 		logger.Info("Creating release commit", "message", releaseCommitMessage)
 		if err := gitSvc.CommitEmpty(opts.Git.UserName, opts.Git.UserEmail, releaseCommitMessage); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("changelog was committed but the release commit failed: %w\n"+
+				"to finish by hand, run: git commit --allow-empty -m %q && git tag %s", err, releaseCommitMessage, tagName)
 		}
 
-		logger.Info("Creating tag", "tag", newVersion.StringWithPrefix())
-		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
-			return nil, err
-		}
+		logger.Info("Creating tag", "tag", tagName)
 	} else {
-		logger.Info("Creating tag on changelog commit", "tag", newVersion.StringWithPrefix())
-		if err := gitSvc.CreateVersionTag(newVersion); err != nil {
-			return nil, err
-		}
+		logger.Info("Creating tag on changelog commit", "tag", tagName)
+	}
+	if err := gitSvc.CreateVersionTag(newVersion); err != nil {
+		return nil, fmt.Errorf("changelog was committed but tag %s was not created: %w\n"+
+			"to finish by hand, run: git tag %s", tagName, err, tagName)
 	}
 	result.TagCreated = true
 
 	if opts.Push {
+		logger.Info("Pushing tag only (the branch is not pushed)", "tag", tagName)
 		if err := gitSvc.PushVersionTag(newVersion); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("tag %s was created locally but pushing it failed: %w\n"+
+				"to finish by hand, run: git push origin %s", tagName, err, tagName)
 		}
 	}
 
