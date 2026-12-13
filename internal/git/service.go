@@ -10,13 +10,17 @@ import (
 	"ship/internal/version"
 )
 
-// commitDelimiter is the null-byte character used to separate fields in git log output.
-// Using a null byte instead of a printable character like "|" prevents commit messages
-// or author names containing the delimiter from corrupting the parsed output.
-const commitDelimiter = "\x00"
+// commitDelimiter separates fields and recordDelimiter separates commits in git log output.
+// Control characters instead of printable ones prevent commit messages or author names
+// containing the delimiter from corrupting the parsed output.
+const (
+	commitDelimiter = "\x00"
+	recordDelimiter = "\x1e"
+)
 
-// commitLogFormat is the git pretty-format string for parsing commits, using null-byte delimiters.
-const commitLogFormat = "%H%x00%s%x00%an%x00%ae%x00%ad"
+// commitLogFormat is the git pretty-format string for parsing commits. The body (%b) comes
+// last because it is multi-line; each record starts with a record separator.
+const commitLogFormat = "%x1e%H%x00%s%x00%an%x00%ae%x00%ad%x00%b"
 
 // Config holds all git-related configuration in one place.
 type Config struct {
@@ -197,21 +201,11 @@ func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 	if infoErr != nil {
 		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
 	}
-	line := strings.TrimSpace(string(infoOut))
-	if line == "" {
+	commits := parseCommitRecords(string(infoOut))
+	if len(commits) == 0 {
 		return nil, fmt.Errorf("no commit info found for tag %s (commit %s)", tagName, commitHash)
 	}
-	parts := strings.Split(line, commitDelimiter)
-	if len(parts) < 5 {
-		return nil, fmt.Errorf("invalid commit format for tag %s (commit %s)", tagName, commitHash)
-	}
-	return &Commit{
-		Hash:        parts[0],
-		Message:     parts[1],
-		Author:      parts[2],
-		AuthorEmail: parts[3],
-		Date:        parts[4],
-	}, nil
+	return &commits[0], nil
 }
 
 // GetVersionTagCommitInfo returns commit info for a version, handling the v-prefix fallback.
@@ -379,36 +373,38 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
 }
 
-// parseCommitOutput parses the output of a git log command into commits.
-// Fields are separated by null bytes to prevent commit messages containing
-// printable delimiters from corrupting the parsed output.
+// parseCommitOutput runs a git log command and parses its output into commits.
 func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get commits: %w", err)
 	}
+	return parseCommitRecords(string(output)), nil
+}
 
-	if strings.TrimSpace(string(output)) == "" {
-		return []Commit{}, nil
-	}
-
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-	commits := make([]Commit, 0, len(lines))
-
-	for _, line := range lines {
-		parts := strings.Split(line, commitDelimiter)
-		if len(parts) >= 5 {
-			commits = append(commits, Commit{
-				Hash:        parts[0],
-				Message:     parts[1],
-				Author:      parts[2],
-				AuthorEmail: parts[3],
-				Date:        parts[4],
-			})
+// parseCommitRecords parses git log output in commitLogFormat. Records are separated by
+// recordDelimiter and fields by commitDelimiter, so multi-line bodies are safe.
+func parseCommitRecords(output string) []Commit {
+	records := strings.Split(output, recordDelimiter)
+	commits := make([]Commit, 0, len(records))
+	for _, rec := range records {
+		parts := strings.SplitN(rec, commitDelimiter, 6)
+		if len(parts) < 5 {
+			continue
 		}
+		c := Commit{
+			Hash:        strings.TrimSpace(parts[0]),
+			Message:     parts[1],
+			Author:      parts[2],
+			AuthorEmail: parts[3],
+			Date:        parts[4],
+		}
+		if len(parts) == 6 {
+			c.Body = strings.TrimSpace(parts[5])
+		}
+		commits = append(commits, c)
 	}
-
-	return commits, nil
+	return commits
 }
 
 // commitWithUser creates a commit using git -c flags for user identity,
