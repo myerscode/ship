@@ -7,6 +7,7 @@ import (
 	"ship/internal/version"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestValidate_NoIssues(t *testing.T) {
@@ -341,5 +342,28 @@ func TestValidateWithTags_AllPresent(t *testing.T) {
 	result := ValidateWithTags(cl, tags)
 	for _, issue := range result.Issues {
 		assert.NotEqual(t, "missing_entry", issue.Type)
+	}
+}
+
+func TestCheckEmptySections_ReportsInSortedOrder(t *testing.T) {
+	cl := &Changelog{Entries: []ChangelogEntry{{
+		Version: version.New(1, 0, 0),
+		Date:    "January 1, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"Zebra": {}, "Gerald": {}, "Arthur": {}, "Rupert": {},
+		},
+	}}}
+
+	for i := 0; i < 10; i++ {
+		var got []string
+		for _, issue := range Validate(cl).Issues {
+			got = append(got, issue.Message)
+		}
+		require.Equal(t, []string{
+			`Empty section "Arthur" in version 1.0.0`,
+			`Empty section "Gerald" in version 1.0.0`,
+			`Empty section "Rupert" in version 1.0.0`,
+			`Empty section "Zebra" in version 1.0.0`,
+		}, got)
 	}
 }

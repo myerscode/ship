@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	"ship/internal/version"
@@ -82,8 +83,13 @@ func checkEmptySections(cl *Changelog, result *ValidationResult) {
 		if entry.Version != nil {
 			versionLabel = entry.Version.String()
 		}
-		for section, commits := range entry.Sections {
-			if len(commits) == 0 {
+		names := make([]string, 0, len(entry.Sections))
+		for name := range entry.Sections {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, section := range names {
+			if len(entry.Sections[section]) == 0 {
 				result.Issues = append(result.Issues, ValidationIssue{
 					Type:    "empty_section",
 					Message: fmt.Sprintf("Empty section %q in version %s", section, versionLabel),
