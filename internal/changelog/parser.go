@@ -55,6 +55,8 @@ func Parse(content string) (*Changelog, error) {
 	}
 
 	scanner := bufio.NewScanner(strings.NewReader(content))
+	// Allow lines of any length (default token limit is 64KB).
+	scanner.Buffer(make([]byte, 0, 64*1024), len(content)+1)
 	state := stateStart
 
 	var headerLines []string
@@ -121,7 +123,8 @@ func Parse(content string) (*Changelog, error) {
 				if err == nil {
 					entry.Version = v
 				} else {
-					logger.Warn("skipping malformed version string", "version", versionStr, "error", err)
+					entry.Label = versionStr
+					logger.Warn("keeping non-semver version heading as label", "version", versionStr, "error", err)
 				}
 			}
 
@@ -174,6 +177,10 @@ func Parse(content string) (*Changelog, error) {
 			headerLines = append(headerLines, line)
 		}
 		// Lines in other states that don't match any pattern are ignored (lenient)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, err
 	}
 
 	// Flush anything remaining

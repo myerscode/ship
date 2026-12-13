@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -544,4 +545,29 @@ All notable changes will be documented here.
 			}
 		})
 	}
+}
+
+func TestParse_NonSemverHeadingKeepsLabelThroughRender(t *testing.T) {
+	content := "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- Rupert fix\n\n## [v0.9] - 2024-12-01\n\n### Fixed\n\n- Gerald fix\n"
+
+	parsed, err := Parse(content)
+	require.NoError(t, err)
+	require.Len(t, parsed.Entries, 2)
+	assert.Equal(t, "v0.9", parsed.Entries[1].Label)
+	assert.Empty(t, parsed.Entries[0].Label)
+
+	out, err := Render(DefaultTemplate(), NewChangelogData(parsed.Header, parsed.Entries))
+	require.NoError(t, err)
+	assert.Contains(t, out, "## [Unreleased]\n")
+	assert.Contains(t, out, "## [v0.9] - 2024-12-01\n")
+}
+
+func TestParse_VeryLongLineIsNotTruncated(t *testing.T) {
+	long := strings.Repeat("a", 200*1024)
+	content := "# Changelog\n\n## [1.0.0] - 2025-01-01\n\n### Fixed\n\n- Arthur " + long + "\n\n## [0.9.0] - 2024-12-01\n\n### Fixed\n\n- Gerald fix\n"
+
+	parsed, err := Parse(content)
+	require.NoError(t, err)
+	require.Len(t, parsed.Entries, 2)
+	assert.Equal(t, "Arthur "+long, parsed.Entries[0].Sections["Fixed"][0].Description)
 }
