@@ -18,11 +18,16 @@ type Commit struct {
 }
 
 // ShortHash returns the first 8 characters of the commit hash.
-func (c Commit) ShortHash() string {
-	if len(c.Hash) > 8 {
-		return c.Hash[:8]
+func (c Commit) ShortHash() string { return shortHash(c.Hash) }
+
+// ShortHash returns the first 8 characters of the commit hash.
+func (c ConventionalCommit) ShortHash() string { return shortHash(c.Hash) }
+
+func shortHash(h string) string {
+	if len(h) > 8 {
+		return h[:8]
 	}
-	return c.Hash
+	return h
 }
 
 // ConventionalCommit represents a parsed conventional commit

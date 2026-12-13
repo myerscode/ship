@@ -208,16 +208,11 @@ func convertCommits(commits []git.ConventionalCommit) []TemplateCommit {
 
 // convertCommit converts a single git.ConventionalCommit to a TemplateCommit.
 func convertCommit(c git.ConventionalCommit) TemplateCommit {
-	shortHash := c.Hash
-	if len(shortHash) > 8 {
-		shortHash = shortHash[:8]
-	}
-
 	return TemplateCommit{
 		Description: c.Description,
 		Scope:       c.Scope,
 		Hash:        c.Hash,
-		ShortHash:   shortHash,
+		ShortHash:   c.ShortHash(),
 		Author:      c.Author,
 		Breaking:    c.Breaking,
 		Body:        c.Body,
