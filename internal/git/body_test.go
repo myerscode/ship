@@ -204,3 +204,8 @@ func TestResolveVersionTag_SeesTagsCreatedByService(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "v1.1.0", tag)
 }
+
+func TestCommit_ShortHash(t *testing.T) {
+	assert.Equal(t, "aabbccdd", Commit{Hash: "aabbccdd11223344"}.ShortHash())
+	assert.Equal(t, "abc", Commit{Hash: "abc"}.ShortHash())
+}
