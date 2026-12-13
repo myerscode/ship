@@ -128,8 +128,8 @@ All notable changes to this project will be documented in this file.
 	assert.Contains(t, result, "**New Features**")
 	assert.Contains(t, result, "- awesome feature")
 
-	// Also re-renders existing entries through the custom template
-	assert.Contains(t, result, "## 1.0.0 (January 1, 2025)")
+	// Existing entries are left untouched, not re-rendered through the custom template
+	assert.Contains(t, result, "## [1.0.0] - January 1, 2025")
 }
 
 func TestInsertEntryIntoChangelog_HeaderOnlyChangelog(t *testing.T) {
@@ -368,4 +368,35 @@ All notable changes to this project will be documented in this file.
 	assert.Greater(t, idx3, idx4)
 	assert.Greater(t, idx2, idx3)
 	assert.Greater(t, idx1, idx2)
+}
+
+func TestInsertEntryIntoChangelog_LeavesExistingContentByteIdentical(t *testing.T) {
+	head := "# Changelog\n\nHand written intro.\n\n"
+	tail := `## [Unreleased]
+
+* Rupert's loose bullet
+
+## [v0.9] - 2024-12-01
+
+Prose from Gerald that must survive.
+
+### Fixed
+
+* Arthur fix ([abc1234](https://example.com/commit/abc1234def))
+
+[1.0.0]: https://example.com/compare/v0.9...v1.0.0
+`
+	newEntry := changelog.ChangelogEntry{
+		Version: version.New(1, 0, 0),
+		Date:    "January 1, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Type: "feat", Description: "shiny", Hash: "abc12345deadbeef"}},
+		},
+	}
+
+	result, err := insertEntryIntoChangelog(head+tail, newEntry, nil)
+	require.NoError(t, err)
+
+	assert.True(t, strings.HasPrefix(result, head+"## [1.0.0] - January 1, 2025"))
+	assert.True(t, strings.HasSuffix(result, tail), "everything after the insertion point is untouched")
 }
