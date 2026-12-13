@@ -14,7 +14,7 @@ Configuration is applied in order of precedence (highest to lowest):
 
 ## Config File
 
-Ship looks for `.ship.yaml` in the current directory, then `$HOME/.ship.yaml`. You can also specify a path with `--config`.
+Ship reads `$HOME/.ship.yaml` and then merges `./.ship.yaml` (current directory) over it. Project settings override home settings, and keys set in only one file still apply. `--config <path>` reads only that file.
 
 ```yaml
 # .ship.yaml
@@ -22,9 +22,9 @@ auto-approve: false
 push: false
 commit: false
 output: "CHANGELOG.md"
-git_commit_user_name: "Release Bot"
-git_commit_user_email: "releases@company.com"
-git_commit_message: "docs: update CHANGELOG.md"
+git-commit-user-name: "Release Bot"
+git-commit-user-email: "releases@company.com"
+git-commit-message: "docs: update CHANGELOG.md"
 changelog-template: ""
 changelog-date-format: "January 2, 2006"
 repository-url: "https://github.com/user/repo"

@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"ship/internal/support/logger"
 
@@ -70,7 +71,7 @@ func Execute() {
 func init() {
 	cobra.OnInitialize(initConfig, initLogger)
 
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.ship.yaml)")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: $HOME/.ship.yaml, overridden by ./.ship.yaml)")
 
 	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
 	rootCmd.PersistentFlags().Bool("silent", false, "disable all logging output")
@@ -98,26 +99,54 @@ func init() {
 	viper.SetDefault("signing-key", "")
 }
 
-// initConfig reads in config file and ENV variables if set.
+// loadedConfigFiles lists the config files read, lowest precedence first.
+var loadedConfigFiles []string
+
+// initConfig reads in config file(s) and ENV variables if set.
+// Without --config, $HOME/.ship.yaml is read first and ./.ship.yaml is merged
+// over it, so project settings override home settings.
 func initConfig() {
+	loadedConfigFiles = nil
+	viper.SetConfigType("yaml")
+
 	if cfgFile != "" {
 		viper.SetConfigFile(cfgFile)
+		if viper.ReadInConfig() == nil {
+			loadedConfigFiles = append(loadedConfigFiles, cfgFile)
+		}
 	} else {
 		home, err := os.UserHomeDir()
 		cobra.CheckErr(err)
 
-		viper.AddConfigPath(home)
-		viper.AddConfigPath(".")
-		viper.SetConfigType("yaml")
-		viper.SetConfigName(".ship")
+		candidates := []string{filepath.Join(home, configFileName), configFileName}
+		for _, path := range candidates {
+			if len(loadedConfigFiles) > 0 && sameFile(loadedConfigFiles[0], path) {
+				continue // cwd is $HOME: do not load the same file twice
+			}
+			if _, err := os.Stat(path); err != nil {
+				continue
+			}
+			viper.SetConfigFile(path)
+			read := viper.MergeInConfig
+			if len(loadedConfigFiles) == 0 {
+				read = viper.ReadInConfig
+			}
+			if read() == nil {
+				loadedConfigFiles = append(loadedConfigFiles, path)
+			}
+		}
 	}
 
 	viper.SetEnvPrefix("SHIP")
 	// Keys use hyphens (dry-run) but env vars use underscores (SHIP_DRY_RUN).
 	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	viper.AutomaticEnv()
+}
 
-	_ = viper.ReadInConfig()
+func sameFile(a, b string) bool {
+	ai, errA := os.Stat(a)
+	bi, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(ai, bi)
 }
 
 // initLogger initializes the logger based on the provided flags
@@ -139,7 +168,7 @@ func initLogger() {
 	logger.Initialize(logLevel)
 
 	// Log the configuration file usage with our logger instead of fmt
-	if viper.ConfigFileUsed() != "" {
-		logger.Debug("Using config file", "file", viper.ConfigFileUsed())
+	for _, f := range loadedConfigFiles {
+		logger.Debug("Using config file", "file", f)
 	}
 }

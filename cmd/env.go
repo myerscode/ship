@@ -37,8 +37,6 @@ type ConfigOption struct {
 }
 
 func runEnv(cmd *cobra.Command, args []string) {
-	configFile := viper.ConfigFileUsed()
-
 	options := []ConfigOption{
 		// Global flags
 		{Key: "debug", DefaultValue: false, EnvVar: "SHIP_DEBUG"},
@@ -87,10 +85,14 @@ func runEnv(cmd *cobra.Command, args []string) {
 	fmt.Println(headerStyle.Render("Ship Configuration Environment"))
 	fmt.Println()
 
-	if configFile != "" {
+	if len(loadedConfigFiles) > 0 {
 		successStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
 		fmt.Print(successStyle.Render("✓ Config file detected: "))
-		fmt.Println(configFile)
+		last := len(loadedConfigFiles) - 1
+		fmt.Println(loadedConfigFiles[last])
+		for i := last - 1; i >= 0; i-- {
+			fmt.Printf("  also loaded (lower precedence): %s\n", loadedConfigFiles[i])
+		}
 	} else {
 		warnStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
 		fmt.Println(warnStyle.Render("✗ No config file detected"))
@@ -181,7 +183,7 @@ func determineSource(key, envVar string, defaultValue any) string {
 		}
 	}
 
-	if viper.ConfigFileUsed() != "" && viper.InConfig(key) {
+	if len(loadedConfigFiles) > 0 && viper.InConfig(key) {
 		// Only consider it from config if it's different from default
 		if !format.ValuesEqual(currentValue, defaultValue) {
 			return "config"
