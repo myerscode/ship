@@ -81,7 +81,7 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 		if err != nil {
 			return "", err
 		}
-		return cs.renderEntries(entries, tmpl), nil
+		return cs.renderEntries(entries, tmpl)
 	}
 
 	entry, err := cs.generateEntry(upcomingVersion)
@@ -116,7 +116,10 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVer
 		if err != nil {
 			return err
 		}
-		content := cs.renderEntries(entries, tmpl)
+		content, err := cs.renderEntries(entries, tmpl)
+		if err != nil {
+			return err
+		}
 		if err := fsutil.WriteFile(op.OutputPath, []byte(content)); err != nil {
 			return fmt.Errorf("failed to write changelog: %w", err)
 		}
@@ -182,17 +185,15 @@ func (cs *ChangelogService) updateExistingChangelog(path string, newEntry change
 }
 
 // renderEntries renders changelog entries using the given template (or default if nil).
-func (cs *ChangelogService) renderEntries(entries []changelog.ChangelogEntry, tmpl *template.Template) string {
+func (cs *ChangelogService) renderEntries(entries []changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
 	if tmpl == nil {
-		return changelog.FormatMarkdown(entries)
+		tmpl = changelog.DefaultTemplate()
 	}
-	data := changelog.NewChangelogData("", entries)
-	result, err := changelog.Render(tmpl, data)
+	result, err := changelog.Render(tmpl, changelog.NewChangelogData("", entries))
 	if err != nil {
-		// Fallback to default rendering on template error
-		return changelog.FormatMarkdown(entries)
+		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
-	return result
+	return result, nil
 }
 
 // Reformat parses the changelog at the given path and re-renders it through the active template.

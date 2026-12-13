@@ -434,3 +434,15 @@ func TestExecuteOperation_CreateIncludesUpcomingVersion(t *testing.T) {
 		assert.Less(t, strings.Index(string(written), "## [1.1.0]"), strings.Index(string(written), "## [1.0.0]"))
 	}
 }
+
+func TestExecuteOperation_CreateReturnsTemplateError(t *testing.T) {
+	svc := NewChangelogService(nil, nil)
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	op := &ChangelogOperation{Type: "create", OutputPath: out, Entries: []changelog.ChangelogEntry{{Version: version.New(1, 0, 0)}}}
+	broken := template.Must(template.New("x").Parse("{{.Missing}}"))
+
+	_, err := svc.GeneratePreview(op, nil, broken)
+	require.Error(t, err)
+	require.Error(t, svc.ExecuteOperation(op, nil, broken))
+	assert.NoFileExists(t, out)
+}
