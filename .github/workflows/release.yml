@@ -2,8 +2,6 @@ name: Release
 
 on:
   push:
-    branches:
-      - '!*'
     tags:
       - v*.*.*
 
@@ -29,7 +27,7 @@ jobs:
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
-          version: latest
+          version: v2.20.6
           args: release --clean
         env:
           # A PAT so the published release triggers post-release.yml
