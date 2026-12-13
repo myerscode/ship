@@ -60,3 +60,33 @@ func TestBreakingChangeFooterBumpsMajor(t *testing.T) {
 	assert.True(t, parsed.Breaking)
 	assert.Equal(t, version.BumpMajor, DetermineBumpType([]ConventionalCommit{*parsed}, []string{}, []string{"feat"}, []string{"fix"}))
 }
+
+func TestCommit_LeavesOtherStagedFilesAlone(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewService(Config{Path: "."})
+
+	gittest.WriteFile(t, "unrelated.txt", "Gerald's work", 0644)
+	gittest.StageFile(t, "unrelated.txt")
+	gittest.WriteFile(t, "CHANGELOG.md", "# Changes", 0644)
+
+	require.NoError(t, svc.Commit("CHANGELOG.md", "Rupert", "rupert@example.com", "docs: changelog"))
+
+	out, err := exec.Command("git", "show", "--name-only", "--format=", "HEAD").Output()
+	require.NoError(t, err)
+	assert.Equal(t, "CHANGELOG.md\n", string(out))
+
+	staged, err := exec.Command("git", "diff", "--cached", "--name-only").Output()
+	require.NoError(t, err)
+	assert.Equal(t, "unrelated.txt\n", string(staged))
+}
+
+func TestAddFile_OptionLikeName(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "--output=evil", "x", 0644)
+
+	require.NoError(t, NewService(Config{Path: "."}).AddFile("--output=evil"))
+
+	staged, err := exec.Command("git", "diff", "--cached", "--name-only").Output()
+	require.NoError(t, err)
+	assert.Equal(t, "--output=evil\n", string(staged))
+}

@@ -219,7 +219,7 @@ func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
 
 // AddFile adds a file to the git staging area
 func (s *Service) AddFile(filename string) error {
-	cmd := exec.Command("git", "-C", s.config.Path, "add", filename)
+	cmd := exec.Command("git", "-C", s.config.Path, "add", "--", filename)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add file %s: %w", filename, err)
 	}
@@ -346,13 +346,13 @@ func (s *Service) Commit(filename, userName, userEmail, message string) error {
 	if err := s.AddFile(filename); err != nil {
 		return fmt.Errorf("failed to add file to git: %w", err)
 	}
-	return s.commitWithUser(userName, userEmail, message, false)
+	return s.commitWithUser(userName, userEmail, message, false, filename)
 }
 
 // CommitEmpty creates an empty commit with the given user config.
 // Uses git -c flags so the repository's local config is never mutated.
 func (s *Service) CommitEmpty(userName, userEmail, message string) error {
-	return s.commitWithUser(userName, userEmail, message, true)
+	return s.commitWithUser(userName, userEmail, message, true, "")
 }
 
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
@@ -409,7 +409,7 @@ func parseCommitRecords(output string) []Commit {
 
 // commitWithUser creates a commit using git -c flags for user identity,
 // avoiding permanent mutation of the repository's local git config.
-func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty bool) error {
+func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty bool, onlyFile string) error {
 	if err := ValidateSigningKey(s.config.SigningKey); err != nil {
 		return err
 	}
@@ -432,6 +432,11 @@ func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty
 
 	if s.config.SigningKey != "" {
 		args = append(args, "-S")
+	}
+
+	// --only limits the commit to onlyFile so other staged changes are left alone.
+	if onlyFile != "" {
+		args = append(args, "--only", "--", onlyFile)
 	}
 
 	cmd := exec.Command("git", args...)
