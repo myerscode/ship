@@ -18,6 +18,9 @@ type ChangelogEntry struct {
 	Sections map[string][]git.ConventionalCommit
 }
 
+// dateLayout is the layout used for entry dates.
+const dateLayout = "January 2, 2006"
+
 // Generator handles changelog generation
 type Generator struct {
 	git   *git.Service
@@ -163,7 +166,13 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 		return ChangelogEntry{}, fmt.Errorf("failed to get commits for tag %s: %w", tag.String(), err)
 	}
 
-	return g.categoriseCommits(tag, parseCommits(commits)), nil
+	entry := g.categoriseCommits(tag, parseCommits(commits))
+	tagDate, err := g.git.GetVersionTagDate(tag)
+	if err != nil {
+		return ChangelogEntry{}, err
+	}
+	entry.Date = tagDate.Format(dateLayout)
+	return entry, nil
 }
 
 // categoriseCommits sorts conventional commits into changelog sections
@@ -171,7 +180,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 func (g *Generator) categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
 		Version:  v,
-		Date:     g.now().Format("January 2, 2006"),
+		Date:     g.now().Format(dateLayout),
 		Sections: make(map[string][]git.ConventionalCommit),
 	}
 
