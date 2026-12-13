@@ -120,3 +120,20 @@ func TestGetAllTags_DedupesPrefixedAndUnprefixed(t *testing.T) {
 	assert.Equal(t, "1.0.0", tags[0].String())
 	assert.Equal(t, "1.1.0", tags[1].String())
 }
+
+func TestGetCurrentVersion_ReturnsGitErrors(t *testing.T) {
+	dir := t.TempDir() // not a git repository
+
+	_, err := NewService(Config{Path: dir}).GetCurrentVersion()
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNoTags)
+}
+
+func TestGetCurrentVersion_NoSemverTagsIsZero(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "release-arthur")
+
+	v, err := NewService(Config{Path: "."}).GetCurrentVersion()
+	require.NoError(t, err)
+	assert.Equal(t, "0.0.0", v.String())
+}
