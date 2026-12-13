@@ -129,7 +129,7 @@ func checkDates(cl *Changelog, result *ValidationResult) {
 
 // isParseableDate tries to parse the date string against common formats.
 func isParseableDate(date string) bool {
-	for _, format := range commonDateFormats {
+	for _, format := range append([]string{dateLayout()}, commonDateFormats...) {
 		if _, err := time.Parse(format, date); err == nil {
 			return true
 		}

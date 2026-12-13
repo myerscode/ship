@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/spf13/viper"
+
 	"ship/internal/git"
 	"ship/internal/support/config"
 	"ship/internal/version"
@@ -18,8 +20,16 @@ type ChangelogEntry struct {
 	Sections map[string][]git.ConventionalCommit
 }
 
-// dateLayout is the layout used for entry dates.
-const dateLayout = "January 2, 2006"
+// defaultDateLayout is the entry date layout when changelog-date-format is unset.
+const defaultDateLayout = "January 2, 2006"
+
+// dateLayout returns the configured changelog-date-format, or the default.
+func dateLayout() string {
+	if f := viper.GetString("changelog-date-format"); f != "" {
+		return f
+	}
+	return defaultDateLayout
+}
 
 // Generator handles changelog generation
 type Generator struct {
@@ -171,7 +181,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 	if err != nil {
 		return ChangelogEntry{}, err
 	}
-	entry.Date = tagDate.Format(dateLayout)
+	entry.Date = tagDate.Format(dateLayout())
 	return entry, nil
 }
 
@@ -180,7 +190,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 func (g *Generator) categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
 		Version:  v,
-		Date:     g.now().Format(dateLayout),
+		Date:     g.now().Format(dateLayout()),
 		Sections: make(map[string][]git.ConventionalCommit),
 	}
 

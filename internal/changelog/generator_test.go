@@ -12,6 +12,7 @@ import (
 	"ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -424,4 +425,16 @@ func TestGenerateForAllTags_KeepsTagsWithoutRelevantCommits(t *testing.T) {
 	require.NoError(t, err)
 	cl := &Changelog{Entries: entries}
 	assert.False(t, ValidateWithTags(cl, tags).HasIssues(), "every tag has an entry, so validate agrees with regenerate")
+}
+
+func TestCategoriseCommits_UsesConfiguredDateFormat(t *testing.T) {
+	viper.Set("changelog-date-format", "02/01/2006")
+	t.Cleanup(func() { viper.Set("changelog-date-format", "") })
+
+	gen := &Generator{types: config.ChangelogTypes(), Clock: func() time.Time { return time.Date(2025, 3, 9, 0, 0, 0, 0, time.UTC) }}
+	entry := gen.categoriseCommits(version.New(1, 0, 0), nil)
+	assert.Equal(t, "09/03/2025", entry.Date)
+
+	cl := &Changelog{Entries: []ChangelogEntry{entry}}
+	assert.False(t, Validate(cl).HasIssues(), "validate accepts the configured format")
 }
