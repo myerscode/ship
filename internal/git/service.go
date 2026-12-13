@@ -37,7 +37,8 @@ type Config struct {
 
 // Service provides all git operations.
 type Service struct {
-	config Config
+	config   Config
+	tagNames map[string]bool // cached `git tag -l`; reset when this service creates a tag
 }
 
 // validSigningKey matches hex key IDs and email-style identifiers.
@@ -253,6 +254,7 @@ func (s *Service) CreateTag(tagName, message string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
 	}
+	s.tagNames = nil
 	return nil
 }
 
@@ -390,17 +392,25 @@ func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
-	tag := v.String()
+	if s.tagNames == nil {
+		output, err := exec.Command("git", "-C", s.config.Path, "tag", "-l").Output()
+		if err != nil {
+			return "", fmt.Errorf("failed to get tags: %w", err)
+		}
+		s.tagNames = make(map[string]bool)
+		for _, name := range strings.Split(string(output), "\n") {
+			if name = strings.TrimSpace(name); name != "" {
+				s.tagNames[name] = true
+			}
+		}
+	}
 
-	// Try without prefix first
-	cmd := exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+tag)
-	if err := cmd.Run(); err == nil {
+	tag := v.String()
+	vTag := "v" + tag
+	if s.tagNames[tag] {
 		return tag, nil
 	}
-	// Try with v prefix
-	vTag := "v" + tag
-	cmd = exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "refs/tags/"+vTag)
-	if err := cmd.Run(); err == nil {
+	if s.tagNames[vTag] {
 		return vTag, nil
 	}
 	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
