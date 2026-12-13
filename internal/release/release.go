@@ -68,7 +68,7 @@ type Deps struct {
 // NewDeps creates the default production dependencies from the given options.
 func NewDeps(opts ReleaseOptions) *Deps {
 	gitSvc := git.NewService(git.Config{
-		Path:      opts.Directory,
+		Path:       opts.Directory,
 		SigningKey: opts.Git.SigningKey,
 	})
 	return &Deps{

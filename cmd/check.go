@@ -37,7 +37,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	}
 
 	gitSvc := git.NewService(git.Config{
-		Path:      cfg.Directory,
+		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
 

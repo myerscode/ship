@@ -356,7 +356,6 @@ func TestCategorisationMatchesMapping(t *testing.T) {
 	}
 }
 
-
 func TestCategoriseCommits_UsesClockForDate(t *testing.T) {
 	fixedTime := time.Date(2025, time.March, 15, 0, 0, 0, 0, time.UTC)
 	gen := &Generator{

@@ -227,4 +227,3 @@ func printValidationResult(result *changelog.ValidationResult) {
 		logger.Warn(fmt.Sprintf("\n%d issue(s) found", len(result.Issues)))
 	}
 }
-

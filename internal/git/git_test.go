@@ -657,7 +657,6 @@ func TestResolveVersionTag(t *testing.T) {
 	})
 }
 
-
 func TestGetTagHistory(t *testing.T) {
 	gittest.InitRepository(t)
 
