@@ -51,8 +51,8 @@ Via CLI flags, environment variables (`SHIP_` prefix), or `.ship.yaml`:
 auto-approve: true
 push: true
 commit: true
-git_commit_user_name: "Release Bot"
-git_commit_user_email: "releases@company.com"
+git-commit-user_name: "Release Bot"
+git-commit-user_email: "releases@company.com"
 ```
 
 ```bash
