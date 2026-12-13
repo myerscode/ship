@@ -1,0 +1,44 @@
+package cmd
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/spf13/pflag"
+	"github.com/stretchr/testify/assert"
+)
+
+func runRoot(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	var buf bytes.Buffer
+	rootCmd.SetOut(&buf)
+	rootCmd.SetErr(&buf)
+	rootCmd.SetArgs(args)
+	t.Cleanup(func() {
+		rootCmd.SetOut(nil)
+		rootCmd.SetErr(nil)
+		rootCmd.SetArgs(nil)
+		for _, c := range append(rootCmd.Commands(), rootCmd) {
+			c.SilenceUsage = c == checkCmd
+			reset := func(f *pflag.Flag) { _ = f.Value.Set(f.DefValue); f.Changed = false }
+			c.Flags().VisitAll(reset)
+			c.PersistentFlags().VisitAll(reset)
+		}
+	})
+	err := rootCmd.Execute()
+	return buf.String(), err
+}
+
+func TestRuntimeErrorDoesNotPrintUsage(t *testing.T) {
+	out, err := runRoot(t, "bump", "--directory", t.TempDir())
+
+	assert.Error(t, err)
+	assert.NotContains(t, out, "Usage:")
+}
+
+func TestUsageErrorPrintsUsage(t *testing.T) {
+	out, err := runRoot(t, "bump", "--no-such-flag")
+
+	assert.Error(t, err)
+	assert.Contains(t, out, "Usage:")
+}
