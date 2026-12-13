@@ -30,10 +30,7 @@ func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResu
 	for _, commit := range commits {
 		parsed := git.ParseConventionalCommit(commit)
 
-		hash := commit.Hash
-		if len(hash) > 8 {
-			hash = hash[:8]
-		}
+		hash := commit.ShortHash()
 
 		if !parsed.Valid {
 			result.Violations = append(result.Violations, CheckedCommit{

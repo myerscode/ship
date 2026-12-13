@@ -84,7 +84,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 		conventionalCommits = append(conventionalCommits, *conventionalCommit)
 
 		logger.Debug("Parsed commit",
-			"hash", commit.Hash[:8],
+			"hash", commit.ShortHash(),
 			"type", conventionalCommit.Type,
 			"breaking", conventionalCommit.Breaking,
 			"message", commit.Message)
