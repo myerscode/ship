@@ -2,6 +2,7 @@ package release
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"text/template"
@@ -261,4 +262,24 @@ func TestExecuteRelease_UsesConfiguredTemplate(t *testing.T) {
 	content, err := os.ReadFile("CHANGELOG.md")
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "CUSTOM")
+}
+
+func TestExecuteRelease_PushFailureExplainsRecovery(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Arthur initial")
+	gittest.Tag(t, "v1.0.0")
+
+	require.NoError(t, exec.Command("git", "remote", "remove", "origin").Run())
+
+	opts := defaultOpts(".")
+	opts.Push = true // no remote, so the push must fail
+
+	result, err := executeWithDefaults(opts)
+	require.Error(t, err)
+	assert.Nil(t, result)
+	assert.Contains(t, err.Error(), "created locally")
+	assert.Contains(t, err.Error(), "git push origin v1.0.1")
+	assert.Contains(t, gittest.Tags(t), "v1.0.1")
 }
