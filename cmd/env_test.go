@@ -27,6 +27,7 @@ func TestCollectOptions_DerivedFromFlags(t *testing.T) {
 
 func TestDetermineSource(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	project := t.TempDir()
 	t.Chdir(project)
 	// The configured value equals the default; it must still be reported as config.
