@@ -1,0 +1,3 @@
+# Embedded templates must keep LF so output is identical on Windows checkouts
+*.tmpl text eol=lf
+internal/support/config/templates/*.yaml text eol=lf
