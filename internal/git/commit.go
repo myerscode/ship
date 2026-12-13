@@ -33,6 +33,7 @@ type ConventionalCommit struct {
 	Body        string
 	Footer      string
 	Breaking    bool
+	Valid       bool // true when the subject matched the conventional commit format
 	Hash        string
 	Author      string
 	AuthorEmail string
@@ -73,6 +74,7 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 		Type:        matches[1],
 		Scope:       matches[2],
 		Breaking:    matches[3] == "!",
+		Valid:       true,
 		Description: matches[4],
 		Hash:        commit.Hash,
 		Author:      commit.Author,
