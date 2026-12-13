@@ -298,3 +298,26 @@ func TestIsValid(t *testing.T) {
 		})
 	}
 }
+
+func TestCompare_PreReleasePrecedence(t *testing.T) {
+	// Ordered lowest to highest, from the semver 2.0 spec plus rc numeric cases.
+	ordered := []string{
+		"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+		"1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.10", "1.0.0",
+	}
+	for i := range ordered {
+		for j := range ordered {
+			a, err := Parse(ordered[i])
+			require.NoError(t, err)
+			b, err := Parse(ordered[j])
+			require.NoError(t, err)
+			want := 0
+			if i < j {
+				want = -1
+			} else if i > j {
+				want = 1
+			}
+			assert.Equal(t, want, a.Compare(b), "%s vs %s", ordered[i], ordered[j])
+		}
+	}
+}

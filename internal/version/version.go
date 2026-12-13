@@ -150,10 +150,49 @@ func (v *Version) Compare(other *Version) int {
 		return -1 // Pre-release is lower than no pre-release
 	}
 	if v.PreRelease != "" && other.PreRelease != "" {
-		return strings.Compare(v.PreRelease, other.PreRelease)
+		return comparePreRelease(v.PreRelease, other.PreRelease)
 	}
 
 	return 0
+}
+
+// comparePreRelease applies semver 2.0 precedence: dot-separated identifiers are compared
+// left to right, numeric ones numerically, alphanumeric ones lexically, numeric below
+// alphanumeric, and a shorter set below a longer one when all preceding ones are equal.
+func comparePreRelease(a, b string) int {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		if c := compareIdentifier(as[i], bs[i]); c != 0 {
+			return c
+		}
+	}
+	switch {
+	case len(as) < len(bs):
+		return -1
+	case len(as) > len(bs):
+		return 1
+	}
+	return 0
+}
+
+func compareIdentifier(a, b string) int {
+	an, aErr := strconv.ParseUint(a, 10, 64)
+	bn, bErr := strconv.ParseUint(b, 10, 64)
+	switch {
+	case aErr == nil && bErr == nil:
+		switch {
+		case an < bn:
+			return -1
+		case an > bn:
+			return 1
+		}
+		return 0
+	case aErr == nil:
+		return -1
+	case bErr == nil:
+		return 1
+	}
+	return strings.Compare(a, b)
 }
 
 // IsGreaterThan returns true if v > other
