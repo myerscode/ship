@@ -46,8 +46,8 @@ var validSigningKey = regexp.MustCompile(`^[A-Za-z0-9._@<>+-]+$`)
 
 // ValidateSigningKey returns an error if the key contains invalid characters.
 func ValidateSigningKey(key string) error {
-	if key != "" && !validSigningKey.MatchString(key) {
-		return fmt.Errorf("invalid signing key %q: must contain only alphanumeric characters, dots, underscores, +, -, @, <, >", key)
+	if key != "" && (strings.HasPrefix(key, "-") || !validSigningKey.MatchString(key)) {
+		return fmt.Errorf("invalid signing key %q: must contain only alphanumeric characters, dots, underscores, +, -, @, <, > and must not start with '-'", key)
 	}
 	return nil
 }
