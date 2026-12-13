@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"fmt"
 	"io"
 	"os"
 
@@ -91,9 +92,13 @@ func Fatal(msg any, keyvals ...any) {
 	logger.Fatal(msg, keyvals...)
 }
 
-// Print logs a message without level (always visible unless silent)
-func Print(msg any, keyvals ...any) {
-	logger.Print(msg, keyvals...)
+// printOut is where Print writes; replaceable in tests.
+var printOut io.Writer = os.Stdout
+
+// Print writes command output (previews, generated content) to stdout as plain
+// text, without level or timestamp. Unlike log messages it ignores --silent.
+func Print(msg any) {
+	fmt.Fprintln(printOut, msg)
 }
 
 // Success logs a success message with a distinct green "DONE" level prefix.

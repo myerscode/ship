@@ -49,8 +49,8 @@ export SHIP_REPOSITORY_URL="https://github.com/user/repo"
 | Option | Default | Env Var | Description |
 |--------|---------|---------|-------------|
 | `debug` | `false` | `SHIP_DEBUG` | Debug logging |
-| `verbose` | `false` | `SHIP_VERBOSE` | Verbose logging |
-| `silent` | `false` | `SHIP_SILENT` | Disable logging |
+| `verbose` | `false` | `SHIP_VERBOSE` | No-op; info logging is already the default |
+| `silent` | `false` | `SHIP_SILENT` | Suppress log messages (previews and generated content still print) |
 | `dry-run` | `false` | `SHIP_DRY_RUN` | Preview only |
 | `directory` | `.` | `SHIP_DIRECTORY` | Repository path |
 | `auto-approve` | `false` | `SHIP_AUTO_APPROVE` | Skip prompts |
