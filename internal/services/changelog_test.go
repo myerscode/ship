@@ -446,3 +446,20 @@ func TestExecuteOperation_CreateReturnsTemplateError(t *testing.T) {
 	require.Error(t, svc.ExecuteOperation(op, nil, broken))
 	assert.NoFileExists(t, out)
 }
+
+func TestReformat_RejectsTemplateThatDropsCommits(t *testing.T) {
+	content := "# Changelog\n\n## [1.0.0] - January 1, 2025\n\n### New Features\n\n- Rupert feature (abc12345)\n- Gerald feature (def67890)\n"
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+
+	lossy := template.Must(template.New("changelog").Parse(`{{.Header}}{{range .Entries}}## [{{.Version}}] - {{.Date}}
+
+{{range .Sections}}### {{.Name}}
+
+{{range $i, $c := .Commits}}{{if eq $i 0}}- {{$c.Description}}
+{{end}}{{end}}{{end}}{{end}}`))
+
+	_, err := (&ChangelogService{}).Reformat(path, lossy)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reformat would lose data")
+}
