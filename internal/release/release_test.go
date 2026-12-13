@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"text/template"
 
 	"ship/internal/git"
 
@@ -239,4 +240,25 @@ func TestExecuteRelease_NoTerminalWithoutAutoApproveFails(t *testing.T) {
 
 	tags := gittest.Tags(t)
 	assert.NotContains(t, tags, "v1.0.1")
+}
+
+func TestExecuteRelease_UsesConfiguredTemplate(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert initial")
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "feat: Gerald feature")
+
+	opts := defaultOpts(".")
+	opts.Changelog.Template = template.Must(template.New("t").Parse("CUSTOM {{range .Entries}}[{{.Version}}]{{end}}\n"))
+
+	_, err := executeWithDefaults(opts)
+	require.NoError(t, err)
+
+	content, err := os.ReadFile("CHANGELOG.md")
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "CUSTOM")
 }

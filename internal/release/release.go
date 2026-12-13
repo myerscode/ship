@@ -3,6 +3,7 @@ package release
 import (
 	"fmt"
 	"path/filepath"
+	"text/template"
 
 	"ship/internal/git"
 	"ship/internal/services"
@@ -31,6 +32,7 @@ type ChangelogOpts struct {
 	Output     string
 	Regenerate bool
 	GitMessage string
+	Template   *template.Template // nil uses the default template
 }
 
 // ReleaseOptions contains all the options for a release operation.
@@ -142,7 +144,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, err
 	}
 
-	if err := changelogService.ExecuteOperation(operation, newVersion, nil); err != nil {
+	if err := changelogService.ExecuteOperation(operation, newVersion, opts.Changelog.Template); err != nil {
 		return nil, err
 	}
 	result.ChangelogUpdated = true
