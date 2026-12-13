@@ -1,6 +1,7 @@
 package git
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -21,6 +22,12 @@ const (
 // commitLogFormat is the git pretty-format string for parsing commits. The body (%b) comes
 // last because it is multi-line; each record starts with a record separator.
 const commitLogFormat = "%x1e%H%x00%s%x00%an%x00%ae%x00%ad%x00%b"
+
+// Sentinel errors for a repository without usable version tags.
+var (
+	ErrNoTags       = errors.New("no tags found")
+	ErrNoSemverTags = errors.New("no valid semantic version tags found")
+)
 
 // Config holds all git-related configuration in one place.
 type Config struct {
@@ -88,10 +95,10 @@ func (s *Service) GetLatestTag() (*version.Version, error) {
 		return nil, err
 	}
 	if !anyTags {
-		return nil, fmt.Errorf("no tags found")
+		return nil, ErrNoTags
 	}
 	if len(versions) == 0 {
-		return nil, fmt.Errorf("no valid semantic version tags found")
+		return nil, ErrNoSemverTags
 	}
 	return versions[len(versions)-1], nil
 }
@@ -263,11 +270,15 @@ func (s *Service) ValidateClean() error {
 	return nil
 }
 
-// GetCurrentVersion returns the current version from the latest tag.
+// GetCurrentVersion returns the current version from the latest tag, or 0.0.0 when the
+// repository has no semver tags. Any other failure is returned.
 func (s *Service) GetCurrentVersion() (*version.Version, error) {
 	v, err := s.GetLatestTag()
-	if err != nil {
+	if errors.Is(err, ErrNoTags) || errors.Is(err, ErrNoSemverTags) {
 		return version.New(0, 0, 0), nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	return v, nil
 }
