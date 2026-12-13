@@ -396,3 +396,20 @@ func TestCategoriseCommits_DefaultsToTimeNow(t *testing.T) {
 	expected := time.Now().Format("January 2, 2006")
 	assert.Equal(t, expected, entry.Date)
 }
+
+func TestGenerateForAllTags_UsesTagDateNotClock(t *testing.T) {
+	gen := newTestGenerator(t)
+	gen.Clock = func() time.Time { return time.Date(2030, 6, 1, 0, 0, 0, 0, time.UTC) }
+
+	t.Setenv("GIT_COMMITTER_DATE", "2021-03-04T12:00:00Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2021-03-04T12:00:00Z")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+	gittest.Tag(t, "v1.0.0")
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "March 4, 2021", entries[0].Date)
+}
