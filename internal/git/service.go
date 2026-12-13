@@ -88,10 +88,17 @@ func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, e
 	return versions, true, nil
 }
 
-// GetLatestTag returns the latest semantic version tag
+// GetLatestTag returns the latest semantic version tag reachable from HEAD, so a
+// hotfix branch is measured against its own ancestry rather than the repo-wide maximum.
 func (s *Service) GetLatestTag() (*version.Version, error) {
-	versions, anyTags, err := s.listVersions()
+	versions, anyTags, err := s.listVersions("--merged", "HEAD")
 	if err != nil {
+		// A repository with no commits yet has no tags; anything else is a real failure.
+		headErr := exec.Command("git", "-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD").Run()
+		repoErr := exec.Command("git", "-C", s.config.Path, "rev-parse", "--git-dir").Run()
+		if headErr != nil && repoErr == nil {
+			return nil, ErrNoTags
+		}
 		return nil, err
 	}
 	if !anyTags {

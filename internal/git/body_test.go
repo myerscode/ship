@@ -137,3 +137,34 @@ func TestGetCurrentVersion_NoSemverTagsIsZero(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "0.0.0", v.String())
 }
+
+func TestGetLatestTag_OnlyReachableFromHead(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: first")
+	gittest.Tag(t, "1.0.0")
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-b", "next").Run())
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "feat: Gerald feature")
+	gittest.Tag(t, "2.0.0")
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-b", "hotfix", "1.0.0").Run())
+
+	svc := NewService(Config{Path: "."})
+	latest, err := svc.GetLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.0", latest.String())
+
+	all, err := svc.GetAllTags()
+	require.NoError(t, err)
+	assert.Len(t, all, 2, "listing all tags is not limited by ancestry")
+}
+
+func TestGetLatestTag_EmptyRepoHasNoTags(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, exec.Command("git", "-C", dir, "init", "-q").Run())
+
+	_, err := NewService(Config{Path: dir}).GetLatestTag()
+	assert.ErrorIs(t, err, ErrNoTags)
+}
