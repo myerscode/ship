@@ -19,7 +19,7 @@ go build -o ship
 # Preview a release
 ship release --dry-run
 
-# Create and push a release
+# Create a release and push its tag to origin (the branch is not pushed)
 ship release --push --auto-approve
 ```
 

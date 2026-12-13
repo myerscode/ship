@@ -29,7 +29,7 @@ These mappings are configurable via `bump-major-types`, `bump-minor-types`, and 
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
-| `--push` | | `false` | Push tag to remote |
+| `--push` | | `false` | Push the tag only (`git push origin <tag>`) to the `origin` remote. The branch and changelog commit are not pushed |
 | `--force-bump` | | `false` | Force bump regardless of commits |
 | `--type` | `-t` | `patch` | Bump type with `--force-bump` (major, minor, patch) |
 | `--bump-version` | | | Exact version to set with `--force-bump` |

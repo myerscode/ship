@@ -17,7 +17,7 @@ ship release [flags]
 2. Updates CHANGELOG.md
 3. Commits the changelog
 4. Tags the commit (or creates a separate release commit with `--release-commit`)
-5. Pushes the tag (with `--push`). Only the tag is pushed, not the branch: push the branch separately.
+5. Pushes only the tag with `git push origin <tag>` (with `--push`). The remote is always `origin`, and the branch and changelog commit are not pushed, so push them yourself.
 
 If a step after the changelog commit fails, the error says what was already done and which git command finishes the release. Nothing is rolled back.
 
