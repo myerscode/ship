@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 
@@ -37,6 +38,20 @@ func GitConfigOrDefault(key, fallback string) string {
 		return val
 	}
 	return fallback
+}
+
+// EnvVarName returns the environment variable that feeds a viper key.
+func EnvVarName(key string) string {
+	return "SHIP_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(key))
+}
+
+// IsExplicit reports whether the user set key through the environment or a
+// loaded config file, as opposed to it only holding a default.
+func IsExplicit(key string) bool {
+	if _, ok := os.LookupEnv(EnvVarName(key)); ok {
+		return true
+	}
+	return viper.InConfig(key)
 }
 
 // CommonConfig contains configuration options common to all commands

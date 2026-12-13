@@ -6,6 +6,7 @@ import (
 
 	"ship/internal/changelog"
 	"ship/internal/release"
+	"ship/internal/support/config"
 	"ship/internal/support/logger"
 	"ship/internal/support/validate"
 
@@ -47,13 +48,10 @@ func init() {
 
 // getCustomGitMessage returns the git commit message only if explicitly set by user
 func getCustomGitMessage() string {
-	// Check if the git-commit-message flag was explicitly set
-	if viper.IsSet("git-commit-message") {
-		message := viper.GetString("git-commit-message")
-		// Don't use the default changelog message for release commits
-		if message != "docs: update CHANGELOG.md" {
-			return message
-		}
+	// The default (a changelog message) must not be used for release commits,
+	// so only a value from config or env counts, even if it equals the default.
+	if config.IsExplicit("git-commit-message") {
+		return viper.GetString("git-commit-message")
 	}
 	return ""
 }

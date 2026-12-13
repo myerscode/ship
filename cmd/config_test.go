@@ -48,3 +48,14 @@ func TestInitConfig_HomeOnly(t *testing.T) {
 	assert.Equal(t, "https://home.example/Arthur", viper.GetString("repository-url"))
 	assert.Len(t, loadedConfigFiles, 1)
 }
+
+func TestGetCustomGitMessage(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+
+	initConfig()
+	assert.Equal(t, "", getCustomGitMessage(), "default is not an explicit value")
+
+	t.Setenv("SHIP_GIT_COMMIT_MESSAGE", "docs: update CHANGELOG.md")
+	assert.Equal(t, "docs: update CHANGELOG.md", getCustomGitMessage(), "explicit value equal to the default is honoured")
+}
