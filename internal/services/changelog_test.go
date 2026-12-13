@@ -2,6 +2,7 @@ package services
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"text/template"
@@ -10,6 +11,7 @@ import (
 	"ship/internal/git"
 	"ship/internal/version"
 
+	"github.com/purpleclay/gitz/gittest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -399,4 +401,36 @@ Prose from Gerald that must survive.
 
 	assert.True(t, strings.HasPrefix(result, head+"## [1.0.0] - January 1, 2025"))
 	assert.True(t, strings.HasSuffix(result, tail), "everything after the insertion point is untouched")
+}
+
+func TestExecuteOperation_CreateIncludesUpcomingVersion(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "fix: Gerald fix")
+
+	for _, regenerate := range []bool{false, true} {
+		out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+		if regenerate {
+			require.NoError(t, os.WriteFile(out, []byte("# Changelog\n"), 0o644))
+		}
+		op, err := svc.DetermineOperation(out, regenerate)
+		require.NoError(t, err)
+
+		preview, err := svc.GeneratePreview(op, version.New(1, 1, 0), nil)
+		require.NoError(t, err)
+		require.NoError(t, svc.ExecuteOperation(op, version.New(1, 1, 0), nil))
+
+		written, err := os.ReadFile(out)
+		require.NoError(t, err)
+		assert.Equal(t, preview, string(written))
+		assert.Contains(t, string(written), "Gerald fix")
+		assert.Less(t, strings.Index(string(written), "## [1.1.0]"), strings.Index(string(written), "## [1.0.0]"))
+	}
 }

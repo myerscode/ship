@@ -77,7 +77,11 @@ func (cs *ChangelogService) DetermineOperation(outputPath string, regenerate boo
 // If tmpl is nil, the default template is used.
 func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVersion *version.Version, tmpl *template.Template) (string, error) {
 	if op.Type != "update" {
-		return cs.renderEntries(op.Entries, tmpl), nil
+		entries, err := cs.entriesWithUpcoming(op.Entries, upcomingVersion)
+		if err != nil {
+			return "", err
+		}
+		return cs.renderEntries(entries, tmpl), nil
 	}
 
 	entry, err := cs.generateEntry(upcomingVersion)
@@ -108,7 +112,11 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVer
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}
 	} else {
-		content := cs.renderEntries(op.Entries, tmpl)
+		entries, err := cs.entriesWithUpcoming(op.Entries, upcomingVersion)
+		if err != nil {
+			return err
+		}
+		content := cs.renderEntries(entries, tmpl)
 		if err := fsutil.WriteFile(op.OutputPath, []byte(content)); err != nil {
 			return fmt.Errorf("failed to write changelog: %w", err)
 		}
@@ -124,6 +132,24 @@ func (cs *ChangelogService) generateEntry(upcomingVersion *version.Version) (*ch
 		return cs.generator.GenerateForUpcomingVersion(upcomingVersion)
 	}
 	return cs.generator.GenerateForLatestTag()
+}
+
+// entriesWithUpcoming prepends an entry for upcomingVersion (commits since the
+// latest tag) to entries when it is non-nil and not already present.
+func (cs *ChangelogService) entriesWithUpcoming(entries []changelog.ChangelogEntry, upcomingVersion *version.Version) ([]changelog.ChangelogEntry, error) {
+	if upcomingVersion == nil {
+		return entries, nil
+	}
+	for _, e := range entries {
+		if e.Version != nil && e.Version.String() == upcomingVersion.String() {
+			return entries, nil
+		}
+	}
+	entry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate entry for upcoming version: %w", err)
+	}
+	return append([]changelog.ChangelogEntry{*entry}, entries...), nil
 }
 
 // previewUpdatedChangelog shows what the updated changelog would look like
