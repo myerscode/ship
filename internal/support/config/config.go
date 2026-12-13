@@ -17,20 +17,49 @@ type DefaultCommitConfig struct {
 	Message   string
 }
 
+// DefaultCommitMessage is the commit message used for changelog commits.
+const DefaultCommitMessage = "docs: update CHANGELOG.md"
+
 // GetDefaultCommitConfig returns the default git commit configuration.
-// It reads user.name and user.email from the local git config, falling back
-// to generic defaults only if git config values are not set.
-func GetDefaultCommitConfig() DefaultCommitConfig {
+// It reads user.name and user.email from the git config of the repository at
+// dir, falling back to generic defaults only if git config values are not set.
+func GetDefaultCommitConfig(dir string) DefaultCommitConfig {
 	return DefaultCommitConfig{
-		UserName:  GitConfigOrDefault("user.name", "Ship Bot"),
-		UserEmail: GitConfigOrDefault("user.email", "ship@localhost"),
-		Message:   "docs: update CHANGELOG.md",
+		UserName:  GitConfigOrDefault(dir, "user.name", "Ship Bot"),
+		UserEmail: GitConfigOrDefault(dir, "user.email", "ship@localhost"),
+		Message:   DefaultCommitMessage,
 	}
 }
 
-// GitConfigOrDefault reads a git config value, returning fallback if unset or on error.
-func GitConfigOrDefault(key, fallback string) string {
-	out, err := exec.Command("git", "config", "--get", key).Output()
+// ResolveCommitConfig returns the configured git commit identity and message,
+// using the defaults for dir (see GetDefaultCommitConfig) for anything unset.
+// git is only consulted when a value is missing.
+func ResolveCommitConfig(dir string) DefaultCommitConfig {
+	cfg := DefaultCommitConfig{
+		UserName:  viper.GetString("git-commit-user-name"),
+		UserEmail: viper.GetString("git-commit-user-email"),
+		Message:   viper.GetString("git-commit-message"),
+	}
+	if cfg.UserName != "" && cfg.UserEmail != "" && cfg.Message != "" {
+		return cfg
+	}
+	defaults := GetDefaultCommitConfig(dir)
+	if cfg.UserName == "" {
+		cfg.UserName = defaults.UserName
+	}
+	if cfg.UserEmail == "" {
+		cfg.UserEmail = defaults.UserEmail
+	}
+	if cfg.Message == "" {
+		cfg.Message = defaults.Message
+	}
+	return cfg
+}
+
+// GitConfigOrDefault reads a git config value from the repository at dir,
+// returning fallback if unset or on error.
+func GitConfigOrDefault(dir, key, fallback string) string {
+	out, err := exec.Command("git", "-C", dir, "config", "--get", key).Output()
 	if err != nil {
 		return fallback
 	}
@@ -121,8 +150,10 @@ func GetBumpConfig() BumpConfig {
 
 // GetChangelogConfig extracts changelog-specific configuration from viper
 func GetChangelogConfig() ChangelogConfig {
+	common := GetCommonConfig()
+	commit := ResolveCommitConfig(common.Directory)
 	return ChangelogConfig{
-		CommonConfig:     GetCommonConfig(),
+		CommonConfig:     common,
 		Output:           viper.GetString("output"),
 		Regenerate:       viper.GetBool("regenerate"),
 		Reformat:         viper.GetBool("reformat"),
@@ -132,8 +163,8 @@ func GetChangelogConfig() ChangelogConfig {
 		DateFormat:       viper.GetString("changelog-date-format"),
 		Header:           viper.GetString("changelog-header"),
 		RepositoryURL:    viper.GetString("repository-url"),
-		GitUserName:      viper.GetString("git-commit-user-name"),
-		GitUserEmail:     viper.GetString("git-commit-user-email"),
-		GitCommitMessage: viper.GetString("git-commit-message"),
+		GitUserName:      commit.UserName,
+		GitUserEmail:     commit.UserEmail,
+		GitCommitMessage: commit.Message,
 	}
 }

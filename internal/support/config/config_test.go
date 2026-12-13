@@ -1,0 +1,46 @@
+package config
+
+import (
+	"os/exec"
+	"testing"
+
+	"github.com/spf13/viper"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func repoWithIdentity(t *testing.T, name, email string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"config", "user.name", name},
+		{"config", "user.email", email},
+	} {
+		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	return dir
+}
+
+func TestGetDefaultCommitConfig_ReadsGitConfigOfDirectory(t *testing.T) {
+	dir := repoWithIdentity(t, "Rupert", "rupert@example.com")
+	t.Chdir(t.TempDir()) // the cwd is not the repository
+
+	cfg := GetDefaultCommitConfig(dir)
+
+	assert.Equal(t, "Rupert", cfg.UserName)
+	assert.Equal(t, "rupert@example.com", cfg.UserEmail)
+	assert.Equal(t, DefaultCommitMessage, cfg.Message)
+}
+
+func TestResolveCommitConfig_ConfiguredValuesWin(t *testing.T) {
+	dir := repoWithIdentity(t, "Rupert", "rupert@example.com")
+	viper.Set("git-commit-user-name", "Gerald")
+	t.Cleanup(func() { viper.Set("git-commit-user-name", nil) })
+
+	cfg := ResolveCommitConfig(dir)
+
+	assert.Equal(t, "Gerald", cfg.UserName)
+	assert.Equal(t, "rupert@example.com", cfg.UserEmail)
+}

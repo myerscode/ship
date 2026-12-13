@@ -45,6 +45,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	dir := viper.GetString("directory")
 	minimal, _ := cmd.Flags().GetBool("minimal")
 	full, _ := cmd.Flags().GetBool("full")
 
@@ -53,11 +54,11 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	switch {
 	case minimal:
-		content, err = config.RenderMinimalTemplate()
+		content, err = config.RenderMinimalTemplate(dir)
 	case full:
-		content, err = config.RenderFullTemplate()
+		content, err = config.RenderFullTemplate(dir)
 	default:
-		content, err = runInteractiveInit()
+		content, err = runInteractiveInit(dir)
 	}
 
 	if err != nil {
@@ -72,8 +73,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func runInteractiveInit() (string, error) {
-	gitCfg := config.GetDefaultCommitConfig()
+func runInteractiveInit(dir string) (string, error) {
+	gitCfg := config.GetDefaultCommitConfig(dir)
 
 	pushEnabled, err := prompt.Confirm("Push tags to remote after creating them?", false)
 	if err != nil {

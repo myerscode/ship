@@ -10,17 +10,17 @@ import (
 //go:embed templates/*.yaml
 var templateFS embed.FS
 
-// RenderMinimalTemplate renders the minimal config template with git identity values.
-func RenderMinimalTemplate() (string, error) {
-	return renderTemplate("templates/minimal.yaml")
+// RenderMinimalTemplate renders the minimal config template with git identity values from the repository at dir.
+func RenderMinimalTemplate(dir string) (string, error) {
+	return renderTemplate(dir, "templates/minimal.yaml")
 }
 
-// RenderFullTemplate renders the full config template with git identity values.
-func RenderFullTemplate() (string, error) {
-	return renderTemplate("templates/full.yaml")
+// RenderFullTemplate renders the full config template with git identity values from the repository at dir.
+func RenderFullTemplate(dir string) (string, error) {
+	return renderTemplate(dir, "templates/full.yaml")
 }
 
-func renderTemplate(name string) (string, error) {
+func renderTemplate(dir, name string) (string, error) {
 	content, err := templateFS.ReadFile(name)
 	if err != nil {
 		return "", fmt.Errorf("failed to read template %s: %w", name, err)
@@ -31,7 +31,7 @@ func renderTemplate(name string) (string, error) {
 		return "", fmt.Errorf("failed to parse template %s: %w", name, err)
 	}
 
-	data := GetDefaultCommitConfig()
+	data := GetDefaultCommitConfig(dir)
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, data); err != nil {
