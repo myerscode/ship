@@ -139,6 +139,11 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("release failed: %w", err)
 	}
 
+	if result.Cancelled {
+		logger.Warn("Release cancelled; no changes made")
+		return nil
+	}
+
 	// Report success
 	logger.Success("Release completed successfully! 🎉",
 		"version", result.NewVersion.StringWithPrefix(),

@@ -52,6 +52,7 @@ type ReleaseResult struct {
 	ChangelogPath    string
 	ChangelogUpdated bool
 	TagCreated       bool
+	Cancelled        bool // the user declined the confirmation; nothing was changed
 }
 
 // Deps holds the service dependencies required by ExecuteRelease.
@@ -121,7 +122,12 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	if opts.Push {
 		releaseDetails = append(releaseDetails, "Push tag to remote")
 	}
-	if !prompt.ConfirmWithDetails("Ready to create release", releaseDetails, opts.AutoApprove) {
+	confirmed, err := prompt.ConfirmWithDetails("Ready to create release", releaseDetails, opts.AutoApprove)
+	if err != nil {
+		return nil, err
+	}
+	if !confirmed {
+		result.Cancelled = true
 		return result, nil
 	}
 

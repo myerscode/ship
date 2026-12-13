@@ -9,6 +9,7 @@ import (
 	"ship/internal/support/prompt"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 const configFileName = ".ship.yaml"
@@ -34,8 +35,12 @@ func init() {
 
 func runInit(cmd *cobra.Command, args []string) error {
 	if _, err := os.Stat(configFileName); err == nil {
-		if !prompt.Confirm("A .ship.yaml already exists. Overwrite it?", false) {
-			logger.Info("Init cancelled")
+		overwrite, err := prompt.Confirm("A .ship.yaml already exists. Overwrite it?", viper.GetBool("auto-approve"))
+		if err != nil {
+			return err
+		}
+		if !overwrite {
+			logger.Warn("Init cancelled; existing config left unchanged")
 			return nil
 		}
 	}
@@ -70,9 +75,18 @@ func runInit(cmd *cobra.Command, args []string) error {
 func runInteractiveInit() (string, error) {
 	gitCfg := config.GetDefaultCommitConfig()
 
-	pushEnabled := prompt.Confirm("Push tags to remote after creating them?", false)
-	autoApprove := prompt.Confirm("Auto-approve prompts (skip confirmations)?", false)
-	releaseCommit := prompt.Confirm("Create separate release commits when releasing?", false)
+	pushEnabled, err := prompt.Confirm("Push tags to remote after creating them?", false)
+	if err != nil {
+		return "", fmt.Errorf("the interactive wizard needs a terminal (use --minimal or --full): %w", err)
+	}
+	autoApprove, err := prompt.Confirm("Auto-approve prompts (skip confirmations)?", false)
+	if err != nil {
+		return "", err
+	}
+	releaseCommit, err := prompt.Confirm("Create separate release commits when releasing?", false)
+	if err != nil {
+		return "", err
+	}
 
 	content := "# Ship Configuration\n\n"
 
