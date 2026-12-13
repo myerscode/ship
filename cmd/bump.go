@@ -88,8 +88,12 @@ func runBump(cmd *cobra.Command, args []string) error {
 	if cfg.Push {
 		details = append(details, "Push tag to remote repository")
 	}
-	if !prompt.ConfirmWithDetails("Ready to bump version", details, cfg.AutoApprove) {
-		logger.Debug("Version bump cancelled by user")
+	confirmed, err := prompt.ConfirmWithDetails("Ready to bump version", details, cfg.AutoApprove)
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		logger.Warn("Version bump cancelled; no changes made")
 		return nil
 	}
 

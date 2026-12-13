@@ -221,3 +221,22 @@ func TestExecuteRelease_DirectoryOutsideCwd(t *testing.T) {
 	assert.FileExists(t, filepath.Join(repoDir, "CHANGELOG.md"))
 	assert.NoFileExists(t, filepath.Join(elsewhere, "CHANGELOG.md"))
 }
+
+func TestExecuteRelease_NoTerminalWithoutAutoApproveFails(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Arthur initial")
+	gittest.Tag(t, "v1.0.0")
+
+	opts := defaultOpts(".")
+	opts.AutoApprove = false
+
+	result, err := executeWithDefaults(opts)
+	require.Error(t, err)
+	assert.Nil(t, result)
+	assert.Contains(t, err.Error(), "--auto-approve")
+
+	tags := gittest.Tags(t)
+	assert.NotContains(t, tags, "v1.0.1")
+}

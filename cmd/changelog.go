@@ -98,8 +98,12 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 
-		if !prompt.ConfirmWithDetails("Ready to update changelog", []string{fmt.Sprintf("reformat %s", outputPath), "Re-render through active template"}, cfg.AutoApprove) {
-			logger.Info("Reformat cancelled by user")
+		confirmed, err := prompt.ConfirmWithDetails("Ready to update changelog", []string{fmt.Sprintf("reformat %s", outputPath), "Re-render through active template"}, cfg.AutoApprove)
+		if err != nil {
+			return err
+		}
+		if !confirmed {
+			logger.Warn("Reformat cancelled; no changes made")
 			return nil
 		}
 
@@ -188,8 +192,12 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	default:
 		changelogDetails = append(changelogDetails, fmt.Sprintf("Include %d version entries", operation.VersionCount))
 	}
-	if !prompt.ConfirmWithDetails("Ready to update changelog", changelogDetails, cfg.AutoApprove) {
-		logger.Info("Changelog generation cancelled by user")
+	confirmed, err := prompt.ConfirmWithDetails("Ready to update changelog", changelogDetails, cfg.AutoApprove)
+	if err != nil {
+		return err
+	}
+	if !confirmed {
+		logger.Warn("Changelog generation cancelled; no changes made")
 		return nil
 	}
 
