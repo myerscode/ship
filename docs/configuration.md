@@ -169,7 +169,7 @@ Provide a base URL for your repository to enable commit links in the changelog:
 repository-url: "https://github.com/user/repo"
 ```
 
-When set, the `commitURL` template function generates links to individual commits. If not configured, commit hashes are rendered without links.
+When set, the default template links each commit hash to `<repository-url>/commit/<hash>` (custom templates can use the `commitURL` function). If not configured, the short hash is rendered without a link.
 
 ## Version Bump Types
 

@@ -36,8 +36,8 @@ var (
 	// scopeRegex matches: **scope**: rest of description
 	scopeRegex = regexp.MustCompile(`^\*\*([^*]+)\*\*:\s*(.+)$`)
 
-	// hashLinkRegex matches trailing commit link: ([abc12345](#/abc12345)) or ([abc12345](url))
-	hashLinkRegex = regexp.MustCompile(`\s*\(\[([a-f0-9]+)\]\([^)]+\)\)\s*$`)
+	// hashLinkRegex matches a trailing commit reference: ([abc12345](url)) or plain (abc12345)
+	hashLinkRegex = regexp.MustCompile(`\s*\((?:\[([a-f0-9]+)\]\([^)]+\)|([a-f0-9]{7,40}))\)\s*$`)
 )
 
 // Parse parses a changelog markdown string into a structured Changelog.
@@ -208,7 +208,7 @@ func parseListItem(text string) git.ConventionalCommit {
 
 	// Extract hash from trailing link pattern
 	if matches := hashLinkRegex.FindStringSubmatch(text); matches != nil {
-		commit.Hash = matches[1]
+		commit.Hash = matches[1] + matches[2]
 		// Remove the link from the text
 		text = text[:hashLinkRegex.FindStringIndex(text)[0]]
 		text = strings.TrimSpace(text)
