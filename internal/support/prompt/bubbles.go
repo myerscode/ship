@@ -148,36 +148,23 @@ func (m confirmModel) View() string {
 // This should only be called when user interaction is needed (auto-approve
 // is handled by the caller in prompt.go).
 func BubblesConfirm(message string) (bool, error) {
-	model := newConfirmModel(message, nil)
-	p := tea.NewProgram(model)
-
-	finalModel, err := p.Run()
-	if err != nil {
-		return false, err
-	}
-
-	if m, ok := finalModel.(confirmModel); ok {
-		return m.confirmed, nil
-	}
-
-	return false, nil
+	return runConfirm(newConfirmModel(message, nil))
 }
 
 // BubblesConfirmWithDetails shows a bubbles-based confirmation prompt with details.
 // This should only be called when user interaction is needed (auto-approve
 // is handled by the caller in prompt.go).
 func BubblesConfirmWithDetails(title string, details []string) (bool, error) {
-	model := newConfirmModel(title, details)
-	p := tea.NewProgram(model)
+	return runConfirm(newConfirmModel(title, details))
+}
 
-	finalModel, err := p.Run()
+// runConfirm runs the prompt and reports whether the user confirmed.
+func runConfirm(model confirmModel) (bool, error) {
+	finalModel, err := tea.NewProgram(model).Run()
 	if err != nil {
 		return false, err
 	}
 
-	if m, ok := finalModel.(confirmModel); ok {
-		return m.confirmed, nil
-	}
-
-	return false, nil
+	m, ok := finalModel.(confirmModel)
+	return ok && m.confirmed, nil
 }
