@@ -62,7 +62,7 @@ export SHIP_PUSH=true
 
 ## Documentation
 
-See the [docs](docs/README.md) folder for detailed guides on each command, configuration, examples, and troubleshooting.
+See the [docs](docs/index.md) folder for detailed guides on each command, configuration, examples, and troubleshooting.
 
 ## Development
 
