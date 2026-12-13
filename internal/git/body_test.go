@@ -107,3 +107,16 @@ func TestGetLatestTag_PrefersFinalOverPreRelease(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", latest.String())
 }
+
+func TestGetAllTags_DedupesPrefixedAndUnprefixed(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+	gittest.Tag(t, "1.0.0")
+	gittest.Tag(t, "v1.1.0")
+
+	tags, err := NewService(Config{Path: "."}).GetAllTags()
+	require.NoError(t, err)
+	require.Len(t, tags, 2)
+	assert.Equal(t, "1.0.0", tags[0].String())
+	assert.Equal(t, "1.1.0", tags[1].String())
+}

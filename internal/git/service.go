@@ -64,8 +64,11 @@ func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, e
 	}
 
 	var versions []*version.Version
+	seen := make(map[string]bool)
 	for _, tagStr := range tagStrings {
-		if v, err := version.Parse(tagStr); err == nil {
+		// v1.0.0 and 1.0.0 are the same version; keep one (resolveVersionTag prefers unprefixed).
+		if v, err := version.Parse(tagStr); err == nil && !seen[v.String()] {
+			seen[v.String()] = true
 			versions = append(versions, v)
 		}
 	}
