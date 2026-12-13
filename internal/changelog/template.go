@@ -18,8 +18,8 @@ import (
 func templateFuncMap() template.FuncMap {
 	return template.FuncMap{
 		"truncate": func(n int, s string) string {
-			if len(s) > n {
-				return s[:n]
+			if r := []rune(s); n >= 0 && len(r) > n {
+				return string(r[:n])
 			}
 			return s
 		},

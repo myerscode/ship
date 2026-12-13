@@ -366,6 +366,12 @@ func TestTruncateFunction(t *testing.T) {
 			expected: "hello",
 		},
 		{
+			name:     "multi-byte characters are not split",
+			n:        3,
+			input:    "héllo wörld",
+			expected: "hél",
+		},
+		{
 			name:     "no truncation needed",
 			n:        20,
 			input:    "short",
