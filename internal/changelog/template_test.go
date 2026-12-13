@@ -75,7 +75,7 @@ func TestDefaultTemplateWithBody(t *testing.T) {
 
 	result := FormatMarkdown(entries)
 
-	assert.Contains(t, result, "- add new endpoint ([abc12345](#/abc12345))")
+	assert.Contains(t, result, "- add new endpoint (abc12345)")
 	assert.Contains(t, result, "  This handles user registration")
 	assert.Contains(t, result, "  with email validation")
 }

@@ -52,5 +52,5 @@ func TestWriteChangelog(t *testing.T) {
 	assert.Contains(t, contentStr, "# Changelog")
 	assert.Contains(t, contentStr, "## [1.0.0] - 2023-12-01")
 	assert.Contains(t, contentStr, "### New Features")
-	assert.Contains(t, contentStr, "- initial release ([abc12345](#/abc12345))")
+	assert.Contains(t, contentStr, "- initial release (abc12345)")
 }
