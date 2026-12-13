@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/bubbles/table"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
@@ -37,37 +38,58 @@ type ConfigOption struct {
 	EnvVar       string
 }
 
-func runEnv(cmd *cobra.Command, args []string) {
-	options := []ConfigOption{
-		// Global flags
-		{Key: "debug", DefaultValue: false, EnvVar: "SHIP_DEBUG"},
-		{Key: "verbose", DefaultValue: false, EnvVar: "SHIP_VERBOSE"},
-		{Key: "silent", DefaultValue: false, EnvVar: "SHIP_SILENT"},
-		{Key: "dry-run", DefaultValue: false, EnvVar: "SHIP_DRY_RUN"},
-		{Key: "directory", DefaultValue: ".", EnvVar: "SHIP_DIRECTORY"},
-		{Key: "auto-approve", DefaultValue: false, EnvVar: "SHIP_AUTO_APPROVE"},
+// configOnlyOptions are settings that have no flag, so they cannot be derived from one.
+var configOnlyOptions = []ConfigOption{
+	{Key: "git-commit-user-name", DefaultValue: ""},
+	{Key: "git-commit-user-email", DefaultValue: ""},
+	{Key: "git-commit-message", DefaultValue: config.DefaultCommitMessage},
+	{Key: "changelog-date-format", DefaultValue: "January 2, 2006"},
+	{Key: "changelog-header", DefaultValue: ""},
+	{Key: "repository-url", DefaultValue: ""},
+}
 
-		// Bump command flags
-		{Key: "push", DefaultValue: false, EnvVar: "SHIP_PUSH"},
-		{Key: "force-bump", DefaultValue: false, EnvVar: "SHIP_FORCE_BUMP"},
-		{Key: "type", DefaultValue: "patch", EnvVar: "SHIP_TYPE"},
-		{Key: "bump-version", DefaultValue: "", EnvVar: "SHIP_BUMP_VERSION"},
+// defaultOverrides are viper defaults that differ from the flag's own default.
+var defaultOverrides = map[string]any{"type": "patch"}
 
-		// Changelog command flags
-		{Key: "output", DefaultValue: "CHANGELOG.md", EnvVar: "SHIP_OUTPUT"},
-		{Key: "regenerate", DefaultValue: false, EnvVar: "SHIP_REGENERATE"},
-		{Key: "commit", DefaultValue: false, EnvVar: "SHIP_COMMIT"},
-		{Key: "git-commit-user-name", DefaultValue: "", EnvVar: "SHIP_GIT_COMMIT_USER_NAME"},
-		{Key: "git-commit-user-email", DefaultValue: "", EnvVar: "SHIP_GIT_COMMIT_USER_EMAIL"},
-		{Key: "git-commit-message", DefaultValue: "docs: update CHANGELOG.md", EnvVar: "SHIP_GIT_COMMIT_MESSAGE"},
-		{Key: "changelog-template", DefaultValue: "", EnvVar: "SHIP_CHANGELOG_TEMPLATE"},
-		{Key: "changelog-date-format", DefaultValue: "January 2, 2006", EnvVar: "SHIP_CHANGELOG_DATE_FORMAT"},
-		{Key: "changelog-header", DefaultValue: "", EnvVar: "SHIP_CHANGELOG_HEADER"},
-		{Key: "repository-url", DefaultValue: "", EnvVar: "SHIP_REPOSITORY_URL"},
+// collectOptions lists every option: all flags of the root and its commands,
+// plus the config-only settings. flags maps each key to the flags feeding it.
+func collectOptions() ([]ConfigOption, map[string][]*pflag.Flag) {
+	flags := map[string][]*pflag.Flag{}
+	var options []ConfigOption
 
-		// Release command flags
-		{Key: "release-commit", DefaultValue: false, EnvVar: "SHIP_RELEASE_COMMIT"},
+	add := func(f *pflag.Flag) {
+		if f.Name == "help" || f.Name == "config" || f.Name == "version" {
+			return
+		}
+		key := flagKey(f.Name)
+		if _, seen := flags[key]; !seen {
+			var def any = f.DefValue
+			if f.Value.Type() == "bool" {
+				def = f.DefValue == "true"
+			}
+			if o, ok := defaultOverrides[key]; ok {
+				def = o
+			}
+			options = append(options, ConfigOption{Key: key, DefaultValue: def})
+		}
+		flags[key] = append(flags[key], f)
 	}
+
+	rootCmd.PersistentFlags().VisitAll(add)
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			sub.LocalFlags().VisitAll(add)
+			walk(sub)
+		}
+	}
+	walk(rootCmd)
+
+	return append(options, configOnlyOptions...), flags
+}
+
+func runEnv(cmd *cobra.Command, args []string) {
+	options, flags := collectOptions()
 
 	commit := config.ResolveCommitConfig(viper.GetString("directory"))
 	resolved := map[string]string{
@@ -78,11 +100,15 @@ func runEnv(cmd *cobra.Command, args []string) {
 
 	for i := range options {
 		opt := &options[i]
+		opt.EnvVar = config.EnvVarName(opt.Key)
 		opt.CurrentValue = viper.Get(opt.Key)
 		if v, ok := resolved[opt.Key]; ok {
 			opt.CurrentValue = v
 		}
-		opt.Source = determineSource(opt.Key, opt.EnvVar, opt.DefaultValue)
+		if opt.CurrentValue == nil {
+			opt.CurrentValue = opt.DefaultValue
+		}
+		opt.Source = determineSource(opt.Key, opt.EnvVar, flags[opt.Key])
 	}
 
 	sort.Slice(options, func(i, j int) bool {
@@ -173,34 +199,21 @@ func runEnv(cmd *cobra.Command, args []string) {
 	fmt.Println()
 }
 
-// determineSource figures out where a configuration value came from
-func determineSource(key, envVar string, defaultValue any) string {
-	currentValue := viper.Get(key)
-
-	if cmd := rootCmd; cmd != nil {
-		if flag := cmd.PersistentFlags().Lookup(key); flag != nil && flag.Changed {
+// determineSource figures out where a configuration value came from.
+func determineSource(key, envVar string, flags []*pflag.Flag) string {
+	for _, f := range flags {
+		if f.Changed {
 			return "flag"
 		}
-		for _, subCmd := range cmd.Commands() {
-			if flag := subCmd.Flags().Lookup(key); flag != nil && flag.Changed {
-				return "flag"
-			}
-		}
 	}
 
-	if envVar != "" {
-		if _, exists := os.LookupEnv(envVar); exists {
-			return "env"
-		}
+	if _, exists := os.LookupEnv(envVar); exists {
+		return "env"
 	}
 
-	if len(loadedConfigFiles) > 0 && viper.InConfig(key) {
-		// Only consider it from config if it's different from default
-		if !format.ValuesEqual(currentValue, defaultValue) {
-			return "config"
-		}
+	if viper.InConfig(key) {
+		return "config"
 	}
 
 	return "default"
 }
-
