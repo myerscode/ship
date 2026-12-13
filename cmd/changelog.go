@@ -55,11 +55,6 @@ func init() {
 	viper.SetDefault("changelog-date-format", "January 2, 2006")
 	viper.SetDefault("changelog-header", "")
 	viper.SetDefault("repository-url", "")
-
-	defaultGitConfig := config.GetDefaultCommitConfig()
-	viper.SetDefault("git-commit-user-name", defaultGitConfig.UserName)
-	viper.SetDefault("git-commit-user-email", defaultGitConfig.UserEmail)
-	viper.SetDefault("git-commit-message", defaultGitConfig.Message)
 }
 
 func runChangelog(cmd *cobra.Command, args []string) error {

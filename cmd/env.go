@@ -5,6 +5,7 @@ import (
 	"os"
 	"sort"
 
+	"ship/internal/support/config"
 	"ship/internal/support/format"
 
 	"github.com/charmbracelet/bubbles/table"
@@ -68,9 +69,19 @@ func runEnv(cmd *cobra.Command, args []string) {
 		{Key: "release-commit", DefaultValue: false, EnvVar: "SHIP_RELEASE_COMMIT"},
 	}
 
+	commit := config.ResolveCommitConfig(viper.GetString("directory"))
+	resolved := map[string]string{
+		"git-commit-user-name":  commit.UserName,
+		"git-commit-user-email": commit.UserEmail,
+		"git-commit-message":    commit.Message,
+	}
+
 	for i := range options {
 		opt := &options[i]
 		opt.CurrentValue = viper.Get(opt.Key)
+		if v, ok := resolved[opt.Key]; ok {
+			opt.CurrentValue = v
+		}
 		opt.Source = determineSource(opt.Key, opt.EnvVar, opt.DefaultValue)
 	}
 

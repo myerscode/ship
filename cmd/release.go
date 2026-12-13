@@ -64,8 +64,6 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		DryRun:        viper.GetBool("dry-run"),
 		ReleaseCommit: viper.GetBool("release-commit"),
 		Git: release.GitIdentity{
-			UserName:  viper.GetString("git-commit-user-name"),
-			UserEmail: viper.GetString("git-commit-user-email"),
 			SigningKey: viper.GetString("signing-key"),
 		},
 		Bump: release.BumpOpts{
@@ -93,6 +91,10 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 	opts.Directory = cleanedDir
+
+	commit := config.ResolveCommitConfig(cleanedDir)
+	opts.Git.UserName = commit.UserName
+	opts.Git.UserEmail = commit.UserEmail
 
 	deps := release.NewDeps(opts)
 
