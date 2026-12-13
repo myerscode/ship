@@ -54,6 +54,8 @@ var rootCmd = &cobra.Command{
 	Short: "Automate releases using conventional commits",
 	Long:  `Ship analyzes conventional commit history to determine version bumps, generate changelogs, manage git tags, and orchestrate the full release lifecycle.`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		// Flags parsed fine: any error from here on is a runtime error, not a usage error.
+		cmd.SilenceUsage = true
 		bindCommandFlags(cmd)
 		return nil
 	},
