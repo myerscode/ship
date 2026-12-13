@@ -115,7 +115,6 @@ func runInteractiveInit(dir string) (string, error) {
 	content += "\n# Git Commit Configuration\n"
 	content += fmt.Sprintf("git-commit-user-name: %q\n", gitCfg.UserName)
 	content += fmt.Sprintf("git-commit-user-email: %q\n", gitCfg.UserEmail)
-	content += fmt.Sprintf("git-commit-message: %q\n", gitCfg.Message)
 
 	return content, nil
 }
