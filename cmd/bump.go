@@ -37,11 +37,6 @@ func init() {
 	bumpCmd.Flags().StringP("type", "t", "", "specify bump type when using --force-bump (major, minor, patch)")
 	bumpCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
-	mustBindFlag("push", bumpCmd.Flags().Lookup("push"))
-	mustBindFlag("force-bump", bumpCmd.Flags().Lookup("force-bump"))
-	mustBindFlag("type", bumpCmd.Flags().Lookup("type"))
-	mustBindFlag("bump-version", bumpCmd.Flags().Lookup("bump-version"))
-
 	viper.SetDefault("push", false)
 	viper.SetDefault("force-bump", false)
 	viper.SetDefault("type", version.BumpPatch)

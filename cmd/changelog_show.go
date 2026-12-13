@@ -31,9 +31,6 @@ func init() {
 	changelogShowCmd.Flags().Bool("latest", false, "show the most recent changelog entry")
 	changelogShowCmd.Flags().String("format", "markdown", "output format: markdown or json")
 
-	mustBindFlag("show-latest", changelogShowCmd.Flags().Lookup("latest"))
-	mustBindFlag("show-format", changelogShowCmd.Flags().Lookup("format"))
-
 	viper.SetDefault("show-latest", false)
 	viper.SetDefault("show-format", "markdown")
 }
