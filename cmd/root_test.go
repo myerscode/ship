@@ -42,3 +42,10 @@ func TestUsageErrorPrintsUsage(t *testing.T) {
 	assert.Error(t, err)
 	assert.Contains(t, out, "Usage:")
 }
+
+func TestVersionFlag(t *testing.T) {
+	out, err := runRoot(t, "--version")
+
+	assert.NoError(t, err)
+	assert.Contains(t, out, version)
+}

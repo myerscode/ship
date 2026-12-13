@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"ship/internal/support/logger"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -47,12 +47,16 @@ func bindCommandFlags(cmd *cobra.Command) {
 	})
 }
 
+// version is set at build time: -ldflags "-X ship/cmd.version=1.2.3".
+var version = "dev"
+
 var cfgFile string
 
 var rootCmd = &cobra.Command{
-	Use:   "ship",
-	Short: "Automate releases using conventional commits",
-	Long:  `Ship analyzes conventional commit history to determine version bumps, generate changelogs, manage git tags, and orchestrate the full release lifecycle.`,
+	Use:     "ship",
+	Short:   "Automate releases using conventional commits",
+	Version: version,
+	Long:    `Ship analyzes conventional commit history to determine version bumps, generate changelogs, manage git tags, and orchestrate the full release lifecycle.`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		// Flags parsed fine: any error from here on is a runtime error, not a usage error.
 		cmd.SilenceUsage = true

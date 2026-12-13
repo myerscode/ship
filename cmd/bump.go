@@ -8,7 +8,7 @@ import (
 	"ship/internal/support/config"
 	"ship/internal/support/logger"
 	"ship/internal/support/prompt"
-	"ship/internal/version"
+	shipversion "ship/internal/version"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -39,7 +39,7 @@ func init() {
 
 	viper.SetDefault("push", false)
 	viper.SetDefault("force-bump", false)
-	viper.SetDefault("type", version.BumpPatch)
+	viper.SetDefault("type", shipversion.BumpPatch)
 	viper.SetDefault("bump-version", "")
 }
 
