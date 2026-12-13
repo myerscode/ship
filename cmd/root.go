@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"strings"
 	"ship/internal/support/logger"
 
 	"github.com/spf13/cobra"
@@ -112,6 +113,8 @@ func initConfig() {
 	}
 
 	viper.SetEnvPrefix("SHIP")
+	// Keys use hyphens (dry-run) but env vars use underscores (SHIP_DRY_RUN).
+	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	viper.AutomaticEnv()
 
 	_ = viper.ReadInConfig()
