@@ -3,4 +3,6 @@
 # Git Commit Configuration
 git-commit-user-name: "{{.UserName}}"
 git-commit-user-email: "{{.UserEmail}}"
-git-commit-message: "{{.Message}}"
+# Message for the empty commit made by `release --release-commit`.
+# Leave unset to use "<tag> release".
+# git-commit-message: "your message"
