@@ -45,13 +45,6 @@ func init() {
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
 	changelogCmd.Flags().String("template", "", "path to custom Go template file for changelog rendering")
 
-	mustBindFlag("regenerate", changelogCmd.Flags().Lookup("regenerate"))
-	mustBindFlag("reformat", changelogCmd.Flags().Lookup("reformat"))
-	mustBindFlag("validate", changelogCmd.Flags().Lookup("validate"))
-	mustBindFlag("output", changelogCmd.Flags().Lookup("output"))
-	mustBindFlag("commit", changelogCmd.Flags().Lookup("commit"))
-	mustBindFlag("changelog-template", changelogCmd.Flags().Lookup("template"))
-
 	viper.SetDefault("regenerate", false)
 	viper.SetDefault("reformat", false)
 	viper.SetDefault("validate", false)
@@ -228,5 +221,4 @@ func printValidationResult(result *changelog.ValidationResult) {
 		logger.Warn(fmt.Sprintf("\n%d issue(s) found", len(result.Issues)))
 	}
 }
-
 

@@ -18,12 +18,43 @@ func mustBindFlag(key string, flag *pflag.Flag) {
 	}
 }
 
+// flagKeyAliases maps flag names to the viper key they feed when the two differ.
+var flagKeyAliases = map[string]string{
+	"template": "changelog-template",
+	"latest":   "show-latest",
+	"format":   "show-format",
+}
+
+// flagKey returns the viper key for a flag name.
+func flagKey(name string) string {
+	if k, ok := flagKeyAliases[name]; ok {
+		return k
+	}
+	return name
+}
+
+// bindCommandFlags binds the flags of the command being executed to viper.
+// Several commands share viper keys (push, type, output...), so binding must
+// happen per execution, otherwise the last command registered would win.
+func bindCommandFlags(cmd *cobra.Command) {
+	cmd.Flags().VisitAll(func(f *pflag.Flag) {
+		if f.Name == "help" || f.Name == "config" {
+			return
+		}
+		mustBindFlag(flagKey(f.Name), f)
+	})
+}
+
 var cfgFile string
 
 var rootCmd = &cobra.Command{
 	Use:   "ship",
 	Short: "Automate releases using conventional commits",
 	Long:  `Ship analyzes conventional commit history to determine version bumps, generate changelogs, manage git tags, and orchestrate the full release lifecycle.`,
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		bindCommandFlags(cmd)
+		return nil
+	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
