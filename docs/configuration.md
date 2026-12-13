@@ -54,7 +54,7 @@ export SHIP_REPOSITORY_URL="https://github.com/user/repo"
 | `dry-run` | `false` | `SHIP_DRY_RUN` | Preview only |
 | `directory` | `.` | `SHIP_DIRECTORY` | Repository path |
 | `auto-approve` | `false` | `SHIP_AUTO_APPROVE` | Skip prompts |
-| `push` | `false` | `SHIP_PUSH` | Push tags to remote |
+| `push` | `false` | `SHIP_PUSH` | Push the tag only (not the branch) to the `origin` remote |
 | `force-bump` | `false` | `SHIP_FORCE_BUMP` | Force version bump |
 | `type` | `patch` | `SHIP_TYPE` | Bump type |
 | `bump-version` | | `SHIP_BUMP_VERSION` | Exact version |
