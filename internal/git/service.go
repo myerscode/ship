@@ -302,58 +302,74 @@ func (s *Service) PushVersionTag(v *version.Version) error {
 	return s.PushTag(v.StringWithPrefix())
 }
 
-// TagInfo represents metadata about a git tag (committer, date, hash).
+// TagInfo represents metadata about a git tag (author, date, hash).
 type TagInfo struct {
-	Tag            string
-	Committer      string
-	CommitterEmail string
-	Hash           string
-	Date           string
+	Tag         string // real tag name, including any prefix
+	Author      string // author of the tagged commit
+	AuthorEmail string
+	Hash        string // short hash of the tagged commit
+	Date        string // tag creation date (tagger date, or commit date for lightweight tags)
 }
 
-// GetTagHistory retrieves tag information sorted by date (latest first).
+// tagHistoryFormat lists, per tag, the name, own and dereferenced object ids, the tagged
+// commit's author, and the creation date. The *-prefixed fields are only set for annotated tags.
+const tagHistoryFormat = "%(refname:short)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)"
+
+// GetTagHistory retrieves tag information sorted by version (latest first),
+// using a single git invocation.
 func (s *Service) GetTagHistory() ([]TagInfo, error) {
-	versions, err := s.GetAllTags()
+	output, err := exec.Command("git", "-C", s.config.Path, "for-each-ref", "--format="+tagHistoryFormat, "refs/tags").Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
 
-	if len(versions) == 0 {
+	type entry struct {
+		v    *version.Version
+		info TagInfo
+	}
+	byVersion := make(map[string]entry)
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		f := strings.Split(line, commitDelimiter)
+		if len(f) < 8 {
+			continue
+		}
+		v, err := version.Parse(f[0])
+		if err != nil {
+			continue
+		}
+		// Annotated tags carry the commit in the dereferenced (*) fields.
+		hash, author, email := f[1], f[3], f[4]
+		if f[2] != "" {
+			hash, author, email = f[2], f[5], f[6]
+		}
+		info := TagInfo{
+			Tag:         f[0],
+			Author:      author,
+			AuthorEmail: strings.Trim(email, "<>"),
+			Hash:        Commit{Hash: hash}.ShortHash(),
+			Date:        f[7],
+		}
+		// When v1.0.0 and 1.0.0 both exist keep the unprefixed one.
+		if prev, ok := byVersion[v.String()]; ok && prev.info.Tag == v.String() {
+			continue
+		}
+		byVersion[v.String()] = entry{v: v, info: info}
+	}
+
+	if len(byVersion) == 0 {
 		return nil, nil
 	}
 
-	var tagInfos []TagInfo
-
-	for i := len(versions) - 1; i >= 0; i-- {
-		v := versions[i]
-		tagName := v.String()
-
-		commit, err := s.GetVersionTagCommitInfo(v)
-		if err != nil {
-			tagInfos = append(tagInfos, TagInfo{
-				Tag:            tagName,
-				Committer:      "unknown",
-				CommitterEmail: "unknown",
-				Hash:           "unknown",
-				Date:           "unknown",
-			})
-			continue
-		}
-
-		hash := commit.Hash
-		if len(hash) > 8 {
-			hash = hash[:8]
-		}
-
-		tagInfos = append(tagInfos, TagInfo{
-			Tag:            tagName,
-			Committer:      commit.Author,
-			CommitterEmail: commit.AuthorEmail,
-			Hash:           hash,
-			Date:           commit.Date,
-		})
+	entries := make([]entry, 0, len(byVersion))
+	for _, e := range byVersion {
+		entries = append(entries, e)
 	}
+	sort.Slice(entries, func(i, j int) bool { return entries[j].v.IsLessThan(entries[i].v) })
 
+	tagInfos := make([]TagInfo, len(entries))
+	for i, e := range entries {
+		tagInfos[i] = e.info
+	}
 	return tagInfos, nil
 }
 

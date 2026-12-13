@@ -16,7 +16,7 @@ import (
 var historyCmd = &cobra.Command{
 	Use:   "history",
 	Short: "Show release history in an interactive table",
-	Long: `Display all semver tags in an interactive table showing tag name, committer,
+	Long: `Display all semver tags in an interactive table showing tag name, author,
 date, and commit hash. Press 'q' to exit.`,
 	RunE: runHistory,
 }
@@ -84,15 +84,15 @@ func runHistory(cmd *cobra.Command, args []string) error {
 
 	columns := []table.Column{
 		{Title: "Tag", Width: 12},
-		{Title: "Committer", Width: 18},
+		{Title: "Author", Width: 18},
 		{Title: "Email", Width: 22},
-		{Title: "Release Date", Width: 30},
+		{Title: "Date", Width: 30},
 		{Title: "Hash", Width: 10},
 	}
 
 	rows := make([]table.Row, len(tagInfos))
 	for i, info := range tagInfos {
-		rows[i] = table.Row{info.Tag, info.Committer, info.CommitterEmail, info.Date, info.Hash}
+		rows[i] = table.Row{info.Tag, info.Author, info.AuthorEmail, info.Date, info.Hash}
 	}
 
 	t := table.New(

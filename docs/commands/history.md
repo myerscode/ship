@@ -17,10 +17,10 @@ Shows all version tags sorted latest-first with:
 
 | Column | Description |
 |--------|-------------|
-| Tag | Version tag name |
-| Committer | Who created the tag |
-| Email | Committer email |
-| Release Date | When the tag was created |
+| Tag | Tag name as stored in git (including any `v` prefix) |
+| Author | Author of the tagged commit |
+| Email | Author email |
+| Date | When the tag was created (commit date for lightweight tags) |
 | Hash | Short commit hash |
 
 ## Navigation
