@@ -209,3 +209,12 @@ func TestCommit_ShortHash(t *testing.T) {
 	assert.Equal(t, "aabbccdd", Commit{Hash: "aabbccdd11223344"}.ShortHash())
 	assert.Equal(t, "abc", Commit{Hash: "abc"}.ShortHash())
 }
+
+func TestValidateSigningKey(t *testing.T) {
+	for _, ok := range []string{"", "ABCD1234", "rupert_k@example.com", "<arthur@example.com>"} {
+		assert.NoError(t, ValidateSigningKey(ok), ok)
+	}
+	for _, bad := range []string{"-bad", "--flag", "key with space", "a;b"} {
+		assert.Error(t, ValidateSigningKey(bad), bad)
+	}
+}
