@@ -28,8 +28,8 @@ ship [global-flags] <command> [command-flags]
 | `--help` | `-h` | | Show help |
 | `--config` | | `$HOME/.ship.yaml` | Config file path |
 | `--debug` | | `false` | Debug logging |
-| `--verbose` | | `false` | Verbose logging |
-| `--silent` | | `false` | Disable logging |
+| `--verbose` | | `false` | No-op; info logging is already the default |
+| `--silent` | | `false` | Suppress log messages (previews and generated content still print) |
 | `--dry-run` | | `false` | Preview without changes |
 | `--directory` | `-d` | `.` | Repository path |
 | `--auto-approve` | | `false` | Skip confirmation prompts |

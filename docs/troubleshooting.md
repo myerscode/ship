@@ -9,7 +9,6 @@ sidebar:
 
 ```bash
 ship --debug bump --dry-run
-ship --verbose changelog --dry-run
 ```
 
 ## Common Issues

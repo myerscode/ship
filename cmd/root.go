@@ -76,8 +76,8 @@ func init() {
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: $HOME/.ship.yaml, overridden by ./.ship.yaml)")
 
 	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
-	rootCmd.PersistentFlags().Bool("silent", false, "disable all logging output")
-	rootCmd.PersistentFlags().Bool("verbose", false, "enable verbose logging (info level and above)")
+	rootCmd.PersistentFlags().Bool("silent", false, "suppress log messages (command output such as previews is still printed)")
+	rootCmd.PersistentFlags().Bool("verbose", false, "no-op, kept for compatibility: info-level logging is already the default (use --debug for more)")
 
 	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
 	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
