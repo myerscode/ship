@@ -681,11 +681,11 @@ func TestGetTagHistory(t *testing.T) {
 		require.Len(t, infos, 2)
 
 		// Latest first
-		assert.Equal(t, "2.0.0", infos[0].Tag)
-		assert.Equal(t, "1.0.0", infos[1].Tag)
+		assert.Equal(t, "v2.0.0", infos[0].Tag)
+		assert.Equal(t, "v1.0.0", infos[1].Tag)
 
 		// Metadata populated
-		assert.NotEmpty(t, infos[0].Committer)
+		assert.NotEmpty(t, infos[0].Author)
 		assert.NotEmpty(t, infos[0].Hash)
 		assert.NotEmpty(t, infos[0].Date)
 		assert.Len(t, infos[0].Hash, 8)

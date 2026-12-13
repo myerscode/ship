@@ -168,3 +168,25 @@ func TestGetLatestTag_EmptyRepoHasNoTags(t *testing.T) {
 	_, err := NewService(Config{Path: dir}).GetLatestTag()
 	assert.ErrorIs(t, err, ErrNoTags)
 }
+
+func TestGetTagHistory_AnnotatedAndLightweight(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: second")
+	gittest.TagAnnotated(t, "2.0.0", "Release by Rupert")
+	gittest.Tag(t, "not-a-version")
+
+	infos, err := NewService(Config{Path: "."}).GetTagHistory()
+	require.NoError(t, err)
+	require.Len(t, infos, 2)
+
+	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", infos[0].Tag)
+	assert.Equal(t, string(head)[:8], infos[0].Hash, "annotated tags show the commit, not the tag object")
+	assert.NotEmpty(t, infos[0].Author)
+	assert.Equal(t, "v1.0.0", infos[1].Tag, "real tag name is kept")
+	assert.NotEmpty(t, infos[1].Author)
+}
