@@ -98,7 +98,7 @@ var printOut io.Writer = os.Stdout
 // Print writes command output (previews, generated content) to stdout as plain
 // text, without level or timestamp. Unlike log messages it ignores --silent.
 func Print(msg any) {
-	fmt.Fprintln(printOut, msg)
+	_, _ = fmt.Fprintln(printOut, msg)
 }
 
 // Success logs a success message with a distinct green "DONE" level prefix.
