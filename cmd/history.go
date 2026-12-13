@@ -68,7 +68,7 @@ func runHistory(cmd *cobra.Command, args []string) error {
 	logger.Info("Fetching tag history", "directory", cfg.Directory)
 
 	gitSvc := git.NewService(git.Config{
-		Path:      cfg.Directory,
+		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
 	})
 

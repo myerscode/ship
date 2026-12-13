@@ -321,12 +321,12 @@ func TestParse_MalformedVersionString(t *testing.T) {
 
 func TestParse_TableDriven(t *testing.T) {
 	tests := []struct {
-		name           string
-		input          string
-		wantErr        bool
-		wantEntries    int
-		wantHeader     string
-		checkFn        func(t *testing.T, cl *Changelog)
+		name        string
+		input       string
+		wantErr     bool
+		wantEntries int
+		wantHeader  string
+		checkFn     func(t *testing.T, cl *Changelog)
 	}{
 		{
 			name:        "empty file",

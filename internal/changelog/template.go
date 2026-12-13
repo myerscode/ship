@@ -228,5 +228,3 @@ func Render(tmpl *template.Template, data ChangelogData) (string, error) {
 	}
 	return buf.String(), nil
 }
-
-

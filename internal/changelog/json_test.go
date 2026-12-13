@@ -1,8 +1,8 @@
 package changelog
 
 import (
-	"strings"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"ship/internal/git"

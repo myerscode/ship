@@ -21,11 +21,11 @@ type Changelog struct {
 type parserState int
 
 const (
-	stateStart       parserState = iota // reading header lines
-	stateInEntry                        // captured version + date
-	stateInSection                      // captured section name
-	stateInItem                         // captured a list item
-	stateInItemBody                     // continuation lines for an item
+	stateStart      parserState = iota // reading header lines
+	stateInEntry                       // captured version + date
+	stateInSection                     // captured section name
+	stateInItem                        // captured a list item
+	stateInItemBody                    // continuation lines for an item
 )
 
 var (
