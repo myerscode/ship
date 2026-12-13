@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ship/internal/changelog"
 	"ship/internal/release"
 	"ship/internal/support/logger"
 	"ship/internal/support/validate"
@@ -82,6 +83,12 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 
 	logger.Info("Starting release process")
+
+	tmpl, err := changelog.LoadTemplate(viper.GetString("changelog-template"))
+	if err != nil {
+		return fmt.Errorf("failed to load template: %w", err)
+	}
+	opts.Changelog.Template = tmpl
 
 	cleanedDir, err := validate.GitDirectory(opts.Directory)
 	if err != nil {
