@@ -177,17 +177,6 @@ func TestCommitCategorization(t *testing.T) {
 	assert.Len(t, entry.Sections["Documentation Changes"], 1)
 }
 
-func TestHasCommits(t *testing.T) {
-	empty := ChangelogEntry{Version: version.New(1, 0, 0), Sections: map[string][]git.ConventionalCommit{}}
-	assert.False(t, hasCommits(empty))
-
-	withFeats := ChangelogEntry{
-		Version:  version.New(1, 0, 0),
-		Sections: map[string][]git.ConventionalCommit{"New Features": {{Type: "feat"}}},
-	}
-	assert.True(t, hasCommits(withFeats))
-}
-
 func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
 	gen := newTestGenerator(t)
 
@@ -412,4 +401,27 @@ func TestGenerateForAllTags_UsesTagDateNotClock(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	assert.Equal(t, "March 4, 2021", entries[0].Date)
+}
+
+func TestGenerateForAllTags_KeepsTagsWithoutRelevantCommits(t *testing.T) {
+	gen := newTestGenerator(t)
+
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+	gittest.Tag(t, "v1.0.0")
+
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "chore: Gerald housekeeping")
+	gittest.Tag(t, "v1.0.1")
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+
+	tags, err := gen.git.GetAllTags()
+	require.NoError(t, err)
+	cl := &Changelog{Entries: entries}
+	assert.False(t, ValidateWithTags(cl, tags).HasIssues(), "every tag has an entry, so validate agrees with regenerate")
 }

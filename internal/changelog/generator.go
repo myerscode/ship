@@ -85,9 +85,9 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
 		}
 
-		if hasCommits(entry) {
-			entries = append(entries, entry)
-		}
+		// Tags with no changelog-relevant commits are kept so that --validate
+		// (which expects an entry per tag) agrees with what --regenerate writes.
+		entries = append(entries, entry)
 	}
 
 	return entries, nil
@@ -199,14 +199,4 @@ func (g *Generator) categoriseCommits(v *version.Version, commits []git.Conventi
 	}
 
 	return entry
-}
-
-// hasCommits checks if a changelog entry has any commits
-func hasCommits(entry ChangelogEntry) bool {
-	for _, commits := range entry.Sections {
-		if len(commits) > 0 {
-			return true
-		}
-	}
-	return false
 }
