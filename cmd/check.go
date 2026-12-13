@@ -96,5 +96,9 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	logger.Info(fmt.Sprintf("Checked %d commits", total),
 		"wanted", len(result.Wanted), "ignored", len(result.Ignored), "violations", len(result.Violations))
 
+	if len(result.Violations) > 0 {
+		return fmt.Errorf("%d commit(s) do not follow the conventional commit format", len(result.Violations))
+	}
+
 	return nil
 }
