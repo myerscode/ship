@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"strings"
 	"encoding/json"
 	"testing"
 
@@ -202,7 +203,8 @@ func TestFormatQueryOutput_Markdown(t *testing.T) {
 	}
 	output, err := FormatQueryOutput(entry, nil, "markdown")
 	require.NoError(t, err)
-	assert.Contains(t, output, "## [1.0.0]")
+	assert.True(t, strings.HasPrefix(output, "## [1.0.0]"), "no changelog preamble before the entry")
+	assert.NotContains(t, output, "Keep a Changelog")
 	assert.Contains(t, output, "add feature")
 }
 

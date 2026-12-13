@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"ship/internal/git"
 )
@@ -119,10 +120,22 @@ func FormatQueryOutput(entry *ChangelogEntry, entries []ChangelogEntry, format s
 		return FormatEntriesJSON(entries)
 	case "markdown":
 		if entry != nil {
-			return FormatMarkdown([]ChangelogEntry{*entry}), nil
+			entries = []ChangelogEntry{*entry}
 		}
-		return FormatMarkdown(entries), nil
+		return formatEntriesMarkdown(entries)
 	default:
 		return "", fmt.Errorf("unknown format %q: supported formats are 'markdown' and 'json'", format)
 	}
+}
+
+// formatEntriesMarkdown renders entries in their given order without the file
+// preamble, so the output can be used directly as release notes.
+func formatEntriesMarkdown(entries []ChangelogEntry) (string, error) {
+	data := NewChangelogData("", entries)
+	data.Header = ""
+	out, err := Render(DefaultTemplate(), data)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(out, "\n") + "\n", nil
 }
