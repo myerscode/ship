@@ -13,6 +13,7 @@ import (
 // Sections maps header names (e.g. "New Features", "Bug Fixes") to their commits.
 type ChangelogEntry struct {
 	Version  *version.Version
+	Label    string // raw heading text for non-semver, non-Unreleased headings (e.g. "v0.9")
 	Date     string
 	Sections map[string][]git.ConventionalCommit
 }

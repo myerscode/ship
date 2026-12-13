@@ -156,6 +156,8 @@ func convertEntry(entry ChangelogEntry) TemplateEntry {
 	versionStr := "Unreleased"
 	if entry.Version != nil {
 		versionStr = entry.Version.String()
+	} else if entry.Label != "" {
+		versionStr = entry.Label
 	}
 	te := TemplateEntry{
 		Version: versionStr,

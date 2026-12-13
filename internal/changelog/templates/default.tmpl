@@ -1,4 +1,4 @@
-{{.Header}}{{range .Entries}}## [{{.Version}}] - {{.Date}}
+{{.Header}}{{range .Entries}}## [{{.Version}}]{{if .Date}} - {{.Date}}{{end}}
 
 {{range .Sections}}### {{.Name}}
 
