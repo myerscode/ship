@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"ship/internal/support/config"
 	"ship/internal/support/logger"
@@ -17,7 +18,7 @@ const configFileName = ".ship.yaml"
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Create a .ship.yaml configuration file",
-	Long: `Create a .ship.yaml in the current directory. Runs an interactive wizard
+	Long: `Create a .ship.yaml in the current directory (or --directory). Runs an interactive wizard
 by default, or use --minimal/--full to skip interaction.`,
 	Example: `  ship init
   ship init --minimal
@@ -34,7 +35,10 @@ func init() {
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
-	if _, err := os.Stat(configFileName); err == nil {
+	dir := viper.GetString("directory")
+	configPath := filepath.Join(dir, configFileName)
+
+	if _, err := os.Stat(configPath); err == nil {
 		overwrite, err := prompt.Confirm("A .ship.yaml already exists. Overwrite it?", viper.GetBool("auto-approve"))
 		if err != nil {
 			return err
@@ -45,7 +49,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	dir := viper.GetString("directory")
 	minimal, _ := cmd.Flags().GetBool("minimal")
 	full, _ := cmd.Flags().GetBool("full")
 
@@ -65,11 +68,11 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to generate config: %w", err)
 	}
 
-	if err := os.WriteFile(configFileName, []byte(content), 0640); err != nil {
-		return fmt.Errorf("failed to write %s: %w", configFileName, err)
+	if err := os.WriteFile(configPath, []byte(content), 0640); err != nil {
+		return fmt.Errorf("failed to write %s: %w", configPath, err)
 	}
 
-	logger.Success("Created .ship.yaml")
+	logger.Success("Created .ship.yaml", "file", configPath)
 	return nil
 }
 

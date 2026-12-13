@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Creates a `.ship.yaml` configuration file in the current directory.
+Creates a `.ship.yaml` configuration file in the current directory, or in `--directory` if given.
 
 ```bash
 ship init [flags]
