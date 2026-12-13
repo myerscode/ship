@@ -12,6 +12,7 @@ import (
 
 func TestInitConfig_HyphenatedKeysReadFromEnv(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	t.Chdir(t.TempDir())
 	t.Setenv("SHIP_DRY_RUN", "true")
 	t.Setenv("SHIP_GIT_COMMIT_USER_NAME", "Arthur")
@@ -26,6 +27,7 @@ func TestInitConfig_ProjectOverridesHome(t *testing.T) {
 	home := t.TempDir()
 	project := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Chdir(project)
 	require.NoError(t, os.WriteFile(filepath.Join(home, ".ship.yaml"), []byte("repository-url: https://home.example/Rupert\nchangelog-header: from home\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("repository-url: https://project.example/Gerald\n"), 0o600))
@@ -40,6 +42,7 @@ func TestInitConfig_ProjectOverridesHome(t *testing.T) {
 func TestInitConfig_HomeOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Chdir(t.TempDir())
 	require.NoError(t, os.WriteFile(filepath.Join(home, ".ship.yaml"), []byte("repository-url: https://home.example/Arthur\n"), 0o600))
 
@@ -51,6 +54,7 @@ func TestInitConfig_HomeOnly(t *testing.T) {
 
 func TestGetCustomGitMessage(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	t.Chdir(t.TempDir())
 
 	initConfig()
