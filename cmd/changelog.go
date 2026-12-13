@@ -128,7 +128,10 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		}
 
 		gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
-		tags, _ := gitSvc.GetAllTags()
+		tags, err := gitSvc.GetAllTags()
+		if err != nil {
+			return fmt.Errorf("failed to get repository tags: %w", err)
+		}
 
 		var result *changelog.ValidationResult
 		if len(tags) > 0 {
