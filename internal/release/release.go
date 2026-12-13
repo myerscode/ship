@@ -2,6 +2,7 @@ package release
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"ship/internal/git"
 	"ship/internal/services"
@@ -124,7 +125,13 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return result, nil
 	}
 
-	operation, err := changelogService.DetermineOperation(opts.Changelog.Output, opts.Changelog.Regenerate)
+	// The changelog lives in the repository, not the cwd; git receives the path as given (relative to the repo via -C).
+	changelogPath := opts.Changelog.Output
+	if !filepath.IsAbs(changelogPath) {
+		changelogPath = filepath.Join(opts.Directory, changelogPath)
+	}
+
+	operation, err := changelogService.DetermineOperation(changelogPath, opts.Changelog.Regenerate)
 	if err != nil {
 		return nil, err
 	}
