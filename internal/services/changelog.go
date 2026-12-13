@@ -227,6 +227,14 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 		return "", fmt.Errorf("reformat would lose data: input has %d entries, output has %d", len(parsed.Entries), len(reparsed.Entries))
 	}
 
+	for i := range parsed.Entries {
+		for name, commits := range parsed.Entries[i].Sections {
+			if got := len(reparsed.Entries[i].Sections[name]); got != len(commits) {
+				return "", fmt.Errorf("reformat would lose data: section %q has %d commits, output has %d", name, len(commits), got)
+			}
+		}
+	}
+
 	return result, nil
 }
 
