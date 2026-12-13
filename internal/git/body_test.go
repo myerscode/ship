@@ -1,0 +1,62 @@
+package git
+
+import (
+	"os/exec"
+	"testing"
+
+	"ship/internal/version"
+
+	"github.com/purpleclay/gitz/gittest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestParseConventionalCommit_BreakingFooters(t *testing.T) {
+	tests := []struct {
+		name     string
+		commit   Commit
+		breaking bool
+	}{
+		{"footer in body", Commit{Message: "fix: tiny", Body: "BREAKING CHANGE: api removed"}, true},
+		{"hyphenated token", Commit{Message: "fix: tiny", Body: "Explain things.\n\nBREAKING-CHANGE: api removed"}, true},
+		{"footer after other footer", Commit{Message: "fix: tiny", Body: "Refs: #3\nBREAKING CHANGE: gone"}, true},
+		{"bang in subject", Commit{Message: "fix!: tiny"}, true},
+		{"mention mid-line is not a footer", Commit{Message: "fix: tiny", Body: "this is not a BREAKING CHANGE: really"}, false},
+		{"plain body", Commit{Message: "fix: tiny", Body: "Rupert asked for this."}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.breaking, ParseConventionalCommit(tt.commit).Breaking)
+		})
+	}
+}
+
+func TestParseConventionalCommit_SplitsBodyAndFooter(t *testing.T) {
+	got := ParseConventionalCommit(Commit{
+		Message: "feat: thing",
+		Body:    "First paragraph.\n\nSecond paragraph.\n\nRefs: #4\nReviewed-by: Gerald",
+	})
+	assert.Equal(t, "First paragraph.\n\nSecond paragraph.", got.Body)
+	assert.Equal(t, "Refs: #4\nReviewed-by: Gerald", got.Footer)
+}
+
+func TestBreakingChangeFooterBumpsMajor(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: first")
+	gittest.Tag(t, "1.0.0")
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	require.NoError(t, exec.Command("git", "commit", "-m", "fix: tiny", "-m", "BREAKING CHANGE: api removed by Arthur").Run())
+
+	svc := NewService(Config{Path: "."})
+	commits, err := svc.GetCommitsSinceTag("1.0.0")
+	require.NoError(t, err)
+	require.Len(t, commits, 1)
+	assert.Equal(t, "fix: tiny", commits[0].Message)
+
+	parsed := ParseConventionalCommit(commits[0])
+	assert.True(t, parsed.Breaking)
+	assert.Equal(t, version.BumpMajor, DetermineBumpType([]ConventionalCommit{*parsed}, []string{}, []string{"feat"}, []string{"fix"}))
+}

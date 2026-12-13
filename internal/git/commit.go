@@ -10,10 +10,19 @@ import (
 // Commit represents a git commit
 type Commit struct {
 	Hash        string
-	Message     string
+	Message     string // subject line
+	Body        string // everything after the subject, including footers
 	Author      string
 	AuthorEmail string
 	Date        string
+}
+
+// ShortHash returns the first 8 characters of the commit hash.
+func (c Commit) ShortHash() string {
+	if len(c.Hash) > 8 {
+		return c.Hash[:8]
+	}
+	return c.Hash
 }
 
 // ConventionalCommit represents a parsed conventional commit
@@ -31,25 +40,28 @@ type ConventionalCommit struct {
 }
 
 var (
-	// Conventional commit regex pattern
-	// Format: <type>(<scope>)!: <description>\n\n<body>\n\n<footer>
-	//
-	//   (\w+)              — type (e.g. feat, fix, chore)
-	//   (?:\(([^)]+)\))?   — optional scope in parentheses (e.g. (auth))
-	//   (!)?               — optional breaking change indicator
-	//   :\s*(.+)           — colon separator followed by the description
-	//   (?:\n\n([\s\S]*?))? — optional body (first paragraph after blank line)
-	//   (?:\n\n([\s\S]+))? — optional footer (second paragraph, e.g. BREAKING CHANGE: ...)
-	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)(?:\n\n([\s\S]*?))?(?:\n\n([\s\S]+))?$`)
+	// Conventional commit subject: <type>(<scope>)!: <description>
+	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)$`)
+
+	// A footer token per the Conventional Commits spec, e.g. "Refs: #1", "Closes #2", "BREAKING CHANGE: x".
+	footerLineRegex = regexp.MustCompile(`^(?:BREAKING[ -]CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #)`)
+
+	// A line that starts with the breaking change token.
+	breakingLineRegex = regexp.MustCompile(`^BREAKING[ -]CHANGE: `)
 )
 
-// ParseConventionalCommit parses a commit message into a ConventionalCommit
+// ParseConventionalCommit parses a commit into a ConventionalCommit.
+// The subject comes from commit.Message (any text after its first line is treated
+// as body); commit.Body supplies the body and footers.
 func ParseConventionalCommit(commit Commit) *ConventionalCommit {
-	matches := conventionalCommitRegex.FindStringSubmatch(commit.Message)
+	subject, rest, _ := strings.Cut(commit.Message, "\n")
+	body := strings.TrimSpace(strings.TrimSpace(rest) + "\n" + strings.TrimSpace(commit.Body))
+
+	matches := conventionalCommitRegex.FindStringSubmatch(subject)
 	if matches == nil {
 		return &ConventionalCommit{
 			Type:        "other",
-			Description: commit.Message,
+			Description: subject,
 			Hash:        commit.Hash,
 			Author:      commit.Author,
 			AuthorEmail: commit.AuthorEmail,
@@ -57,7 +69,7 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 		}
 	}
 
-	conventionalCommit := &ConventionalCommit{
+	cc := &ConventionalCommit{
 		Type:        matches[1],
 		Scope:       matches[2],
 		Breaking:    matches[3] == "!",
@@ -68,18 +80,22 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 		Date:        commit.Date,
 	}
 
-	if len(matches) > 5 && matches[5] != "" {
-		conventionalCommit.Body = matches[5]
-	}
-
-	if len(matches) > 6 && matches[6] != "" {
-		conventionalCommit.Footer = matches[6]
-		if strings.Contains(strings.ToUpper(conventionalCommit.Footer), "BREAKING CHANGE") {
-			conventionalCommit.Breaking = true
+	for _, line := range strings.Split(body, "\n") {
+		if breakingLineRegex.MatchString(line) || strings.HasPrefix(line, "BREAKING-CHANGE: ") {
+			cc.Breaking = true
 		}
 	}
 
-	return conventionalCommit
+	// The last paragraph is the footer block when it starts with a footer token.
+	paragraphs := strings.Split(body, "\n\n")
+	last := paragraphs[len(paragraphs)-1]
+	if body != "" && footerLineRegex.MatchString(last) {
+		cc.Footer = strings.TrimSpace(last)
+		paragraphs = paragraphs[:len(paragraphs)-1]
+	}
+	cc.Body = strings.TrimSpace(strings.Join(paragraphs, "\n\n"))
+
+	return cc
 }
 
 // DetermineBumpType determines the version bump type based on conventional commits
