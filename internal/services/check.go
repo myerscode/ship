@@ -35,7 +35,7 @@ func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResu
 			hash = hash[:8]
 		}
 
-		if parsed.Type == "other" {
+		if !parsed.Valid {
 			result.Violations = append(result.Violations, CheckedCommit{
 				Hash:    hash,
 				Message: commit.Message,

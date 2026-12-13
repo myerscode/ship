@@ -170,6 +170,7 @@ func TestParseConventionalCommit(t *testing.T) {
 			},
 			expected: &ConventionalCommit{
 				Type:        "feat",
+				Valid:       true,
 				Description: "add new feature",
 				Hash:        "abc123",
 				Author:      "John Doe",
@@ -186,6 +187,7 @@ func TestParseConventionalCommit(t *testing.T) {
 			},
 			expected: &ConventionalCommit{
 				Type:        "fix",
+				Valid:       true,
 				Scope:       "auth",
 				Description: "resolve login issue",
 				Hash:        "def456",
@@ -203,6 +205,7 @@ func TestParseConventionalCommit(t *testing.T) {
 			},
 			expected: &ConventionalCommit{
 				Type:        "feat",
+				Valid:       true,
 				Description: "remove deprecated API",
 				Breaking:    true,
 				Hash:        "ghi789",
@@ -220,6 +223,7 @@ func TestParseConventionalCommit(t *testing.T) {
 			},
 			expected: &ConventionalCommit{
 				Type:        "feat",
+				Valid:       true,
 				Description: "add user authentication",
 				Body:        "Implement JWT-based authentication system",
 				Footer:      "BREAKING CHANGE: API endpoints now require authentication",

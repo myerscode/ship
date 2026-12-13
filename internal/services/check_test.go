@@ -89,3 +89,18 @@ func TestClassifyCommits_ShortHashPreserved(t *testing.T) {
 
 	assert.Equal(t, "abc1234", result.Wanted[0].Hash)
 }
+
+func TestClassifyCommits_ExplicitOtherTypeIsNotViolation(t *testing.T) {
+	mapping := config.TypeMapping{"other": "Other Changes"}
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: "other: tweak by Rupert"},
+		{Hash: "1122334455667788", Message: "Update README"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Len(t, result.Wanted, 1)
+	assert.Equal(t, "other", result.Wanted[0].Type)
+	assert.Len(t, result.Violations, 1)
+	assert.Equal(t, "Update README", result.Violations[0].Message)
+}
