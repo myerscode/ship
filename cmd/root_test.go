@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"path/filepath"
 	"testing"
 
 	"github.com/spf13/pflag"
@@ -48,4 +49,15 @@ func TestVersionFlag(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Contains(t, out, version)
+}
+
+func TestInitWritesToDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	target := t.TempDir()
+
+	_, err := runRoot(t, "init", "--minimal", "--directory", target)
+
+	assert.NoError(t, err)
+	assert.FileExists(t, filepath.Join(target, ".ship.yaml"))
+	assert.NoFileExists(t, ".ship.yaml")
 }
