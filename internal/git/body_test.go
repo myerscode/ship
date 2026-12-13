@@ -190,3 +190,17 @@ func TestGetTagHistory_AnnotatedAndLightweight(t *testing.T) {
 	assert.Equal(t, "v1.0.0", infos[1].Tag, "real tag name is kept")
 	assert.NotEmpty(t, infos[1].Author)
 }
+
+func TestResolveVersionTag_SeesTagsCreatedByService(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "1.0.0")
+	svc := NewService(Config{Path: "."})
+
+	_, err := svc.resolveVersionTag(version.New(1, 1, 0))
+	require.Error(t, err)
+
+	require.NoError(t, svc.CreateVersionTag(version.New(1, 1, 0)))
+	tag, err := svc.resolveVersionTag(version.New(1, 1, 0))
+	require.NoError(t, err)
+	assert.Equal(t, "v1.1.0", tag)
+}
