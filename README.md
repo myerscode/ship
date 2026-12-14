@@ -11,6 +11,14 @@ A CLI tool for automating software releases using [conventional commits](https:/
 - Safe by default with confirmation prompts and dry-run mode
 - Automation-friendly with `--auto-approve` and environment variable support
 
+## Installation
+
+```bash
+go install github.com/myerscode/ship@latest
+```
+
+Or build from a checkout with `go build -o ship`.
+
 ## Quick Start
 
 ```bash
