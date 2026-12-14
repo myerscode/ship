@@ -3,6 +3,6 @@
 # Git Commit Configuration
 git-commit-user-name: {{yaml .UserName}}
 git-commit-user-email: {{yaml .UserEmail}}
-# Message for the empty commit made by `release --release-commit`.
-# Leave unset to use "<tag> release".
+# Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
+# for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
