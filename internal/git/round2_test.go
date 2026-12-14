@@ -187,3 +187,17 @@ func TestPushTag_TagSharedWithBranch(t *testing.T) {
 	require.NoError(t, svc.PushTag("1.0.0"))
 	assert.Contains(t, run(t, remote, "tag", "-l"), "1.0.0")
 }
+
+func TestGetTagHistory_TagOfAnnotatedTag(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "-a", "1.0.0", "-m", "Release")
+	run(t, dir, "tag", "-a", "2.0.0", "-m", "Alias", "1.0.0")
+	head := run(t, dir, "rev-parse", "HEAD")
+
+	infos, err := NewService(Config{Path: dir}).GetTagHistory()
+	require.NoError(t, err)
+	require.NotEmpty(t, infos)
+	assert.Equal(t, "2.0.0", infos[0].Tag)
+	assert.Equal(t, head[:8], infos[0].Hash)
+	assert.Equal(t, "Rupert", infos[0].Author)
+}
