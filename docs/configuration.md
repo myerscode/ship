@@ -66,7 +66,7 @@ export SHIP_REPOSITORY_URL="https://github.com/user/repo"
 | `changelog-header` | | `SHIP_CHANGELOG_HEADER` | Custom changelog preamble |
 | `repository-url` | | `SHIP_REPOSITORY_URL` | Base URL for commit links |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
-| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID or email identifier, passed to `git tag -u` to sign tags |
+| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
 | `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
 | `git-commit-user-email` | | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
 | `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Commit message |
