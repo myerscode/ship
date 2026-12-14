@@ -125,3 +125,15 @@ func TestTypeWithoutForceBumpIsRejected(t *testing.T) {
 	_, err := runRoot(t, "bump", "--dry-run", "--force-bump", "--type", "major")
 	assert.NoError(t, err)
 }
+
+func TestHistoryWithoutTTYPrintsPlainTable(t *testing.T) {
+	taggedRepo(t)
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "history")
+		require.NoError(t, err)
+	})
+
+	assert.Contains(t, out, "v1.0.1")
+	assert.Contains(t, out, "TAG")
+}
