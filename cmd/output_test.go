@@ -108,3 +108,20 @@ func TestSilentKeepsValidationOutput(t *testing.T) {
 	})
 	assert.Contains(t, out, "version entries found")
 }
+
+func TestTypeWithoutForceBumpIsRejected(t *testing.T) {
+	taggedRepo(t)
+
+	for _, args := range [][]string{
+		{"bump", "--dry-run", "--type", "major"},
+		{"bump", "--dry-run", "--bump-version", "2.0.0"},
+		{"release", "--dry-run", "--type", "major"},
+	} {
+		_, err := runRoot(t, args...)
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "--force-bump", args)
+	}
+
+	_, err := runRoot(t, "bump", "--dry-run", "--force-bump", "--type", "major")
+	assert.NoError(t, err)
+}
