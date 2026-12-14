@@ -3,10 +3,10 @@ package services
 import (
 	"fmt"
 
-	"ship/internal/git"
-	"ship/internal/support/config"
-	"ship/internal/support/logger"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // VersionService provides version calculation operations

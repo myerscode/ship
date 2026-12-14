@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // Commit represents a git commit

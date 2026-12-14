@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strings"
 
-	"ship/internal/git"
-	"ship/internal/support/logger"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // Changelog represents a fully parsed changelog file.

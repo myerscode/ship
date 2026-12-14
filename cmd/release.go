@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"ship/internal/changelog"
-	"ship/internal/release"
-	"ship/internal/support/config"
-	"ship/internal/support/logger"
-	"ship/internal/support/validate"
+	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/release"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"

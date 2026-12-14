@@ -6,12 +6,12 @@ import (
 	"strings"
 	"text/template"
 
-	"ship/internal/changelog"
-	"ship/internal/git"
-	"ship/internal/support/config"
-	"ship/internal/support/fsutil"
-	"ship/internal/support/logger"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/fsutil"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // ChangelogService provides changelog operations

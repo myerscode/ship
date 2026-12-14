@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"ship/internal/git"
-	"ship/internal/support/config"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
 )
 
 // CheckResult holds the three-way classification of commits.

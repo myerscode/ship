@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"ship/internal/git"
+	"github.com/myerscode/ship/internal/git"
 )
 
 // JSONEntry is a JSON-serializable representation of a changelog entry.

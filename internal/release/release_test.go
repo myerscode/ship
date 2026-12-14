@@ -7,7 +7,7 @@ import (
 	"testing"
 	"text/template"
 
-	"ship/internal/git"
+	"github.com/myerscode/ship/internal/git"
 
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/stretchr/testify/assert"

@@ -4,7 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/version"
 	"strings"
 	"testing"
 

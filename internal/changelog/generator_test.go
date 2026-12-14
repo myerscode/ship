@@ -7,9 +7,9 @@ import (
 	"testing/quick"
 	"time"
 
-	"ship/internal/git"
-	"ship/internal/support/config"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/spf13/viper"

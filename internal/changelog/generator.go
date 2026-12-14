@@ -6,9 +6,9 @@ import (
 
 	"github.com/spf13/viper"
 
-	"ship/internal/git"
-	"ship/internal/support/config"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // ChangelogEntry represents a single changelog entry.

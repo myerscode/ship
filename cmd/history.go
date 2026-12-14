@@ -6,9 +6,9 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"ship/internal/git"
-	"ship/internal/support/config"
-	"ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/logger"
 
 	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"

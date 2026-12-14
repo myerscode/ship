@@ -1,6 +1,6 @@
 package changelog
 
-import "ship/internal/support/config"
+import "github.com/myerscode/ship/internal/support/config"
 
 // sectionOrder defines the rendering order for changelog sections.
 // Known sections render in this order; unknown sections are appended alphabetically.

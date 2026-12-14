@@ -3,8 +3,8 @@ package services
 import (
 	"testing"
 
-	"ship/internal/git"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/stretchr/testify/assert"

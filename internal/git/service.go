@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"ship/internal/support/logger"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // commitDelimiter separates fields in git log output. Git rejects NUL in commit messages,
