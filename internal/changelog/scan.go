@@ -26,6 +26,7 @@ func scanLines(content string) (lines []line, bom bool, eol string) {
 		eol = "\r\n"
 	}
 
+	var fenceMark string // the open fence's marker ("```" or "~~~"), empty outside a fence
 	for off := base; off < len(content); {
 		end := strings.IndexByte(content[off:], '\n')
 		next := len(content)
@@ -36,9 +37,38 @@ func scanLines(content string) (lines []line, bom bool, eol string) {
 		}
 		text = strings.TrimSuffix(text, "\r")
 		ln := line{text: text, off: off}
-		ln.heading = parseHeading(text)
+		if mark := fenceMarker(text); mark != "" && (fenceMark == "" || strings.HasPrefix(mark, fenceMark[:1]) && len(mark) >= len(fenceMark)) {
+			// A fence delimiter: opens a block, or closes the one that is open.
+			ln.fence = true
+			if fenceMark == "" {
+				fenceMark = mark
+			} else {
+				fenceMark = ""
+			}
+		} else if fenceMark != "" {
+			ln.fence = true
+		} else {
+			ln.heading = parseHeading(text)
+		}
 		lines = append(lines, ln)
 		off = next
 	}
 	return lines, bom, eol
+}
+
+// fenceMarker returns the leading run of backticks or tildes (3 or more) of a
+// possible fence delimiter line, or "" when the line is not one.
+func fenceMarker(text string) string {
+	t := strings.TrimLeft(text, " \t")
+	if len(t) < 3 || (t[0] != '`' && t[0] != '~') {
+		return ""
+	}
+	n := 0
+	for n < len(t) && t[n] == t[0] {
+		n++
+	}
+	if n < 3 {
+		return ""
+	}
+	return t[:n]
 }

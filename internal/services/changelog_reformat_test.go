@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"ship/internal/changelog"
+	"ship/internal/version"
 )
 
 const fixtureDir = "../changelog/testdata"
@@ -90,4 +91,25 @@ func TestReformat_FailsRatherThanLosingContent(t *testing.T) {
 func TestReformat_KeepsHeaderWhenSectionHeadingPrecedesFirstEntry(t *testing.T) {
 	out := reformatFixture(t, copyFixture(t, "keepachangelog.md"))
 	assert.True(t, strings.HasPrefix(out, "# Changelog\n\nAll notable changes to Rupert's project"))
+}
+
+func TestInsertEntry_IgnoresHeadingsInsideCodeFences(t *testing.T) {
+	existing := "# Changelog\n\nExample of the format:\n\n```markdown\n## [9.9.9] - 2099-01-01\n```\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
+	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
+
+	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	require.NoError(t, err)
+
+	fenceAt := strings.Index(got, "## [9.9.9]")
+	newAt := strings.Index(got, "## [1.1.0]")
+	oldAt := strings.Index(got, "## [1.0.0]")
+	assert.Greater(t, newAt, fenceAt, "new entry goes after the fenced example")
+	assert.Less(t, newAt, oldAt)
+}
+
+func TestReformat_KeepsFencedHeadingsAsContent(t *testing.T) {
+	out := reformatFixture(t, copyFixture(t, "fenced.md"))
+	assert.Contains(t, out, "  ## [9.9.9] - 2099-01-01")
+	assert.Contains(t, out, "  - not a real entry")
+	assert.Equal(t, 1, strings.Count(out, "\n## ["), "the fenced heading is not an entry")
 }
