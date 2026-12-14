@@ -137,3 +137,24 @@ func TestHistoryWithoutTTYPrintsPlainTable(t *testing.T) {
 	assert.Contains(t, out, "v1.0.1")
 	assert.Contains(t, out, "TAG")
 }
+
+func TestMutuallyExclusiveFlagsReportedBeforeTemplateLoad(t *testing.T) {
+	taggedRepo(t)
+
+	_, err := runRoot(t, "changelog", "--reformat", "--validate", "--template", "missing.tmpl")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "mutually exclusive")
+}
+
+func TestTemplateResolvedRelativeToDirectory(t *testing.T) {
+	repo := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "Gerald.tmpl"), []byte("x"), 0o600))
+	t.Chdir(t.TempDir())
+
+	assert.Equal(t, filepath.Join(repo, "Gerald.tmpl"), resolveTemplatePath(repo, "Gerald.tmpl"))
+	assert.Equal(t, "absent.tmpl", resolveTemplatePath(repo, "absent.tmpl"))
+
+	require.NoError(t, os.WriteFile("Gerald.tmpl", []byte("y"), 0o600))
+	assert.Equal(t, "Gerald.tmpl", resolveTemplatePath(repo, "Gerald.tmpl"), "cwd wins for backward compatibility")
+}

@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"ship/internal/changelog"
@@ -46,6 +48,26 @@ func init() {
 
 }
 
+// resolveTemplatePath keeps a template path that exists relative to the cwd
+// (backward compatible) and otherwise tries it relative to --directory.
+func resolveTemplatePath(dir, path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	if alt := filepath.Join(dir, path); fileExists(alt) {
+		return alt
+	}
+	return path
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
+
 // getCustomGitMessage returns the git commit message only if explicitly set by user
 func getCustomGitMessage() string {
 	// The default (a changelog message) must not be used for release commits,
@@ -83,12 +105,6 @@ func runRelease(cmd *cobra.Command, args []string) error {
 
 	logger.Info("Starting release process")
 
-	tmpl, err := changelog.LoadTemplate(viper.GetString("changelog-template"))
-	if err != nil {
-		return fmt.Errorf("failed to load template: %w", err)
-	}
-	opts.Changelog.Template = tmpl
-
 	cleanedDir, err := validate.GitDirectory(opts.Directory)
 	if err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
@@ -100,6 +116,12 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	opts.Changelog.Output = outRel
+
+	tmpl, err := changelog.LoadTemplate(resolveTemplatePath(cleanedDir, viper.GetString("changelog-template")))
+	if err != nil {
+		return fmt.Errorf("failed to load template: %w", err)
+	}
+	opts.Changelog.Template = tmpl
 
 	commit := config.ResolveCommitConfig(cleanedDir)
 	opts.Git.UserName = commit.UserName
