@@ -59,3 +59,14 @@ func TestGitCmd_IgnoresRepositoryEnvironment(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.0", v.String())
 }
+
+func TestGetCommitsSinceTag_ControlCharsInBody(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "1.0.0")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: tiny", "-m", "Gerald wrote \x1e here\n\nBREAKING CHANGE: api removed")
+
+	commits, err := NewService(Config{Path: dir}).GetCommitsSinceTag("1.0.0")
+	require.NoError(t, err)
+	require.Len(t, commits, 1)
+	assert.True(t, ParseConventionalCommit(commits[0]).Breaking)
+}
