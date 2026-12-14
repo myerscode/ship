@@ -92,3 +92,7 @@ func TestInitWizardWithoutTTYGivesWizardSpecificError(t *testing.T) {
 	assert.Contains(t, err.Error(), "--minimal")
 	assert.NotContains(t, err.Error(), "--auto-approve")
 }
+
+func TestBuildVersionKeepsLdflagsValue(t *testing.T) {
+	assert.Equal(t, "1.2.3", buildVersion("1.2.3"))
+}
