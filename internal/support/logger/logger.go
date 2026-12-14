@@ -92,13 +92,17 @@ func Fatal(msg any, keyvals ...any) {
 	logger.Fatal(msg, keyvals...)
 }
 
-// printOut is where Print writes; replaceable in tests.
-var printOut io.Writer = os.Stdout
+// printOut is where Print writes; nil means the current os.Stdout. Replaceable in tests.
+var printOut io.Writer
 
 // Print writes command output (previews, generated content) to stdout as plain
 // text, without level or timestamp. Unlike log messages it ignores --silent.
 func Print(msg any) {
-	_, _ = fmt.Fprintln(printOut, msg)
+	w := printOut
+	if w == nil {
+		w = os.Stdout
+	}
+	_, _ = fmt.Fprintln(w, msg)
 }
 
 // Success logs a success message with a distinct green "DONE" level prefix.
