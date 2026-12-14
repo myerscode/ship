@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 
 	"ship/internal/support/config"
@@ -152,8 +153,8 @@ func runEnv(cmd *cobra.Command, args []string) {
 		fmt.Println(warnStyle.Render("✗ No config file detected"))
 		fmt.Println("  Searched locations:")
 		home, _ := os.UserHomeDir()
-		fmt.Printf("    - %s/.ship.yaml\n", home)
-		fmt.Println("    - ./.ship.yaml")
+		fmt.Printf("    - %s\n", filepath.Join(home, configFileName))
+		fmt.Println("    - " + filepath.Join(".", configFileName))
 	}
 	fmt.Println()
 
