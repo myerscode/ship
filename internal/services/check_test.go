@@ -104,3 +104,17 @@ func TestClassifyCommits_ExplicitOtherTypeIsNotViolation(t *testing.T) {
 	assert.Len(t, result.Violations, 1)
 	assert.Equal(t, "Update README", result.Violations[0].Message)
 }
+
+func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
+	mapping := config.TypeMapping{"feat": "New Features"}
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: `Revert "feat: Rupert's login"`},
+		{Hash: "1122334455667788", Message: "Feat: add login"},
+	}
+
+	result := ClassifyCommits(commits, mapping)
+
+	assert.Empty(t, result.Violations)
+	assert.Len(t, result.Wanted, 1)
+	assert.Len(t, result.Ignored, 1)
+}

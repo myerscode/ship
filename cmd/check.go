@@ -46,7 +46,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to get current version: %w", err)
 	}
 
-	commits, err := gitSvc.GetCommitsSinceVersion(currentVersion)
+	commits, err := gitSvc.GetNonMergeCommitsSinceVersion(currentVersion)
 	if err != nil {
 		return fmt.Errorf("failed to get commits: %w", err)
 	}
