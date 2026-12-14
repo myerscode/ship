@@ -207,17 +207,6 @@ func (v *Version) IsLessThan(other *Version) bool {
 	return v.Compare(other) < 0
 }
 
-// IsEqual returns true if v == other
-func (v *Version) IsEqual(other *Version) bool {
-	return v.Compare(other) == 0
-}
-
-// IsValid checks if a version string is valid semantic version
-func IsValid(versionStr string) bool {
-	_, err := Parse(versionStr)
-	return err == nil
-}
-
 // Normalize parses a version string (handling optional "v" prefix) and returns
 // the canonical string representation without prefix. If the string is not a
 // valid semver, it is returned unchanged.
