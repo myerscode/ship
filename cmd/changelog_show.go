@@ -48,6 +48,11 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	tmpl, err := changelog.LoadTemplate(resolveTemplatePath(cfg.Directory, cfg.Template))
+	if err != nil {
+		return fmt.Errorf("failed to load template: %w", err)
+	}
+
 	changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
 
 	hasArg := len(args) == 1
@@ -67,7 +72,7 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		out, err := changelog.FormatQueryOutput(entry, nil, format)
+		out, err := changelog.FormatQueryOutput(entry, nil, format, tmpl)
 		if err != nil {
 			return err
 		}
@@ -80,7 +85,7 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 			if err != nil {
 				return err
 			}
-			out, err := changelog.FormatQueryOutput(nil, entries, format)
+			out, err := changelog.FormatQueryOutput(nil, entries, format, tmpl)
 			if err != nil {
 				return err
 			}
@@ -90,7 +95,7 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 			if err != nil {
 				return err
 			}
-			out, err := changelog.FormatQueryOutput(entry, nil, format)
+			out, err := changelog.FormatQueryOutput(entry, nil, format, tmpl)
 			if err != nil {
 				return err
 			}
