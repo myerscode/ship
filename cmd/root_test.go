@@ -61,3 +61,23 @@ func TestInitWritesToDirectory(t *testing.T) {
 	assert.FileExists(t, filepath.Join(target, ".ship.yaml"))
 	assert.NoFileExists(t, ".ship.yaml")
 }
+
+func TestInitDryRunWritesNothing(t *testing.T) {
+	t.Chdir(t.TempDir())
+	target := t.TempDir()
+
+	_, err := runRoot(t, "init", "--minimal", "--dry-run", "--directory", target)
+
+	assert.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(target, ".ship.yaml"))
+}
+
+func TestInitRejectsMissingDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	missing := filepath.Join(t.TempDir(), "Arthur")
+
+	_, err := runRoot(t, "init", "--minimal", "--directory", missing)
+
+	assert.Error(t, err)
+	assert.NoDirExists(t, missing)
+}
