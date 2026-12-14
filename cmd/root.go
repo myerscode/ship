@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"fmt"
+	"github.com/myerscode/ship/internal/support/logger"
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"github.com/myerscode/ship/internal/support/logger"
 	"sort"
 	"strings"
 
@@ -49,7 +49,7 @@ func bindCommandFlags(cmd *cobra.Command) {
 	})
 }
 
-// version is set at build time: -ldflags "-X ship/cmd.version=1.2.3".
+// version is set at build time: -ldflags "-X github.com/myerscode/ship/cmd.version=1.2.3".
 var version = "dev"
 
 // buildVersion returns current unless it is still "dev" and the binary was built
