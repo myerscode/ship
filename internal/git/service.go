@@ -335,7 +335,7 @@ type TagInfo struct {
 
 // tagHistoryFormat lists, per tag, the name, own and dereferenced object ids, the tagged
 // commit's author, and the creation date. The *-prefixed fields are only set for annotated tags.
-const tagHistoryFormat = "%(refname:short)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)"
+const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)"
 
 // GetTagHistory retrieves tag information sorted by version (latest first),
 // using a single git invocation.
