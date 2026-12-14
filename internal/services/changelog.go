@@ -83,12 +83,12 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 		return cs.renderEntries(entries, tmpl)
 	}
 
-	entry, err := cs.generateEntry(upcomingVersion)
+	entries, err := cs.updateEntries(op.OutputPath, upcomingVersion)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate entry for preview: %w", err)
 	}
 
-	content, err := cs.previewUpdatedChangelog(op.OutputPath, *entry, tmpl)
+	content, err := cs.previewUpdatedChangelog(op.OutputPath, entries, tmpl)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate preview: %w", err)
 	}
@@ -101,12 +101,12 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 // If tmpl is nil, the default template is used.
 func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVersion *version.Version, tmpl *template.Template) error {
 	if op.Type == "update" {
-		entry, err := cs.generateEntry(upcomingVersion)
+		entries, err := cs.updateEntries(op.OutputPath, upcomingVersion)
 		if err != nil {
 			return fmt.Errorf("failed to generate entry: %w", err)
 		}
 
-		err = cs.updateExistingChangelog(op.OutputPath, *entry, tmpl)
+		err = cs.updateExistingChangelog(op.OutputPath, entries, tmpl)
 		if err != nil {
 			return fmt.Errorf("failed to update existing changelog: %w", err)
 		}
@@ -128,12 +128,53 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVer
 	return nil
 }
 
-// generateEntry generates a changelog entry for either the latest tag or an upcoming version.
-func (cs *ChangelogService) generateEntry(upcomingVersion *version.Version) (*changelog.ChangelogEntry, error) {
+// updateEntries returns the entries (newest first) an update should add. For an
+// upcoming version that is the one new entry. Otherwise it is every tag newer
+// than the newest versioned entry in the file that the file does not have yet,
+// falling back to the latest tag (so "already exists" is still reported) when
+// there is nothing newer or the file has no versioned entry to compare with.
+func (cs *ChangelogService) updateEntries(path string, upcomingVersion *version.Version) ([]changelog.ChangelogEntry, error) {
 	if upcomingVersion != nil {
-		return cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+		entry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
+		if err != nil {
+			return nil, err
+		}
+		return []changelog.ChangelogEntry{*entry}, nil
 	}
-	return cs.generator.GenerateForLatestTag()
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read existing changelog: %w", err)
+	}
+	existing, err := changelog.ParseQuiet(string(content))
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse existing changelog: %w", err)
+	}
+	var newest *version.Version
+	present := map[string]bool{}
+	for _, e := range existing.Entries {
+		if e.Version == nil {
+			continue
+		}
+		present[e.Version.String()] = true
+		if newest == nil || e.Version.IsGreaterThan(newest) {
+			newest = e.Version
+		}
+	}
+	if newest != nil {
+		missing, err := cs.generator.GenerateForTagsAfter(newest, present)
+		if err != nil {
+			return nil, err
+		}
+		if len(missing) > 0 {
+			return missing, nil
+		}
+	}
+	entry, err := cs.generator.GenerateForLatestTag()
+	if err != nil {
+		return nil, err
+	}
+	return []changelog.ChangelogEntry{*entry}, nil
 }
 
 // entriesWithUpcoming prepends an entry for upcomingVersion (commits since the
@@ -155,23 +196,23 @@ func (cs *ChangelogService) entriesWithUpcoming(entries []changelog.ChangelogEnt
 }
 
 // previewUpdatedChangelog shows what the updated changelog would look like
-func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
+func (cs *ChangelogService) previewUpdatedChangelog(path string, newEntries []changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
-	return insertEntryIntoChangelog(string(existingContent), newEntry, tmpl)
+	return insertEntriesIntoChangelog(string(existingContent), newEntries, tmpl)
 }
 
 // updateExistingChangelog reads existing changelog and prepends new entry
-func (cs *ChangelogService) updateExistingChangelog(path string, newEntry changelog.ChangelogEntry, tmpl *template.Template) error {
+func (cs *ChangelogService) updateExistingChangelog(path string, newEntries []changelog.ChangelogEntry, tmpl *template.Template) error {
 	existingContent, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("failed to read existing changelog: %w", err)
 	}
 
-	updatedContent, err := insertEntryIntoChangelog(string(existingContent), newEntry, tmpl)
+	updatedContent, err := insertEntriesIntoChangelog(string(existingContent), newEntries, tmpl)
 	if err != nil {
 		return err
 	}
@@ -225,41 +266,87 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 	return parsed.Restore(result), nil
 }
 
-// insertEntryIntoChangelog renders only the new entry and splices it into the
-// existing text before the first version heading (or at the end of the header
-// when there is none). Every other byte of the existing content is untouched.
-// Returns an error if the version already exists.
+// insertEntryIntoChangelog is insertEntriesIntoChangelog for a single entry.
 func insertEntryIntoChangelog(existingContent string, newEntry changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
+	return insertEntriesIntoChangelog(existingContent, []changelog.ChangelogEntry{newEntry}, tmpl)
+}
+
+// insertEntriesIntoChangelog renders only the new entries (newest first) and
+// splices them in below any Unreleased entry and above the newest released one,
+// or before the link footer / at the end when the file has no released entry.
+// Every other byte of the existing content is untouched. It returns an error,
+// before anything can be written, if a version already exists or if the
+// template does not produce a heading the parser recognises (which would make
+// the next update insert a duplicate).
+func insertEntriesIntoChangelog(existingContent string, newEntries []changelog.ChangelogEntry, tmpl *template.Template) (string, error) {
 	parsed, err := changelog.Parse(existingContent)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse existing changelog: %w", err)
 	}
 
-	for _, entry := range parsed.Entries {
-		if entry.Version != nil && newEntry.Version != nil && entry.Version.String() == newEntry.Version.String() {
-			return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+	for _, newEntry := range newEntries {
+		for _, entry := range parsed.Entries {
+			if entry.Version != nil && newEntry.Version != nil && entry.Version.String() == newEntry.Version.String() {
+				return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+			}
 		}
 	}
 
 	if tmpl == nil {
 		tmpl = changelog.DefaultTemplate()
 	}
-	data := changelog.NewChangelogData("", []changelog.ChangelogEntry{newEntry})
+	data := changelog.NewChangelogData("", newEntries)
 	data.Header = ""
 	rendered, err := changelog.Render(tmpl, data)
 	if err != nil {
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
-	rendered = changelog.ToEOL(strings.TrimRight(rendered, "\n")+"\n\n", parsed.EOL)
 
-	// The offset comes from the parser's own tokens, so a "## [x]" line inside a
-	// fenced code block is never mistaken for an entry.
-	if len(parsed.Entries) > 0 {
-		at := parsed.Entries[0].Offset
-		return existingContent[:at] + rendered + existingContent[at:], nil
+	check, err := changelog.ParseQuiet(rendered)
+	if err != nil {
+		return "", fmt.Errorf("failed to read back rendered entry: %w", err)
 	}
+	if len(check.Entries) != len(newEntries) {
+		return "", fmt.Errorf("the template does not render a version heading ship can recognise (use e.g. \"## [{{.Version}}]\"); refusing to write because the next update would add a duplicate")
+	}
+	for i, e := range check.Entries {
+		if e.DisplayVersion() != newEntries[i].DisplayVersion() {
+			return "", fmt.Errorf("the template renders heading %q where %q was expected; refusing to write", e.DisplayVersion(), newEntries[i].DisplayVersion())
+		}
+	}
+
+	rendered = changelog.ToEOL(strings.TrimRight(rendered, "\n")+"\n\n", parsed.EOL)
 	if strings.TrimSpace(existingContent) == "" {
 		return parsed.Restore(changelog.NewChangelogData("", nil).Header) + rendered, nil
 	}
-	return strings.TrimRight(existingContent, "\r\n") + parsed.EOL + parsed.EOL + rendered, nil
+
+	at := insertionOffset(parsed, existingContent)
+	before, after := existingContent[:at], existingContent[at:]
+	if after == "" {
+		rendered = strings.TrimRight(rendered, "\r\n") + parsed.EOL
+	}
+	if strings.Trim(before, "\uFEFF") != "" {
+		// Keep exactly one blank line between the preceding text and the new entry.
+		trimmed := strings.TrimRight(before, "\r\n")
+		if missing := 2 - strings.Count(before[len(trimmed):], "\n"); missing > 0 {
+			before += strings.Repeat(parsed.EOL, missing)
+		}
+	}
+	return before + rendered + after, nil
+}
+
+// insertionOffset is where new entries go: just above the newest released
+// entry (so an Unreleased entry stays on top), else before the link footer, else the end.
+// The offsets come from the parser's own tokens, so a "## [x]" line inside a
+// fenced code block is never mistaken for an entry.
+func insertionOffset(parsed *changelog.Changelog, content string) int {
+	for _, e := range parsed.Entries {
+		if e.Version != nil || e.Label != "" {
+			return e.Offset
+		}
+	}
+	if parsed.FooterOffset >= 0 {
+		return parsed.FooterOffset
+	}
+	return len(content)
 }
