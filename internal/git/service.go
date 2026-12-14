@@ -27,6 +27,11 @@ const commitLogFormat = "%x1e%H%x00%s%x00%an%x00%ae%x00%ad%x00%b"
 var (
 	ErrNoTags       = errors.New("no tags found")
 	ErrNoSemverTags = errors.New("no valid semantic version tags found")
+
+	// ErrShallowClone and ErrUnreachableTags mean the latest version cannot be trusted, so
+	// falling back to 0.0.0 would release a wrong version.
+	ErrShallowClone    = errors.New("repository is a shallow clone, so the latest version tag may be missing: fetch full history and tags (git fetch --unshallow --tags)")
+	ErrUnreachableTags = errors.New("version tags exist but none are reachable from HEAD: fetch the history that contains them (git fetch --tags --unshallow) or check out the right branch")
 )
 
 // Config holds all git-related configuration in one place.
@@ -284,12 +289,27 @@ func (s *Service) ValidateClean() error {
 func (s *Service) GetCurrentVersion() (*version.Version, error) {
 	v, err := s.GetLatestTag()
 	if errors.Is(err, ErrNoTags) || errors.Is(err, ErrNoSemverTags) {
+		if err := s.checkNoHiddenVersions(); err != nil {
+			return nil, err
+		}
 		return version.New(0, 0, 0), nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	return v, nil
+}
+
+// checkNoHiddenVersions errors when a missing reachable version tag could be an artefact of
+// a shallow clone or an unrelated branch rather than a repository that was never released.
+func (s *Service) checkNoHiddenVersions() error {
+	if out, err := exec.Command("git", "-C", s.config.Path, "rev-parse", "--is-shallow-repository").Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
+		return ErrShallowClone
+	}
+	if all, _, err := s.listVersions(); err == nil && len(all) > 0 {
+		return ErrUnreachableTags
+	}
+	return nil
 }
 
 // CreateVersionTag creates a version tag with a release message.
