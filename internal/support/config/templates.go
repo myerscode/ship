@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"strconv"
 	"text/template"
 )
 
@@ -26,7 +27,7 @@ func renderTemplate(dir, name string) (string, error) {
 		return "", fmt.Errorf("failed to read template %s: %w", name, err)
 	}
 
-	tmpl, err := template.New(name).Parse(string(content))
+	tmpl, err := template.New(name).Funcs(template.FuncMap{"yaml": yamlQuote}).Parse(string(content))
 	if err != nil {
 		return "", fmt.Errorf("failed to parse template %s: %w", name, err)
 	}
@@ -40,3 +41,6 @@ func renderTemplate(dir, name string) (string, error) {
 
 	return buf.String(), nil
 }
+
+// yamlQuote renders s as a double-quoted YAML scalar. Go's escapes (\n, \", \xNN, \uNNNN) are all valid YAML.
+func yamlQuote(s string) string { return strconv.Quote(s) }
