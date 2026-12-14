@@ -21,7 +21,11 @@ Analyzes commits since the last tag to determine the appropriate version bump:
 | `feat:`, `feature:` | Minor | 1.0.0 → 1.1.0 |
 | `fix:`, `bugfix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
 
-The highest priority bump wins. If no relevant commits are found, defaults to patch.
+The highest priority bump wins. Commits that are not conventional commits, or whose type is not mapped to a bump level (for example `docs:` or `chore:`), count as a patch bump, not an error.
+
+If there are no commits at all since the last tag, `bump` stops with `no new commits found since <version>`. The working tree must be clean: uncommitted changes and untracked files both block the bump (commit or ignore them, or run `git stash -u`). `--dry-run` applies the same checks as a real run.
+
+With no tags, the current version is `0.0.0`, so the first bump produces `0.1.0`. In a shallow clone, or when version tags exist but none are reachable from `HEAD`, `bump` fails with an error asking you to fetch the missing history instead of assuming `0.0.0`. See [Troubleshooting](../troubleshooting.md).
 
 These mappings are configurable via `bump-major-types`, `bump-minor-types`, and `bump-patch-types` in `.ship.yaml`. See [Configuration](../configuration.md) for details.
 
@@ -31,8 +35,10 @@ These mappings are configurable via `bump-major-types`, `bump-minor-types`, and 
 |------|-------|---------|-------------|
 | `--push` | | `false` | Push the tag only (`git push origin <tag>`) to the `origin` remote. The branch and changelog commit are not pushed |
 | `--force-bump` | | `false` | Force bump regardless of commits |
-| `--type` | `-t` | `patch` | Bump type with `--force-bump` (major, minor, patch) |
+| `--type` | `-t` | | Bump type with `--force-bump` (major, minor, patch) |
 | `--bump-version` | | | Exact version to set with `--force-bump` |
+
+`--type` and `--bump-version` are errors unless `--force-bump` is also set.
 
 ## Examples
 
