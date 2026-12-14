@@ -2,6 +2,9 @@ package cmd
 
 import (
 	"fmt"
+	"io"
+	"os"
+	"text/tabwriter"
 
 	"ship/internal/git"
 	"ship/internal/support/config"
@@ -11,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 var historyCmd = &cobra.Command{
@@ -58,6 +62,16 @@ func (m historyModel) View() string {
 	return baseStyle.Render(m.table.View()) + "\n\nPress 'q' to quit\n"
 }
 
+// printHistoryPlain writes the tags as a plain tab-aligned table, for output that is not a terminal.
+func printHistoryPlain(w io.Writer, tags []git.TagInfo) {
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "TAG\tAUTHOR\tEMAIL\tDATE\tHASH")
+	for _, info := range tags {
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", info.Tag, info.Author, info.AuthorEmail, info.Date, info.Hash)
+	}
+	_ = tw.Flush()
+}
+
 func runHistory(cmd *cobra.Command, args []string) error {
 	cfg := config.GetCommonConfig()
 
@@ -79,6 +93,11 @@ func runHistory(cmd *cobra.Command, args []string) error {
 
 	if len(tagInfos) == 0 {
 		logger.Info("No tags found in repository")
+		return nil
+	}
+
+	if !term.IsTerminal(int(os.Stdout.Fd())) {
+		printHistoryPlain(os.Stdout, tagInfos)
 		return nil
 	}
 
