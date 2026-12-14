@@ -53,8 +53,8 @@ ship init --full
 # Git Commit Configuration
 git-commit-user-name: "Rupert"
 git-commit-user-email: "rupert@example.com"
-# Message for the empty commit made by `release --release-commit`.
-# Leave unset to use "<tag> release".
+# Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
+# for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
 ```
 
@@ -101,7 +101,7 @@ changelog-date-format: "January 2, 2006"
 
 # Repository URL
 # Base URL for commit links in changelog templates.
-# Used by the commitURL template function to generate links.
+# Used by the default template and the commitURL template function to generate links.
 # repository-url: "https://github.com/user/repo"
 
 # Release Settings
@@ -110,8 +110,8 @@ release-commit: false
 # Git Commit Configuration
 git-commit-user-name: "Rupert"
 git-commit-user-email: "rupert@example.com"
-# Message for the empty commit made by `release --release-commit`.
-# Leave unset to use "<tag> release".
+# Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
+# for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
 
 # GPG Signing
