@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -33,8 +34,9 @@ type JSONCommit struct {
 // EntryToJSON converts a ChangelogEntry to its JSON-friendly representation.
 func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 	je := JSONEntry{
-		Version: entry.DisplayVersion(),
-		Date:    entry.Date,
+		Version:  entry.DisplayVersion(),
+		Date:     entry.Date,
+		Sections: []JSONSection{},
 	}
 
 	// Use sectionOrder for consistent output
@@ -74,22 +76,24 @@ func EntriesToJSON(entries []ChangelogEntry) []JSONEntry {
 
 // FormatJSON marshals a single entry to indented JSON.
 func FormatJSON(entry *ChangelogEntry) (string, error) {
-	data := EntryToJSON(entry)
-	b, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	return marshalJSON(EntryToJSON(entry))
 }
 
 // FormatEntriesJSON marshals multiple entries to indented JSON.
 func FormatEntriesJSON(entries []ChangelogEntry) (string, error) {
-	data := EntriesToJSON(entries)
-	b, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
+	return marshalJSON(EntriesToJSON(entries))
+}
+
+// marshalJSON indents v and leaves <, > and & unescaped so descriptions stay readable.
+func marshalJSON(v any) (string, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
 		return "", err
 	}
-	return string(b), nil
+	return strings.TrimSuffix(buf.String(), "\n"), nil
 }
 
 // convertSectionToJSON converts a section name and its commits to a JSONSection.
