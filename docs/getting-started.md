@@ -32,7 +32,7 @@ ship bump --dry-run
 ship release --push --auto-approve
 ```
 
-An initial tag is not required. With no tags, the first release is `v0.1.0`. In a shallow clone, fetch tags and history first (`git fetch --tags --unshallow`), otherwise Ship stops with an error instead of guessing a version.
+An initial tag is not required. With no tags, the version starts from 0.0.0 and the first release is bumped from there: `feat` gives v0.1.0, `fix` or other types give v0.0.1, and a breaking change gives v1.0.0. In a shallow clone, fetch tags and history first (`git fetch --tags --unshallow`), otherwise Ship stops with an error instead of guessing a version.
 
 ## How It Works
 
@@ -44,7 +44,7 @@ Ship reads [conventional commit](https://www.conventionalcommits.org/) messages 
 | `fix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
 | `feat!:`, `BREAKING CHANGE:` | Major | 1.0.0 → 2.0.0 |
 
-Other types (`docs`, `test`, `chore`, `ci`, `build`, `style`) are ignored for bumping.
+Other types (`docs`, `test`, `chore`, `ci`, `build`, `style`) do not raise the bump level, but if they are the only commits since the last tag the result is a patch bump.
 
 ## Basic Workflow
 
