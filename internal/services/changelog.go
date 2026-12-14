@@ -3,7 +3,6 @@ package services
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 	"text/template"
 
@@ -226,9 +225,6 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 	return result, nil
 }
 
-// firstVersionHeading matches the first "## [" heading line in a changelog.
-var firstVersionHeading = regexp.MustCompile(`(?m)^## \[`)
-
 // insertEntryIntoChangelog renders only the new entry and splices it into the
 // existing text before the first version heading (or at the end of the header
 // when there is none). Every other byte of the existing content is untouched.
@@ -256,8 +252,11 @@ func insertEntryIntoChangelog(existingContent string, newEntry changelog.Changel
 	}
 	rendered = strings.TrimRight(rendered, "\n") + "\n\n"
 
-	if loc := firstVersionHeading.FindStringIndex(existingContent); loc != nil {
-		return existingContent[:loc[0]] + rendered + existingContent[loc[0]:], nil
+	// The offset comes from the parser's own tokens, so a "## [x]" line inside a
+	// fenced code block is never mistaken for an entry.
+	if len(parsed.Entries) > 0 {
+		at := parsed.Entries[0].Offset
+		return existingContent[:at] + rendered + existingContent[at:], nil
 	}
 	if strings.TrimSpace(existingContent) == "" {
 		return changelog.NewChangelogData("", nil).Header + rendered, nil

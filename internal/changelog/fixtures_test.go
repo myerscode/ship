@@ -91,3 +91,14 @@ func TestRender_TightWhitespace(t *testing.T) {
 	assert.NotContains(t, out, "\n\n\n")
 	assert.True(t, len(out) > 1 && out[len(out)-1] == '\n' && out[len(out)-2] != '\n')
 }
+
+func TestParse_FencedHeadingIsNotAnEntry(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "fenced.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 1)
+
+	body := cl.Entries[0].Sections["Added"][0].Body
+	assert.Contains(t, body, "## [9.9.9] - 2099-01-01")
+	assert.Contains(t, body, "- not a real entry")
+	assert.Contains(t, body, "A paragraph after the fence.")
+}
