@@ -209,16 +209,6 @@ func (s *Service) GetCommitsBetweenVersions(from, to *version.Version) ([]Commit
 	return s.GetCommitsBetweenTags(fromTag, toTag)
 }
 
-// GetCurrentBranch returns the current git branch
-func (s *Service) GetCurrentBranch() (string, error) {
-	cmd := gitCmd("-C", s.config.Path, "branch", "--show-current")
-	output, err := runGit(cmd)
-	if err != nil {
-		return "", fmt.Errorf("failed to get current branch: %w", err)
-	}
-	return strings.TrimSpace(string(output)), nil
-}
-
 // IsClean returns true if the repository has no uncommitted changes
 func (s *Service) IsClean() (bool, error) {
 	cmd := gitCmd("-C", s.config.Path, "status", "--porcelain")
@@ -227,39 +217,6 @@ func (s *Service) IsClean() (bool, error) {
 		return false, fmt.Errorf("failed to check repository status: %w", err)
 	}
 	return strings.TrimSpace(string(output)) == "", nil
-}
-
-// GetTagCommitInfo returns commit information for a specific tag
-func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
-	revCmd := gitCmd("-C", s.config.Path, "rev-list", "-n", "1", tagName)
-	revOut, revErr := runGit(revCmd)
-	if revErr != nil {
-		return nil, fmt.Errorf("failed to resolve tag %s to commit: %w", tagName, revErr)
-	}
-	commitHash := strings.TrimSpace(string(revOut))
-	if commitHash == "" {
-		return nil, fmt.Errorf("tag %s does not exist or has no commit", tagName)
-	}
-
-	infoCmd := gitCmd("-C", s.config.Path, "log", "-1", "--pretty=format:"+commitLogFormat, "--date=format:%d %B %Y at %H:%M:%S", commitHash)
-	infoOut, infoErr := runGit(infoCmd)
-	if infoErr != nil {
-		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
-	}
-	commits := parseCommitRecords(string(infoOut))
-	if len(commits) == 0 {
-		return nil, fmt.Errorf("no commit info found for tag %s (commit %s)", tagName, commitHash)
-	}
-	return &commits[0], nil
-}
-
-// GetVersionTagCommitInfo returns commit info for a version, handling the v-prefix fallback.
-func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
-	tag, err := s.resolveVersionTag(v)
-	if err != nil {
-		return nil, err
-	}
-	return s.GetTagCommitInfo(tag)
 }
 
 // AddFile adds a file to the git staging area

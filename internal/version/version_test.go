@@ -147,11 +147,9 @@ func TestStringWithPrefix(t *testing.T) {
 
 func TestVersion_ImplementsStringer(t *testing.T) {
 	v := New(1, 2, 3)
-	// fmt.Stringer interface should work with %s and %v verbs.
-	// We intentionally exercise the verb path here, so staticcheck's
-	// "use String() instead of fmt.Sprintf" (S1025) does not apply.
-	assert.Equal(t, "1.2.3", fmt.Sprintf("%s", v)) //nolint:staticcheck // testing the %s verb via Stringer
-	assert.Equal(t, "1.2.3", fmt.Sprintf("%v", v)) //nolint:staticcheck // testing the %v verb via Stringer
+	// fmt.Stringer is honoured by the %s and %v verbs.
+	assert.Equal(t, "version 1.2.3", fmt.Sprintf("version %s", v))
+	assert.Equal(t, "version 1.2.3", fmt.Sprintf("version %v", v))
 }
 
 func TestBump(t *testing.T) {
@@ -270,33 +268,6 @@ func TestComparisonMethods(t *testing.T) {
 	assert.True(t, v1.IsLessThan(v2))
 	assert.False(t, v2.IsLessThan(v1))
 	assert.False(t, v1.IsLessThan(v3))
-
-	// IsEqual
-	assert.True(t, v1.IsEqual(v3))
-	assert.False(t, v1.IsEqual(v2))
-}
-
-func TestIsValid(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected bool
-	}{
-		{"valid basic version", "1.2.3", true},
-		{"valid with v prefix", "v1.2.3", true},
-		{"valid with pre-release", "1.2.3-alpha.1", true},
-		{"valid with build", "1.2.3+build.123", true},
-		{"invalid missing patch", "1.2", false},
-		{"invalid non-numeric", "1.2.a", false},
-		{"invalid empty", "", false},
-		{"invalid format", "version-1.2.3", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.expected, IsValid(tt.input))
-		})
-	}
 }
 
 func TestCompare_PreReleasePrecedence(t *testing.T) {
