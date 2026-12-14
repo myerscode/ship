@@ -14,7 +14,8 @@ ship changelog [flags]
 ## How It Works
 
 - If no changelog exists, creates one with entries for all tags
-- If a changelog exists, adds an entry for the latest tag
+- If a changelog exists, adds an entry for every tag newer than the newest versioned entry that is missing from the file, not just the latest tag
+- New entries are inserted after an `## [Unreleased]` entry, so Unreleased stays on top
 - Existing content is preserved
 - Use `--regenerate` to rebuild from scratch
 
@@ -36,18 +37,22 @@ Commits are grouped into sections based on the resolved type mapping. The built-
 | `other` | Other Changes |
 | `feat!`, `BREAKING CHANGE` | Breaking Changes |
 
+Breaking commits (a `!` after the type, or a `BREAKING CHANGE:` footer) are listed under **Breaking Changes** instead of their type's section. A type listed in `exclude-types` stays excluded even when the commit is breaking.
+
 The mapping is fully customisable via `changelog-types` and `exclude-types` in `.ship.yaml`. See [Configuration](../configuration.md) for details.
 
 ## Flags
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
-| `--output` | `-o` | `CHANGELOG.md` | Output file path |
+| `--output` | `-o` | `CHANGELOG.md` | Changelog file path. Relative paths are resolved against `--directory`; the path must be inside the repository |
 | `--regenerate` | | `false` | Regenerate entire changelog |
 | `--commit` | | `false` | Auto-commit changelog to git |
 | `--template` | | `""` | Path to custom Go template file |
 | `--reformat` | | `false` | Reformat changelog through active template |
 | `--validate` | | `false` | Validate structural correctness |
+
+`--output` and `--template` are persistent flags, so they also work on subcommands such as `show`.
 
 The `--reformat` and `--validate` flags are mutually exclusive with each other and with the default generate/update behaviour.
 
@@ -88,9 +93,24 @@ ship changelog --reformat --dry-run
 ship changelog --reformat --auto-approve
 ```
 
-All version entries and their content are preserved — reformat only changes formatting, never data.
+Reformat only changes formatting. Version entries, dates, sections, commit descriptions, scopes, hashes and bodies are preserved, along with the file header, a UTF-8 BOM and CRLF line endings. A `[YANKED]` suffix on a version heading is kept.
 
-> **Note:** The data-loss check verifies that the same number of version entries exist before and after reformatting. It does not compare individual commit content. If you suspect data corruption, use `ship changelog --regenerate` to rebuild the changelog from git history (the source of truth).
+Reformat refuses to write, and reports an error, if the result would lose anything the parser read, for example a custom template that drops sections or commits. Lines the parser does not understand (see below) are not carried over, so run with `--dry-run` first on hand-edited files. To rebuild from git history instead, use `ship changelog --regenerate`.
+
+### What the parser recognises
+
+The same parser backs `--reformat`, `--validate`, `show` and the update operation:
+
+| Line | Recognised as |
+|------|---------------|
+| `## [1.2.3] - January 2, 2025` | Version entry with date. The date is optional |
+| `## [1.2.3] - January 2, 2025 [YANKED]` | Version entry, `[YANKED]` suffix preserved |
+| `## [Unreleased]` | Entry without a version |
+| `### Section Name` | Section inside an entry |
+| `- description`, `- **scope**: description` | Commit. A trailing `([abc1234](url))` or `(abc1234)` is read as the hash |
+| Lines indented by two spaces after a commit | Commit body |
+
+Fenced code blocks are not parsed as headings or commits. Anything before the first `## [` heading is the header. A custom template must emit a heading in the `## [version]` form (as in the example below), otherwise its output cannot be parsed back and later `update`, `reformat`, `validate` and `show` runs will not see the entries.
 
 ## Validate
 
@@ -115,16 +135,17 @@ ship changelog --validate --output HISTORY.md
 Example output:
 
 ```
-✓ 12 version entries found
-✗ Version 1.3.0 is missing from changelog (tag exists)
-✗ Empty section "Bug Fixes" in version 2.0.0
-✗ Versions not sorted: 1.1.0 appears before 1.2.0
-✓ No duplicate versions
-
-3 issues found
+09:04:37 INFO Starting changelog generation directory=. output=CHANGELOG.md dry-run=false commit=false
+09:04:37 INFO ✓ 2 version entries found
+09:04:37 WARN ✗ Duplicate version entry: 1.0.0
+09:04:37 WARN ✗ Empty section "Bug Fixes" in version 1.0.0
+09:04:37 WARN ✗ Version 1.1.0 is missing from changelog (tag exists)
+09:04:37 WARN
+3 issue(s) found
+Error: 3 issue(s) found
 ```
 
-Exit code 0 if no issues, 1 if issues found. Useful in CI pipelines.
+With no issues the last line is `DONE No issues found`. Exit code 0 if no issues, 1 if issues found. Useful in CI pipelines.
 
 ## Query (show subcommand)
 
@@ -140,6 +161,8 @@ ship changelog show [version | from..to] [flags]
 |------|---------|-------------|
 | `--latest` | `false` | Show the most recent entry |
 | `--format` | `markdown` | Output format: `markdown` or `json` |
+| `--output`, `-o` | `CHANGELOG.md` | Changelog file to read (inherited from `changelog`) |
+| `--template` | | Template used for markdown output (inherited from `changelog`) |
 
 ### Show a specific version
 
@@ -173,7 +196,28 @@ ship changelog show 1.0.0..1.3.0
 ship changelog show 1.0.0..1.3.0 --format json
 ```
 
+A range needs both versions to exist in the changelog, and the first must not be newer than the second. Reversed ranges and missing versions are errors.
+
 All show commands read from the path specified by `--output` (default `CHANGELOG.md`).
+
+### JSON shape
+
+A single version or `--latest` prints one object; a range prints an array of them. `sections` is an empty array (`[]`) when an entry has no commits. Characters such as `<` and `&` are not HTML-escaped. `scope`, `hash` and `body` are omitted when empty.
+
+```json
+{
+  "version": "1.1.0",
+  "date": "December 14, 2026",
+  "sections": [
+    {
+      "name": "Bug Fixes",
+      "commits": [
+        { "description": "Gerald", "hash": "b0343e16" }
+      ]
+    }
+  ]
+}
+```
 
 ## Template System
 
@@ -229,7 +273,7 @@ Templates receive a `ChangelogData` context with the following structure:
 | `truncate` | `truncate <n> <string>` | Truncate string to n characters |
 | `upper` | `upper <string>` | Convert to uppercase |
 | `lower` | `lower <string>` | Convert to lowercase |
-| `dateFormat` | `dateFormat <format> <date>` | Reformat a date string using Go time format |
+| `dateFormat` | `dateFormat <format> <date>` | Reformat a date string using Go time format. Accepts dates in the configured `changelog-date-format` and in `January 2, 2006`, `2006-01-02`, `Jan 2, 2006`, `02 Jan 2006` or RFC 3339 form; anything else is returned unchanged |
 | `commitURL` | `commitURL <hash>` | Generate a commit URL using `repository-url` config |
 | `sorted` | `sorted <sections>` | Sort sections alphabetically by name |
 | `join` | `join <slice> <separator>` | Join a string slice with a separator |
@@ -242,7 +286,7 @@ Templates receive a `ChangelogData` context with the following structure:
 
 {{range sorted .Sections}}### {{.Name}}
 
-{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{truncate 72 .Description}}{{if .Hash}} ([{{.ShortHash}}]({{commitURL .Hash}})){{end}}
+{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{truncate 72 .Description}}{{if .Hash}} ({{if commitURL .Hash}}[{{.ShortHash}}]({{commitURL .Hash}}){{else}}{{.ShortHash}}{{end}}){{end}}
 {{end}}
 {{end}}
 {{end}}
@@ -252,7 +296,7 @@ This example:
 - Formats dates as ISO 8601 (YYYY-MM-DD)
 - Sorts sections alphabetically
 - Truncates long descriptions to 72 characters
-- Generates full commit URLs using the configured `repository-url`
+- Generates full commit URLs using the configured `repository-url`, and falls back to the plain short hash when it is not set (`commitURL` returns an empty string then)
 
 ### Related configuration
 
