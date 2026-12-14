@@ -105,3 +105,18 @@ func TestChangelogTypes_MultipleTypesPerHeader(t *testing.T) {
 	assert.Equal(t, "Dependencies", mapping["deps"])
 	assert.Equal(t, "Dependencies", mapping["dependencies"])
 }
+
+func TestBumpTypes_ExplicitEmptyOverridesDefault(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	assert.Equal(t, DefaultBumpMinor, BumpTypes().Minor)
+
+	viper.Set("bump-minor-types", []string{})
+	viper.Set("bump-patch-types", []string{"fix"})
+
+	got := BumpTypes()
+	assert.Empty(t, got.Minor)
+	assert.Equal(t, []string{"fix"}, got.Patch)
+	assert.Equal(t, DefaultBumpMajor, got.Major)
+}

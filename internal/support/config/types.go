@@ -77,20 +77,18 @@ var DefaultBumpPatch = []string{"fix", "bugfix", "perf"}
 
 // BumpTypes returns the resolved bump type configuration from defaults and config overrides.
 func BumpTypes() BumpMapping {
-	major := viper.GetStringSlice("bump-major-types")
-	if len(major) == 0 {
-		major = DefaultBumpMajor
+	return BumpMapping{
+		Major: bumpList("bump-major-types", DefaultBumpMajor),
+		Minor: bumpList("bump-minor-types", DefaultBumpMinor),
+		Patch: bumpList("bump-patch-types", DefaultBumpPatch),
 	}
+}
 
-	minor := viper.GetStringSlice("bump-minor-types")
-	if len(minor) == 0 {
-		minor = DefaultBumpMinor
+// bumpList returns the configured list, or def when the key is unset. An
+// explicitly empty list is honoured so a default type can be switched off.
+func bumpList(key string, def []string) []string {
+	if viper.IsSet(key) {
+		return viper.GetStringSlice(key)
 	}
-
-	patch := viper.GetStringSlice("bump-patch-types")
-	if len(patch) == 0 {
-		patch = DefaultBumpPatch
-	}
-
-	return BumpMapping{Major: major, Minor: minor, Patch: patch}
+	return def
 }
