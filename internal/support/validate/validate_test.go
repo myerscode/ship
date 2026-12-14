@@ -82,3 +82,29 @@ func TestDiffRange(t *testing.T) {
 		})
 	}
 }
+
+func TestOutputPath(t *testing.T) {
+	dir := t.TempDir()
+
+	t.Run("relative joins to directory", func(t *testing.T) {
+		abs, rel, err := OutputPath(dir, "docs/CHANGELOG.md")
+		require.NoError(t, err)
+		assert.Equal(t, filepath.Join("docs", "CHANGELOG.md"), rel)
+		assert.Equal(t, filepath.Join(dir, "docs", "CHANGELOG.md"), abs)
+	})
+
+	t.Run("absolute inside the repo is accepted", func(t *testing.T) {
+		abs, rel, err := OutputPath(dir, filepath.Join(dir, "x.md"))
+		require.NoError(t, err)
+		assert.Equal(t, "x.md", rel)
+		assert.Equal(t, filepath.Join(dir, "x.md"), abs)
+	})
+
+	t.Run("escaping paths are rejected", func(t *testing.T) {
+		outside := filepath.Join(t.TempDir(), "x.md")
+		for _, out := range []string{"../x.md", "a/../../x.md", outside, ".", ""} {
+			_, _, err := OutputPath(dir, out)
+			assert.Error(t, err, out)
+		}
+	})
+}

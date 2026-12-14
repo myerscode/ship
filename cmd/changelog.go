@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"ship/internal/changelog"
 	"ship/internal/git"
@@ -12,6 +11,7 @@ import (
 	"ship/internal/support/fsutil"
 	"ship/internal/support/logger"
 	"ship/internal/support/prompt"
+	"ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -41,9 +41,9 @@ func init() {
 	changelogCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
 	changelogCmd.Flags().Bool("reformat", false, "reformat existing changelog through the active template")
 	changelogCmd.Flags().Bool("validate", false, "validate structural correctness of the changelog")
-	changelogCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
+	changelogCmd.PersistentFlags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
-	changelogCmd.Flags().String("template", "", "path to custom Go template file for changelog rendering")
+	changelogCmd.PersistentFlags().String("template", "", "path to custom Go template file for changelog rendering")
 
 	viper.SetDefault("regenerate", false)
 	viper.SetDefault("reformat", false)
@@ -64,13 +64,18 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
+	outputPath, outputRel, err := validate.OutputPath(cfg.Directory, cfg.Output)
+	if err != nil {
+		return err
+	}
+
 	// Load template (uses default if cfg.Template is empty)
 	tmpl, err := changelog.LoadTemplate(cfg.Template)
 	if err != nil {
 		return fmt.Errorf("failed to load template: %w", err)
 	}
 
-	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", cfg.Output, "dry-run", cfg.DryRun, "commit", cfg.Commit)
+	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", outputRel, "dry-run", cfg.DryRun, "commit", cfg.Commit)
 
 	// Enforce mutual exclusivity between reformat and validate
 	if cfg.Reformat && cfg.Validate {
@@ -78,7 +83,6 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	if cfg.Reformat {
-		outputPath := filepath.Join(cfg.Directory, cfg.Output)
 		changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
 
 		result, err := changelogService.Reformat(outputPath, tmpl)
@@ -111,8 +115,6 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	if cfg.Validate {
-		outputPath := filepath.Join(cfg.Directory, cfg.Output)
-
 		content, err := os.ReadFile(outputPath)
 		if err != nil {
 			return fmt.Errorf("failed to read changelog: %w", err)
@@ -158,8 +160,6 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no tags found in repository — create some tags first using 'ship bump'")
 	}
 
-	outputPath := filepath.Join(cfg.Directory, cfg.Output)
-
 	operation, err := changelogService.DetermineOperation(outputPath, cfg.Regenerate)
 	if err != nil {
 		return fmt.Errorf("failed to determine changelog operation: %w", err)
@@ -204,8 +204,8 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	if cfg.Commit {
-		logger.Info("Committing changelog to git", "file", cfg.Output)
-		if err := gitSvc.Commit(cfg.Output, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
+		logger.Info("Committing changelog to git", "file", outputRel)
+		if err := gitSvc.Commit(outputRel, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
 			return fmt.Errorf("failed to commit changelog: %w", err)
 		}
 		logger.Success("Changelog committed successfully")

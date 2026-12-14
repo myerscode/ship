@@ -1,0 +1,56 @@
+package cmd
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/purpleclay/gitz/gittest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func taggedRepo(t *testing.T) {
+	t.Helper()
+	gittest.InitRepository(t)
+	commitFile(t, "a.txt", "feat: Rupert initial")
+	gittest.Tag(t, "v1.0.0")
+	commitFile(t, "b.txt", "fix: Gerald repair")
+	gittest.Tag(t, "v1.0.1")
+}
+
+func TestOutputPathEscapingRepoIsRejected(t *testing.T) {
+	taggedRepo(t)
+
+	for _, args := range [][]string{
+		{"changelog", "--regenerate", "--dry-run", "-o", "../x.md"},
+		{"changelog", "--validate", "-o", "../x.md"},
+		{"changelog", "show", "--latest", "-o", "../x.md"},
+		{"release", "--dry-run", "-o", "../x.md"},
+	} {
+		_, err := runRoot(t, args...)
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "inside the repository", args)
+	}
+}
+
+func TestChangelogShowAcceptsOutputFlag(t *testing.T) {
+	taggedRepo(t)
+	out := "HISTORY.md"
+
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve", "-o", out)
+	require.NoError(t, err)
+
+	_, err = runRoot(t, "changelog", "show", "--latest", "-o", out)
+	assert.NoError(t, err)
+}
+
+func TestChangelogAcceptsAbsoluteOutputInsideRepo(t *testing.T) {
+	taggedRepo(t)
+	abs, err := filepath.Abs("ABS.md")
+	require.NoError(t, err)
+
+	_, err = runRoot(t, "changelog", "--regenerate", "--auto-approve", "-o", abs)
+
+	assert.NoError(t, err)
+	assert.FileExists(t, abs)
+}

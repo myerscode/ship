@@ -92,6 +92,12 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	opts.Directory = cleanedDir
 
+	_, outRel, err := validate.OutputPath(cleanedDir, opts.Changelog.Output)
+	if err != nil {
+		return err
+	}
+	opts.Changelog.Output = outRel
+
 	commit := config.ResolveCommitConfig(cleanedDir)
 	opts.Git.UserName = commit.UserName
 	opts.Git.UserEmail = commit.UserEmail
