@@ -29,7 +29,7 @@
 # git-commit-message: "docs: update CHANGELOG.md"  # Git commit message (for changelog command)
 
 # # GPG Signing
-# signing-key: ""            # GPG key ID for signing commits and tags (enables signing when set)
+# signing-key: ""            # GPG key ID, email identity or key file path; passed to git tag -u and git commit -S, so tags and commits are signed
 
 # Example configurations for different workflows:
 

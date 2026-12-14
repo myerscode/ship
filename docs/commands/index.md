@@ -34,4 +34,4 @@ ship [global-flags] <command> [command-flags]
 | `--dry-run` | | `false` | Preview without changes |
 | `--directory` | `-d` | `.` | Repository path |
 | `--auto-approve` | | `false` | Skip confirmation prompts |
-| `--signing-key` | | | GPG key ID or email identifier, passed to `git tag -u` to sign tags (commits are not signed) |
+| `--signing-key` | | | GPG key ID, email identity or key file path. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
