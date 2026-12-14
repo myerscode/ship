@@ -245,7 +245,8 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 }
 
 // categoriseCommits sorts conventional commits into changelog sections
-// using the type mapping. Breaking changes always go to "Breaking Changes".
+// using the type mapping. Breaking changes go to "Breaking Changes" unless their
+// type is excluded via exclude-types.
 func (g *Generator) categoriseCommits(v *version.Version, commits []git.ConventionalCommit) ChangelogEntry {
 	entry := ChangelogEntry{
 		Version:  v,
@@ -253,7 +254,17 @@ func (g *Generator) categoriseCommits(v *version.Version, commits []git.Conventi
 		Sections: make(map[string][]git.ConventionalCommit),
 	}
 
+	excluded := make(map[string]bool)
+	for _, t := range viper.GetStringSlice("exclude-types") {
+		excluded[t] = true
+	}
+
 	for _, commit := range commits {
+		// A type listed in exclude-types stays out of the changelog even when the
+		// commit is breaking; it can still force a major bump (see DetermineBumpType).
+		if excluded[commit.Type] {
+			continue
+		}
 		if commit.Breaking {
 			entry.Sections["Breaking Changes"] = append(entry.Sections["Breaking Changes"], commit)
 			continue

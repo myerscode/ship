@@ -437,3 +437,17 @@ func TestCategoriseCommits_UsesConfiguredDateFormat(t *testing.T) {
 	cl := &Changelog{Entries: []ChangelogEntry{entry}}
 	assert.False(t, Validate(cl).HasIssues(), "validate accepts the configured format")
 }
+
+func TestCategoriseCommits_ExcludedTypeStaysExcludedWhenBreaking(t *testing.T) {
+	viper.Set("exclude-types", []string{"chore"})
+	t.Cleanup(func() { viper.Set("exclude-types", nil) })
+
+	gen := NewGenerator(nil, nil)
+	entry := gen.categoriseCommits(version.New(2, 0, 0), []git.ConventionalCommit{
+		{Type: "chore", Description: "Rupert housekeeping", Breaking: true},
+		{Type: "feat", Description: "Gerald feature", Breaking: true},
+	})
+
+	require.Len(t, entry.Sections["Breaking Changes"], 1)
+	assert.Equal(t, "Gerald feature", entry.Sections["Breaking Changes"][0].Description)
+}
