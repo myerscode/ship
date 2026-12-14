@@ -7,7 +7,7 @@ sidebar:
 
 Ship automates software releases using [conventional commits](https://www.conventionalcommits.org/).
 
-It analyses git commit history to determine semantic version bumps, generates changelogs following the Keep a Changelog format, manages git tags (with optional GPG signing), and orchestrates the full release lifecycle.
+It analyses git commit history to determine semantic version bumps, generates changelogs following the Keep a Changelog format, manages git tags (with optional signing of tags and commits), and orchestrates the full release lifecycle.
 
 ## Contents
 

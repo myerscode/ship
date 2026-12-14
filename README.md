@@ -7,7 +7,7 @@ A CLI tool for automating software releases using [conventional commits](https:/
 - Automatic version bumping based on commit analysis
 - Changelog generation following [Keep a Changelog](https://keepachangelog.com/) with custom templates
 - Query, validate, and reformat existing changelogs
-- Git tag management with optional GPG signing
+- Git tag management with optional signing of tags and generated commits (`--signing-key`)
 - Safe by default with confirmation prompts and dry-run mode
 - Automation-friendly with `--auto-approve` and environment variable support
 
@@ -67,6 +67,8 @@ git-commit-user-email: "releases@company.com"
 export SHIP_AUTO_APPROVE=true
 export SHIP_PUSH=true
 ```
+
+To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed.
 
 ## Documentation
 
