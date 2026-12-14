@@ -9,12 +9,15 @@ Configuration is applied in order of precedence (highest to lowest):
 
 1. Command line flags
 2. Environment variables (`SHIP_` prefix)
-3. Configuration file (`.ship.yaml`)
-4. Default values
+3. Project `.ship.yaml` (current directory)
+4. Home `~/.ship.yaml`
+5. Default values
 
 ## Config File
 
 Ship reads `$HOME/.ship.yaml` and then merges `./.ship.yaml` (current directory) over it. Project settings override home settings, and keys set in only one file still apply. `--config <path>` reads only that file.
+
+A config file that exists but cannot be read or parsed (invalid YAML, wrong value types) is an error and stops the command. A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
 
 ```yaml
 # .ship.yaml
@@ -32,7 +35,7 @@ repository-url: "https://github.com/user/repo"
 
 ## Environment Variables
 
-All options use the `SHIP_` prefix with uppercase and underscores:
+The variable name is `SHIP_` plus the option name in uppercase with `-` replaced by `_`: `auto-approve` becomes `SHIP_AUTO_APPROVE`, `git-commit-user-name` becomes `SHIP_GIT_COMMIT_USER_NAME`. The `ship changelog show` flags are the options `show-latest` and `show-format`, so they use `SHIP_SHOW_LATEST` and `SHIP_SHOW_FORMAT`.
 
 ```bash
 export SHIP_AUTO_APPROVE=true
@@ -42,6 +45,7 @@ export SHIP_GIT_COMMIT_USER_NAME="Release Bot"
 export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
 export SHIP_CHANGELOG_TEMPLATE="./my-template.tmpl"
 export SHIP_REPOSITORY_URL="https://github.com/user/repo"
+export SHIP_SHOW_FORMAT=json
 ```
 
 ## All Options
@@ -65,6 +69,8 @@ export SHIP_REPOSITORY_URL="https://github.com/user/repo"
 | `changelog-date-format` | `January 2, 2006` | `SHIP_CHANGELOG_DATE_FORMAT` | Date format for entries |
 | `changelog-header` | | `SHIP_CHANGELOG_HEADER` | Custom changelog preamble |
 | `repository-url` | | `SHIP_REPOSITORY_URL` | Base URL for commit links |
+| `show-latest` | `false` | `SHIP_SHOW_LATEST` | `changelog show --latest` |
+| `show-format` | `markdown` | `SHIP_SHOW_FORMAT` | `changelog show --format` (`markdown` or `json`) |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
 | `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
 | `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
