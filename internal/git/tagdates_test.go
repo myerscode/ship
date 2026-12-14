@@ -1,0 +1,45 @@
+package git
+
+import (
+	"os/exec"
+	"testing"
+	"time"
+
+	"ship/internal/version"
+
+	"github.com/purpleclay/gitz/gittest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestTagDates_AnnotatedUsesTaggerDateLightweightUsesCommitDate(t *testing.T) {
+	gittest.InitRepository(t)
+
+	t.Setenv("GIT_COMMITTER_DATE", "2021-03-04T12:00:00Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2021-03-04T12:00:00Z")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+	require.NoError(t, exec.Command("git", "-c", "tag.gpgSign=false", "tag", "1.0.0").Run())
+
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "fix: Gerald fix")
+	t.Setenv("GIT_COMMITTER_DATE", "2022-05-06T08:00:00Z")
+	require.NoError(t, exec.Command("git", "-c", "tag.gpgSign=false", "tag", "-a", "v1.1.0", "-m", "Arthur release").Run())
+
+	svc := NewService(Config{Path: "."})
+	dates, err := svc.GetTagDates()
+	require.NoError(t, err)
+	assert.True(t, dates["1.0.0"].Equal(time.Date(2021, 3, 4, 12, 0, 0, 0, time.UTC)), "lightweight tag: commit date")
+	assert.True(t, dates["1.1.0"].Equal(time.Date(2022, 5, 6, 8, 0, 0, 0, time.UTC)), "annotated tag: tagger date")
+
+	single, err := svc.GetVersionTagDate(version.New(1, 1, 0))
+	require.NoError(t, err)
+	assert.True(t, single.Equal(dates["1.1.0"]))
+}
+
+func TestCleanGitEnv_DropsRedirectingVariables(t *testing.T) {
+	got := cleanGitEnv([]string{"PATH=/bin", "GIT_DIR=/x", "GIT_WORK_TREE=/y", "HOME=/h"})
+	assert.Equal(t, []string{"PATH=/bin", "HOME=/h"}, got)
+}

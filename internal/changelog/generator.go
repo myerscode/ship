@@ -51,7 +51,8 @@ func dateLayout() string {
 type Generator struct {
 	git   *git.Service
 	types config.TypeMapping
-	tags  []*version.Version // cached tags
+	tags  []*version.Version   // cached tags
+	dates map[string]time.Time // cached tag dates by version string
 	// Clock returns the current time. Defaults to time.Now if nil.
 	// Override in tests to control date output.
 	Clock func() time.Time
@@ -204,6 +205,21 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 	return &entry, nil
 }
 
+// tagDate returns when tag was created, reading every tag date in one git call.
+func (g *Generator) tagDate(tag *version.Version) (time.Time, error) {
+	if g.dates == nil {
+		dates, err := g.git.GetTagDates()
+		if err != nil {
+			return time.Time{}, err
+		}
+		g.dates = dates
+	}
+	if t, ok := g.dates[tag.String()]; ok {
+		return t, nil
+	}
+	return g.git.GetVersionTagDate(tag)
+}
+
 // generateEntryForTag generates a changelog entry for a specific tag
 func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *version.Version) (ChangelogEntry, error) {
 	var commits []git.Commit
@@ -220,7 +236,7 @@ func (g *Generator) generateEntryForTag(tag *version.Version, previousTag *versi
 	}
 
 	entry := g.categoriseCommits(tag, parseCommits(commits))
-	tagDate, err := g.git.GetVersionTagDate(tag)
+	tagDate, err := g.tagDate(tag)
 	if err != nil {
 		return ChangelogEntry{}, err
 	}
