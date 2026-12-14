@@ -13,12 +13,30 @@ ship env [flags]
 
 ## Output
 
-Shows a table with all config options, their current values, defaults, and where each value comes from:
+Shows the config file that was found (or the locations searched), then a table of the real configuration keys with their current values, defaults, and where each value comes from. Command-specific flags that are not configuration keys (such as `--minimal` or `--validate`) are not listed. The `Source` column is one of:
 
 - `flag` — set via command line (highest priority)
 - `env` — set via environment variable
 - `config` — set in `.ship.yaml`
 - `default` — built-in default (lowest priority)
+
+```
+Ship Configuration Environment
+
+✗ No config file detected
+  Searched locations:
+    - /home/user/.ship.yaml
+    - ./.ship.yaml
+
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ Option                     Current Value              Default               Source     │
+│────────────────────────────────────────────────────────────────────────────────────────│
+│ auto-approve               false                      false                 default    │
+│ output                     CHANGELOG.md               CHANGELOG.md          default    │
+│ push                       true                       false                 env        │
+│ ...                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
 
 ## Examples
 
@@ -29,8 +47,8 @@ ship env
 # Check with a specific config file
 ship --config /path/to/.ship.yaml env
 
-# Useful in CI to verify what's active
-ship env | grep "env$"
+# Check which values come from environment variables
+SHIP_PUSH=true ship env | grep push
 ```
 
 See [Configuration](../configuration.md) for the full list of options.
