@@ -8,10 +8,16 @@ sidebar:
 ## Installation
 
 ```bash
+go install github.com/myerscode/ship@latest
+```
+
+Or build from a checkout:
+
+```bash
 go build -o ship
 ```
 
-Requires Go 1.19+ and a git repository.
+Building requires Go 1.26 or newer (see `go.mod`). Ship runs inside a git repository and needs the `git` binary on your `PATH`.
 
 ## Quick Start
 
@@ -19,15 +25,14 @@ Requires Go 1.19+ and a git repository.
 # Generate a config file
 ship init
 
-# Create an initial tag if you don't have one
-git tag v0.1.0
-
 # Preview a version bump
 ship bump --dry-run
 
 # Create a release (bump + changelog + tag)
 ship release --push --auto-approve
 ```
+
+An initial tag is not required. With no tags, the first release is `v0.1.0`. In a shallow clone, fetch tags and history first (`git fetch --tags --unshallow`), otherwise Ship stops with an error instead of guessing a version.
 
 ## How It Works
 
