@@ -13,7 +13,9 @@ ship check [flags]
 
 ## How It Works
 
-Fetches all commits since the last semantic version tag and classifies each one into three categories:
+Fetches all commits since the last semantic version tag and classifies each one into three categories. Merge commits and `Revert "..."` commits are skipped, and types are matched case-insensitively (`Feat:` is the same as `feat:`).
+
+Each commit is classified as:
 
 - **Wanted** — valid conventional commit with a type in the resolved changelog mapping
 - **Ignored** — valid conventional commit but the type is not in the mapping (e.g. excluded via `exclude-types`)
@@ -50,8 +52,8 @@ The built-in defaults include:
 # Check commits since last tag
 ship check
 
-# Use in CI to gate merges
-ship check || exit 1
+# Use in CI to gate merges (exits 1 when any commit is a violation)
+ship check
 
 # Check a different repository
 ship check --directory /path/to/repo
@@ -61,18 +63,27 @@ ship check --directory /path/to/repo
 
 All passing:
 ```
-✓ All 5 commits follow conventional commit format
+09:05:26 DONE All 5 commits follow conventional commit format
 ```
+
+With no commits since the last tag, `ship check` prints `INFO No commits to check since last tag` and exits 0.
 
 With violations and ignored commits:
 ```
+
   ✗ abc12345 Update README
   ✗ def67890 wip stuff
 
+
   ~ ghi11111 style: fix whitespace (style: type "style" not in changelog mapping)
 
-Checked 8 commits  wanted=5 ignored=1 violations=2
+09:05:26 INFO Checked 8 commits wanted=5 ignored=1 violations=2
+Error: 2 commit(s) do not follow the conventional commit format
 ```
+
+## Exit code
+
+`ship check` exits 1 when there is at least one violation, which makes it usable as a CI gate. Ignored commits (valid format, type not in the mapping) are reported but do not fail the check.
 
 ## Use Cases
 

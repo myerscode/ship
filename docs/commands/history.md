@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Displays release history in an interactive table.
+Displays release history in an interactive table. When there is no terminal (a pipe, CI, or redirected output) it prints a plain table instead, so `ship history | cat` works.
 
 ```bash
 ship history [flags]
@@ -24,6 +24,8 @@ Shows all version tags sorted latest-first with:
 | Hash | Short commit hash |
 
 ## Navigation
+
+In a terminal:
 
 - Arrow keys / Page Up/Down to scroll
 - `q` or `Ctrl+C` to exit
