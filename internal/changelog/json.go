@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"text/template"
 
 	"github.com/myerscode/ship/internal/git"
 )
@@ -112,8 +113,8 @@ func convertSectionToJSON(name string, commits []git.ConventionalCommit) JSONSec
 
 // FormatQueryOutput formats changelog query results as markdown or JSON based on the format string.
 // Pass a single entry OR a slice of entries (not both).
-// Supported formats: "markdown", "json".
-func FormatQueryOutput(entry *ChangelogEntry, entries []ChangelogEntry, format string) (string, error) {
+// Supported formats: "markdown", "json". A nil tmpl uses the default template; JSON ignores it.
+func FormatQueryOutput(entry *ChangelogEntry, entries []ChangelogEntry, format string, tmpl *template.Template) (string, error) {
 	switch format {
 	case "json":
 		if entry != nil {
@@ -124,7 +125,7 @@ func FormatQueryOutput(entry *ChangelogEntry, entries []ChangelogEntry, format s
 		if entry != nil {
 			entries = []ChangelogEntry{*entry}
 		}
-		return formatEntriesMarkdown(entries)
+		return formatEntriesMarkdown(entries, tmpl)
 	default:
 		return "", fmt.Errorf("unknown format %q: supported formats are 'markdown' and 'json'", format)
 	}
@@ -132,10 +133,13 @@ func FormatQueryOutput(entry *ChangelogEntry, entries []ChangelogEntry, format s
 
 // formatEntriesMarkdown renders entries in their given order without the file
 // preamble, so the output can be used directly as release notes.
-func formatEntriesMarkdown(entries []ChangelogEntry) (string, error) {
+func formatEntriesMarkdown(entries []ChangelogEntry, tmpl *template.Template) (string, error) {
+	if tmpl == nil {
+		tmpl = DefaultTemplate()
+	}
 	data := NewChangelogData("", entries)
 	data.Header = ""
-	out, err := Render(DefaultTemplate(), data)
+	out, err := Render(tmpl, data)
 	if err != nil {
 		return "", err
 	}

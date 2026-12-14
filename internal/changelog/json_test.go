@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/version"
@@ -202,7 +203,7 @@ func TestFormatQueryOutput_Markdown(t *testing.T) {
 			"New Features": {{Description: "add feature", Scope: "core"}},
 		},
 	}
-	output, err := FormatQueryOutput(entry, nil, "markdown")
+	output, err := FormatQueryOutput(entry, nil, "markdown", nil)
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(output, "## [1.0.0]"), "no changelog preamble before the entry")
 	assert.NotContains(t, output, "Keep a Changelog")
@@ -218,7 +219,7 @@ func TestFormatQueryOutput_JSON(t *testing.T) {
 			"Bug Fixes": {{Description: "fix bug"}},
 		},
 	}
-	output, err := FormatQueryOutput(entry, nil, "json")
+	output, err := FormatQueryOutput(entry, nil, "json", nil)
 	require.NoError(t, err)
 	var parsed JSONEntry
 	err = json.Unmarshal([]byte(output), &parsed)
@@ -229,7 +230,7 @@ func TestFormatQueryOutput_JSON(t *testing.T) {
 func TestFormatQueryOutput_InvalidFormat(t *testing.T) {
 	v, _ := version.Parse("1.0.0")
 	entry := &ChangelogEntry{Version: v, Date: "January 1, 2025", Sections: map[string][]git.ConventionalCommit{}}
-	_, err := FormatQueryOutput(entry, nil, "xml")
+	_, err := FormatQueryOutput(entry, nil, "xml", nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown format")
 	assert.Contains(t, err.Error(), "supported formats")
@@ -252,4 +253,25 @@ func TestFormatJSON_EmptySectionsIsArrayAndHTMLIsNotEscaped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "handle <T> & Arthur's case")
 	assert.Contains(t, out, "\n  \"version\"")
+}
+
+func TestFormatQueryOutput_CustomTemplate(t *testing.T) {
+	v, _ := version.Parse("1.0.0")
+	entry := &ChangelogEntry{
+		Version: v,
+		Date:    "January 1, 2025",
+		Sections: map[string][]git.ConventionalCommit{
+			"New Features": {{Description: "add Rupert"}},
+		},
+	}
+	tmpl, err := template.New("t").Funcs(template.FuncMap{"upper": strings.ToUpper}).Parse("{{.Header}}{{range .Entries}}{{range .Sections}}{{upper .Name}}\n{{end}}{{end}}")
+	require.NoError(t, err)
+
+	out, err := FormatQueryOutput(entry, nil, "markdown", tmpl)
+	require.NoError(t, err)
+	assert.Equal(t, "NEW FEATURES\n", out)
+
+	js, err := FormatQueryOutput(entry, nil, "json", tmpl)
+	require.NoError(t, err)
+	assert.Contains(t, js, "New Features")
 }
