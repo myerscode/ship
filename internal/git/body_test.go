@@ -211,10 +211,10 @@ func TestCommit_ShortHash(t *testing.T) {
 }
 
 func TestValidateSigningKey(t *testing.T) {
-	for _, ok := range []string{"", "ABCD1234", "rupert_k@example.com", "<arthur@example.com>"} {
+	for _, ok := range []string{"", "ABCD1234", "rupert_k@example.com", "<arthur@example.com>", "~/.ssh/id_ed25519.pub", "/home/rupert/.ssh/key.pub", "ABCD1234!", "ssh-ed25519 AAAAC3Nz Gerald"} {
 		assert.NoError(t, ValidateSigningKey(ok), ok)
 	}
-	for _, bad := range []string{"-bad", "--flag", "key with space", "a;b"} {
+	for _, bad := range []string{"-bad", "--flag", "a;b", "$(evil)", "a|b", "a\nb"} {
 		assert.Error(t, ValidateSigningKey(bad), bad)
 	}
 }

@@ -46,13 +46,14 @@ type Service struct {
 	tagNames map[string]bool // cached `git tag -l`; reset when this service creates a tag
 }
 
-// validSigningKey matches hex key IDs and email-style identifiers.
-var validSigningKey = regexp.MustCompile(`^[A-Za-z0-9._@<>+-]+$`)
+// validSigningKey matches hex key IDs, email-style identifiers, SSH key paths, `KEYID!`
+// and "ssh-ed25519 AAAA..." literals. The key is a single argv element, never a shell string.
+var validSigningKey = regexp.MustCompile(`^[A-Za-z0-9._@<>+/~!: -]+$`)
 
 // ValidateSigningKey returns an error if the key contains invalid characters.
 func ValidateSigningKey(key string) error {
 	if key != "" && (strings.HasPrefix(key, "-") || !validSigningKey.MatchString(key)) {
-		return fmt.Errorf("invalid signing key %q: must contain only alphanumeric characters, dots, underscores, +, -, @, <, > and must not start with '-'", key)
+		return fmt.Errorf("invalid signing key %q: must contain only alphanumeric characters, spaces, and . _ + - @ < > / ~ ! : and must not start with '-'", key)
 	}
 	return nil
 }
