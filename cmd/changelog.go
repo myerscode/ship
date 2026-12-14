@@ -214,16 +214,17 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// printValidationResult prints the validation report as command output (stdout, ignores --silent).
 func printValidationResult(result *changelog.ValidationResult) {
-	logger.Info(fmt.Sprintf("✓ %d version entries found", result.EntryCount))
+	logger.Print(fmt.Sprintf("✓ %d version entries found", result.EntryCount))
 
 	for _, issue := range result.Issues {
-		logger.Warn(fmt.Sprintf("✗ %s", issue.Message))
+		logger.Print(fmt.Sprintf("✗ %s", issue.Message))
 	}
 
 	if !result.HasIssues() {
-		logger.Success("No issues found")
+		logger.Print("No issues found")
 	} else {
-		logger.Warn(fmt.Sprintf("\n%d issue(s) found", len(result.Issues)))
+		logger.Print(fmt.Sprintf("\n%d issue(s) found", len(result.Issues)))
 	}
 }
