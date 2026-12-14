@@ -101,3 +101,12 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 
 	return currentVersion.Bump(bumpType), nil
 }
+
+// HasChangesSinceTag checks if there are any commits since the given version.
+func (vs *VersionService) HasChangesSinceTag(currentVersion *version.Version) (bool, error) {
+	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
+	if err != nil {
+		return false, err
+	}
+	return len(commits) > 0, nil
+}
