@@ -57,6 +57,9 @@ func getCustomGitMessage() string {
 }
 
 func runRelease(cmd *cobra.Command, args []string) error {
+	if err := requireForceBump(cmd); err != nil {
+		return err
+	}
 	opts := release.ReleaseOptions{
 		Directory:     viper.GetString("directory"),
 		Push:          viper.GetBool("push"),

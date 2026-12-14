@@ -43,7 +43,24 @@ func init() {
 	viper.SetDefault("bump-version", "")
 }
 
+// requireForceBump rejects --type/--bump-version given without --force-bump,
+// which would otherwise be ignored silently.
+func requireForceBump(cmd *cobra.Command) error {
+	if viper.GetBool("force-bump") {
+		return nil
+	}
+	for _, name := range []string{"type", "bump-version"} {
+		if cmd.Flags().Changed(name) {
+			return fmt.Errorf("--%s has no effect without --force-bump; add --force-bump", name)
+		}
+	}
+	return nil
+}
+
 func runBump(cmd *cobra.Command, args []string) error {
+	if err := requireForceBump(cmd); err != nil {
+		return err
+	}
 	cfg := config.GetBumpConfig()
 
 	if err := cfg.ValidateDirectory(); err != nil {
