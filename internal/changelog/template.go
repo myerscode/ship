@@ -103,12 +103,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 type ChangelogData struct {
 	Header  string
 	Entries []TemplateEntry
+	// Footer holds link-reference definitions; Render appends it after the
+	// template output so custom templates cannot drop it.
+	Footer string
 }
 
 // TemplateEntry wraps ChangelogEntry with template-friendly accessors.
 type TemplateEntry struct {
 	Version  string // "1.2.3"
 	Date     string // formatted date
+	Link     string // link target of the heading, when the entry had one
+	Suffix   string // trailing heading metadata such as "[YANKED]"
+	Notes    string // verbatim text between the heading and the first section
 	Sections []TemplateSection
 }
 
@@ -151,24 +157,27 @@ func NewChangelogData(header string, entries []ChangelogEntry) ChangelogData {
 	}
 }
 
+// WithFooter returns data with the given link-reference footer attached.
+func (d ChangelogData) WithFooter(footer string) ChangelogData {
+	d.Footer = footer
+	return d
+}
+
 // convertEntry converts a single ChangelogEntry to a TemplateEntry with ordered sections.
 func convertEntry(entry ChangelogEntry) TemplateEntry {
-	versionStr := "Unreleased"
-	if entry.Version != nil {
-		versionStr = entry.Version.String()
-	} else if entry.Label != "" {
-		versionStr = entry.Label
-	}
 	te := TemplateEntry{
-		Version: versionStr,
+		Version: entry.DisplayVersion(),
 		Date:    entry.Date,
+		Link:    entry.Link,
+		Suffix:  entry.Suffix,
+		Notes:   entry.Notes,
 	}
 
 	// Render known sections in sectionOrder first
 	rendered := make(map[string]bool)
 	for _, name := range sectionOrder {
 		commits, ok := entry.Sections[name]
-		if !ok || len(commits) == 0 {
+		if !ok {
 			continue
 		}
 		te.Sections = append(te.Sections, TemplateSection{
@@ -181,7 +190,7 @@ func convertEntry(entry ChangelogEntry) TemplateEntry {
 	// Remaining sections alphabetically
 	var extra []string
 	for name := range entry.Sections {
-		if !rendered[name] && len(entry.Sections[name]) > 0 {
+		if !rendered[name] {
 			extra = append(extra, name)
 		}
 	}
@@ -226,5 +235,9 @@ func Render(tmpl *template.Template, data ChangelogData) (string, error) {
 	if err := tmpl.Execute(&buf, data); err != nil {
 		return "", fmt.Errorf("template rendering failed: %w", err)
 	}
-	return buf.String(), nil
+	out := buf.String()
+	if data.Footer != "" {
+		out = strings.TrimRight(out, "\n") + "\n\n" + data.Footer + "\n"
+	}
+	return out, nil
 }

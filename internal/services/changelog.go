@@ -213,26 +213,14 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 		tmpl = changelog.DefaultTemplate()
 	}
 
-	data := changelog.NewChangelogData(parsed.Header, parsed.Entries)
+	data := changelog.NewChangelogData(parsed.Header, parsed.Entries).WithFooter(parsed.Footer)
 	result, err := changelog.Render(tmpl, data)
 	if err != nil {
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
 
-	reparsed, err := changelog.Parse(result)
-	if err != nil {
-		return "", fmt.Errorf("reformatted changelog failed verification: %w", err)
-	}
-	if len(reparsed.Entries) != len(parsed.Entries) {
-		return "", fmt.Errorf("reformat would lose data: input has %d entries, output has %d", len(parsed.Entries), len(reparsed.Entries))
-	}
-
-	for i := range parsed.Entries {
-		for name, commits := range parsed.Entries[i].Sections {
-			if got := len(reparsed.Entries[i].Sections[name]); got != len(commits) {
-				return "", fmt.Errorf("reformat would lose data: section %q has %d commits, output has %d", name, len(commits), got)
-			}
-		}
+	if err := changelog.VerifyNoLoss(parsed, string(content), result); err != nil {
+		return "", err
 	}
 
 	return result, nil
