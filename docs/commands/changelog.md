@@ -52,7 +52,7 @@ The mapping is fully customisable via `changelog-types` and `exclude-types` in `
 | `--reformat` | | `false` | Reformat changelog through active template |
 | `--validate` | | `false` | Validate structural correctness |
 
-`--output` and `--template` are persistent flags, so they also work on subcommands such as `show`.
+`--output` and `--template` are persistent flags, so they also work on subcommands such as `show`, where `--template` renders the markdown output (JSON is unaffected).
 
 The `--reformat` and `--validate` flags are mutually exclusive with each other and with the default generate/update behaviour.
 
@@ -95,7 +95,7 @@ ship changelog --reformat --auto-approve
 
 Reformat only changes formatting. Version entries, dates, sections, commit descriptions, scopes, hashes and bodies are preserved, along with the file header, a UTF-8 BOM and CRLF line endings. A `[YANKED]` suffix on a version heading is kept.
 
-Reformat refuses to write, and reports an error, if the result would lose anything the parser read, for example a custom template that drops sections or commits. Lines the parser does not understand (see below) are not carried over, so run with `--dry-run` first on hand-edited files. To rebuild from git history instead, use `ship changelog --regenerate`.
+Reformat refuses to write, and reports an error, if the result would lose anything the parser read, for example a custom template that drops sections or commits. Lines the parser does not recognise are attached to the preceding commit as body text, and bullet markers and unbracketed headings are normalised (`* x` becomes `- x`, `## 0.9.0` becomes `## [0.9.0]`), so run with `--dry-run` first on hand-edited files. To rebuild from git history instead, use `ship changelog --regenerate`.
 
 ### What the parser recognises
 
@@ -105,12 +105,16 @@ The same parser backs `--reformat`, `--validate`, `show` and the update operatio
 |------|---------------|
 | `## [1.2.3] - January 2, 2025` | Version entry with date. The date is optional |
 | `## [1.2.3] - January 2, 2025 [YANKED]` | Version entry, `[YANKED]` suffix preserved |
-| `## [Unreleased]` | Entry without a version |
+| `## 1.2.3 - January 2, 2025` | Version entry with an unbracketed version |
+| `## [1.2.3](url) (January 2, 2025)`, `## [1.2.3] -- January 2, 2025` | Version entry; the link target is kept and `--` or an en/em dash also works as the separator |
+| `## [v0.8]` | Non-semver heading, kept as a label with a warning |
+| `## [Unreleased]` | Entry without a version (case-insensitive) |
 | `### Section Name` | Section inside an entry |
-| `- description`, `- **scope**: description` | Commit. A trailing `([abc1234](url))` or `(abc1234)` is read as the hash |
-| Lines indented by two spaces after a commit | Commit body |
+| `- description`, `- **scope**: description` | Commit. Bullets may use `-`, `*` or `+`, and only count inside a `###` section. A trailing `([abc1234](url))` or an 8-digit `(abc12345)` is read as the hash |
+| Any other non-bullet line after a commit | Commit body, indented or not |
+| `[1.0.0]: url` | Link-reference footer |
 
-Fenced code blocks are not parsed as headings or commits. Anything before the first `## [` heading is the header. A custom template must emit a heading in the `## [version]` form (as in the example below), otherwise its output cannot be parsed back and later `update`, `reformat`, `validate` and `show` runs will not see the entries.
+Fenced code blocks are not parsed as headings or commits. Anything before the first `## [` heading is the header. A custom template must emit a recognisable version heading, e.g. `## [version]` or `## version` (as in the example below), otherwise its output cannot be parsed back and later `update`, `reformat`, `validate` and `show` runs will not see the entries.
 
 ## Validate
 
@@ -135,17 +139,17 @@ ship changelog --validate --output HISTORY.md
 Example output:
 
 ```
-09:04:37 INFO Starting changelog generation directory=. output=CHANGELOG.md dry-run=false commit=false
-09:04:37 INFO ✓ 2 version entries found
-09:04:37 WARN ✗ Duplicate version entry: 1.0.0
-09:04:37 WARN ✗ Empty section "Bug Fixes" in version 1.0.0
-09:04:37 WARN ✗ Version 1.1.0 is missing from changelog (tag exists)
-09:04:37 WARN
+10:36:13 INFO Starting changelog generation directory=. output=CHANGELOG.md dry-run=false commit=false
+✓ 3 version entries found
+✗ Duplicate version entry: 1.0.0
+✗ Empty section "Bug Fixes" in version 1.0.0
+✗ Version 1.1.0 is missing from changelog (tag exists)
+
 3 issue(s) found
 Error: 3 issue(s) found
 ```
 
-With no issues the last line is `DONE No issues found`. Exit code 0 if no issues, 1 if issues found. Useful in CI pipelines.
+With no issues the last line is `No issues found`. Exit code 0 if no issues, 1 if issues found. Useful in CI pipelines.
 
 ## Query (show subcommand)
 
@@ -162,7 +166,7 @@ ship changelog show [version | from..to] [flags]
 | `--latest` | `false` | Show the most recent entry |
 | `--format` | `markdown` | Output format: `markdown` or `json` |
 | `--output`, `-o` | `CHANGELOG.md` | Changelog file to read (inherited from `changelog`) |
-| `--template` | | Template used for markdown output (inherited from `changelog`) |
+| `--template` | | Template used for markdown output, entries only with no header (inherited from `changelog`) |
 
 ### Show a specific version
 
@@ -259,11 +263,15 @@ Templates receive a `ChangelogData` context with the following structure:
     .Commits  []TemplateCommit  — list of commits
       .Description  string      — commit message
       .Scope        string      — scope (e.g. "parser")
-      .Hash         string      — full commit hash
+      .Hash         string      — full commit hash (when generated from git; reformat/show use whatever hash the file contains, usually 8 characters)
       .ShortHash    string      — first 8 characters of hash
       .Author       string      — commit author
       .Breaking     bool        — true if breaking change
       .Body         string      — commit body text
+  .Link       string            — heading link target (e.g. compare URL), if the entry had one
+  .Suffix     string            — trailing heading metadata, e.g. "[YANKED]"
+  .Notes      string            — verbatim text between the heading and the first section
+.Footer       string            — link-reference definitions, appended after the template output
 ```
 
 ### Available template functions
