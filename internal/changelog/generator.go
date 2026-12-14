@@ -17,7 +17,23 @@ type ChangelogEntry struct {
 	Version  *version.Version
 	Label    string // raw heading text for non-semver, non-Unreleased headings (e.g. "v0.9")
 	Date     string
+	Link     string // link target from a "## [1.0.0](url)" heading
+	Suffix   string // trailing heading metadata such as "[YANKED]"
+	Notes    string // verbatim lines between the heading and the first section
+	Offset   int    // byte offset of the heading in the parsed file (parsed entries only)
 	Sections map[string][]git.ConventionalCommit
+}
+
+// DisplayVersion is the heading text for the entry: its version, its label for
+// non-semver headings, or "Unreleased".
+func (e ChangelogEntry) DisplayVersion() string {
+	switch {
+	case e.Version != nil:
+		return e.Version.String()
+	case e.Label != "":
+		return e.Label
+	}
+	return "Unreleased"
 }
 
 // defaultDateLayout is the entry date layout when changelog-date-format is unset.

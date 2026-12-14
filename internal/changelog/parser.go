@@ -1,7 +1,6 @@
 package changelog
 
 import (
-	"bufio"
 	"errors"
 	"regexp"
 	"strings"
@@ -13,188 +12,237 @@ import (
 
 // Changelog represents a fully parsed changelog file.
 type Changelog struct {
-	Header  string           // preamble text before first version entry
-	Entries []ChangelogEntry // ordered newest-first
+	Header  string           // everything before the first version entry, verbatim
+	Entries []ChangelogEntry // in file order (normally newest-first)
+	Footer  string           // link-reference definitions ("[1.0.0]: https://...") found after the first entry
+	BOM     bool             // the file started with a UTF-8 byte order mark
+	EOL     string           // dominant line ending of the file ("\n" or "\r\n")
+
+	// FooterOffset is the byte offset of the first footer line, or -1 when there is none.
+	FooterOffset int
 }
 
-// Parser state machine states
-type parserState int
-
-const (
-	stateStart      parserState = iota // reading header lines
-	stateInEntry                       // captured version + date
-	stateInSection                     // captured section name
-	stateInItem                        // captured a list item
-	stateInItemBody                    // continuation lines for an item
-)
-
 var (
-	// versionHeadingRegex matches: ## [1.2.3] - January 2, 2025
-	// Captures: version string, optional date string
-	versionHeadingRegex = regexp.MustCompile(`^## \[([^\]]+)\]\s*(?:-\s*(.+))?$`)
+	// headingRegex matches an entry heading in any supported style:
+	//   ## [1.2.3] - 2025-01-02          ## [1.2.3](compare-url) (2025-01-02)
+	//   ## [1.2.3] -- 2025-01-02         ## 1.2.3 - 2025-01-02
+	// Captures: bracketed version, optional link, unbracketed version, the remainder.
+	headingRegex = regexp.MustCompile(`^##[ \t]+(?:\[([^\]]+)\](?:\(([^)\s]*)\))?|(v?\d+(?:\.\d+)+[^\s\[]*|Unreleased))(.*)$`)
+
+	// headingSuffixRegex splits trailing bracketed metadata such as "[YANKED]" off the date text.
+	headingSuffixRegex = regexp.MustCompile(`^(.*?)\s*((?:\[[^\]]*\]\s*)+)$`)
+
+	// linkRefRegex matches a markdown link-reference definition at column 0.
+	linkRefRegex = regexp.MustCompile(`^\[[^\]]+\]:\s*\S`)
+
+	// bulletRegex matches a list marker at column 0 (the template always writes "- ").
+	bulletRegex = regexp.MustCompile(`^[-*+] `)
 
 	// scopeRegex matches: **scope**: rest of description
 	scopeRegex = regexp.MustCompile(`^\*\*([^*]+)\*\*:\s*(.+)$`)
 
-	// hashLinkRegex matches a trailing commit reference: ([abc12345](url)) or plain (abc12345)
-	hashLinkRegex = regexp.MustCompile(`\s*\((?:\[([a-f0-9]+)\]\([^)]+\)|([a-f0-9]{7,40}))\)\s*$`)
+	// hashLinkRegex matches the trailing commit reference the template generates:
+	// ([abc12345](url)) when a repository URL is set, or a bare (abc12345).
+	// A bare hash must be exactly 8 hex digits so a description legitimately
+	// ending in e.g. "(1234567)" is left alone.
+	hashLinkRegex = regexp.MustCompile(`\s*\((?:\[([a-f0-9]{7,40})\]\(([^)]*)\)|([a-f0-9]{8}))\)\s*$`)
+
+	// commitURLHashRegex extracts the full hash from a ".../commit/<hash>" link target.
+	commitURLHashRegex = regexp.MustCompile(`/commit/([a-f0-9]{7,40})$`)
 )
 
+// heading is the result of recognising an entry heading line.
+type heading struct {
+	version string // raw version text without brackets
+	link    string
+	date    string
+	suffix  string
+}
+
+// parseHeading recognises an entry heading line. It returns nil for any other line.
+func parseHeading(line string) *heading {
+	m := headingRegex.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	h := &heading{version: m[1], link: m[2]}
+	if m[3] != "" {
+		h.version = m[3]
+	}
+	rest := m[4]
+	if h.link != "" && !strings.ContainsAny(h.link, "/:#") {
+		// "(2025-01-02)" directly after the version is a date, not a link target.
+		rest = "(" + h.link + ")" + rest
+		h.link = ""
+	}
+	if rest != "" && !strings.HasPrefix(rest, " ") && !strings.HasPrefix(rest, "\t") && !strings.HasPrefix(rest, "(") {
+		return nil
+	}
+	rest = strings.TrimSpace(rest)
+	for _, sep := range []string{"--", "-", "\u2013", "\u2014"} {
+		if strings.HasPrefix(rest, sep) {
+			rest = strings.TrimSpace(strings.TrimPrefix(rest, sep))
+			break
+		}
+	}
+	if sm := headingSuffixRegex.FindStringSubmatch(rest); sm != nil {
+		rest = sm[1]
+		h.suffix = strings.TrimSpace(sm[2])
+	}
+	if strings.HasPrefix(rest, "(") && strings.HasSuffix(rest, ")") {
+		rest = strings.TrimSpace(rest[1 : len(rest)-1])
+	}
+	h.date = rest
+	return h
+}
+
+// IsEntryHeading reports whether line is a version entry heading.
+func IsEntryHeading(line string) bool { return parseHeading(line) != nil }
+
 // Parse parses a changelog markdown string into a structured Changelog.
-// It is lenient: unknown lines are skipped, missing dates produce empty strings,
-// and malformed version strings result in entries with nil Version fields.
+// Everything the model does not capture is preserved verbatim where it can be:
+// the header, link-reference footers, per-entry notes, and unrecognised lines
+// inside a commit's body. Missing dates produce empty strings, and a heading
+// whose version is not semver becomes an entry with a Label and a nil Version.
 // Returns an error for binary content (containing null bytes).
-func Parse(content string) (*Changelog, error) {
-	// Detect binary content (null bytes indicate non-text data)
+func Parse(content string) (*Changelog, error) { return parse(content, true) }
+
+// ParseQuiet is Parse without logging warnings, for re-parsing text already parsed once.
+func ParseQuiet(content string) (*Changelog, error) { return parse(content, false) }
+
+func parse(content string, warn bool) (*Changelog, error) {
 	if strings.Contains(content, "\x00") {
 		return nil, errors.New("content appears to be binary data, not a text changelog")
 	}
 
-	changelog := &Changelog{
-		Entries: []ChangelogEntry{},
-	}
+	lines, bom, eol := scanLines(content)
+	cl := &Changelog{Entries: []ChangelogEntry{}, BOM: bom, EOL: eol, FooterOffset: -1}
 
-	scanner := bufio.NewScanner(strings.NewReader(content))
-	// Allow lines of any length (default token limit is 64KB).
-	scanner.Buffer(make([]byte, 0, 64*1024), len(content)+1)
-	state := stateStart
+	var (
+		headerLines []string
+		footer      []string
+		entry       *ChangelogEntry
+		notes       []string
+		section     string
+		item        *git.ConventionalCommit
+		body        []string
+		pending     int // blank lines seen since the last content line
+	)
 
-	var headerLines []string
-	var currentEntry *ChangelogEntry
-	var currentSection string
-	var currentItem *git.ConventionalCommit
-	var bodyLines []string
-
-	// flushItem saves the current item (with any accumulated body) into the current section.
 	flushItem := func() {
-		if currentItem == nil {
+		if item == nil {
 			return
 		}
-		if len(bodyLines) > 0 {
-			currentItem.Body = strings.Join(bodyLines, "\n")
-			bodyLines = nil
-		}
-		if currentEntry != nil && currentSection != "" {
-			currentEntry.Sections[currentSection] = append(currentEntry.Sections[currentSection], *currentItem)
-		}
-		currentItem = nil
+		item.Body = strings.Join(body, "\n")
+		body = nil
+		entry.Sections[section] = append(entry.Sections[section], *item)
+		item = nil
 	}
-
-	// flushEntry saves the current entry into the changelog.
 	flushEntry := func() {
+		if entry == nil {
+			return
+		}
 		flushItem()
-		if currentEntry != nil {
-			changelog.Entries = append(changelog.Entries, *currentEntry)
-			currentEntry = nil
+		entry.Notes = strings.Join(notes, "\n")
+		notes = nil
+		cl.Entries = append(cl.Entries, *entry)
+		entry, section = nil, ""
+	}
+	// addTo appends a content line to dst, restoring blank lines that preceded it.
+	addTo := func(dst []string, text string) []string {
+		for ; pending > 0; pending-- {
+			dst = append(dst, "")
 		}
-		currentSection = ""
+		return append(dst, text)
 	}
 
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		// Check for version heading: ## [...]
-		if matches := versionHeadingRegex.FindStringSubmatch(line); matches != nil {
-			// Flush any in-progress entry
+	for _, ln := range lines {
+		if ln.heading != nil {
 			flushEntry()
-
-			// If we were still in header state, finalise the header
-			if state == stateStart {
-				changelog.Header = strings.Join(headerLines, "\n")
-				if len(headerLines) > 0 {
-					changelog.Header += "\n"
-				}
-			}
-
-			versionStr := matches[1]
-			dateStr := ""
-			if len(matches) > 2 {
-				dateStr = strings.TrimSpace(matches[2])
-			}
-
-			entry := ChangelogEntry{
-				Date:     dateStr,
-				Sections: make(map[string][]git.ConventionalCommit),
-			}
-
-			// Parse version — "Unreleased" and other non-semver strings get nil Version
-			if !strings.EqualFold(versionStr, "Unreleased") {
-				v, err := version.Parse(versionStr)
-				if err == nil {
-					entry.Version = v
-				} else {
-					entry.Label = versionStr
-					logger.Warn("keeping non-semver version heading as label", "version", versionStr, "error", err)
-				}
-			}
-
-			currentEntry = &entry
-			currentSection = ""
-			state = stateInEntry
+			entry = newEntry(ln, warn)
+			pending = 0
 			continue
 		}
-
-		// Check for section heading: ### Section
-		if strings.HasPrefix(line, "### ") {
+		text := ln.text
+		if entry == nil {
+			headerLines = append(headerLines, text)
+			continue
+		}
+		if strings.TrimSpace(text) == "" {
+			pending++
+			continue
+		}
+		switch {
+		case !ln.fence && linkRefRegex.MatchString(text):
+			if cl.FooterOffset < 0 {
+				cl.FooterOffset = ln.off
+			}
+			footer = append(footer, text)
+			pending = 0
+		case !ln.fence && strings.HasPrefix(text, "### "):
 			flushItem()
-			sectionName := strings.TrimPrefix(line, "### ")
-			sectionName = strings.TrimSpace(sectionName)
-			if currentEntry != nil {
-				currentSection = sectionName
-				// Ensure the section exists in the map
-				if _, ok := currentEntry.Sections[currentSection]; !ok {
-					currentEntry.Sections[currentSection] = []git.ConventionalCommit{}
-				}
+			section = strings.TrimSpace(strings.TrimPrefix(text, "### "))
+			if _, ok := entry.Sections[section]; !ok {
+				entry.Sections[section] = []git.ConventionalCommit{}
 			}
-			state = stateInSection
-			continue
-		}
-
-		// Check for list item: - description
-		if strings.HasPrefix(line, "- ") && currentEntry != nil && currentSection != "" {
+			pending = 0
+		case !ln.fence && section != "" && bulletRegex.MatchString(text):
 			flushItem()
-
-			itemText := strings.TrimPrefix(line, "- ")
-			commit := parseListItem(itemText)
-			currentItem = &commit
-			bodyLines = nil
-			state = stateInItem
-			continue
+			c := parseListItem(text[2:])
+			item = &c
+			pending = 0
+		case item != nil:
+			body = addTo(body, stripIndent(text))
+		default:
+			notes = addTo(notes, text)
 		}
-
-		// Check for continuation line (body): two spaces prefix
-		if strings.HasPrefix(line, "  ") && currentItem != nil {
-			bodyText := strings.TrimPrefix(line, "  ")
-			if strings.TrimSpace(bodyText) != "" {
-				bodyLines = append(bodyLines, bodyText)
-			}
-			state = stateInItemBody
-			continue
-		}
-
-		// Otherwise: accumulate as header (if in start state) or skip
-		if state == stateStart {
-			headerLines = append(headerLines, line)
-		}
-		// Lines in other states that don't match any pattern are ignored (lenient)
 	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-
-	// Flush anything remaining
 	flushEntry()
 
-	// If we never left the start state, the whole content is header
-	if state == stateStart {
-		changelog.Header = strings.Join(headerLines, "\n")
-		if len(headerLines) > 0 {
-			changelog.Header += "\n"
+	cl.Header = strings.Join(headerLines, "\n")
+	if len(headerLines) > 0 {
+		cl.Header += "\n"
+	}
+	if len(footer) > 0 {
+		cl.Footer = strings.Join(footer, "\n")
+	}
+	return cl, nil
+}
+
+// stripIndent removes the continuation indent the template writes (two spaces) or a tab.
+func stripIndent(s string) string {
+	switch {
+	case strings.HasPrefix(s, "  "):
+		return s[2:]
+	case strings.HasPrefix(s, "\t"), strings.HasPrefix(s, " "):
+		return s[1:]
+	}
+	return s
+}
+
+// newEntry builds an empty entry from a heading line.
+func newEntry(ln line, warn bool) *ChangelogEntry {
+	h := ln.heading
+	e := &ChangelogEntry{
+		Date:     h.date,
+		Link:     h.link,
+		Suffix:   h.suffix,
+		Offset:   ln.off,
+		Sections: make(map[string][]git.ConventionalCommit),
+	}
+	// "Unreleased" and other non-semver strings get a nil Version.
+	if !strings.EqualFold(h.version, "Unreleased") {
+		v, err := version.Parse(h.version)
+		if err == nil {
+			e.Version = v
+		} else {
+			e.Label = h.version
+			if warn {
+				logger.Warn("keeping non-semver version heading as label", "version", h.version, "error", err)
+			}
 		}
 	}
-
-	return changelog, nil
+	return e
 }
 
 // parseListItem extracts scope, hash, and description from a list item text.
@@ -206,15 +254,16 @@ func Parse(content string) (*Changelog, error) {
 func parseListItem(text string) git.ConventionalCommit {
 	commit := git.ConventionalCommit{}
 
-	// Extract hash from trailing link pattern
-	if matches := hashLinkRegex.FindStringSubmatch(text); matches != nil {
-		commit.Hash = matches[1] + matches[2]
-		// Remove the link from the text
-		text = text[:hashLinkRegex.FindStringIndex(text)[0]]
-		text = strings.TrimSpace(text)
+	if loc := hashLinkRegex.FindStringSubmatchIndex(text); loc != nil {
+		m := hashLinkRegex.FindStringSubmatch(text)
+		commit.Hash = m[1] + m[3]
+		// Prefer the full hash from the link target so a re-render keeps the link intact.
+		if um := commitURLHashRegex.FindStringSubmatch(m[2]); um != nil && strings.HasPrefix(um[1], m[1]) {
+			commit.Hash = um[1]
+		}
+		text = strings.TrimSpace(text[:loc[0]])
 	}
 
-	// Extract scope from bold prefix pattern: **scope**: description
 	if matches := scopeRegex.FindStringSubmatch(text); matches != nil {
 		commit.Scope = matches[1]
 		commit.Description = matches[2]
