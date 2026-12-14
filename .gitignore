@@ -1,2 +1,7 @@
 /ship
 dist/
+.DS_Store
+coverage.out
+*.test
+.idea/
+.vscode/
