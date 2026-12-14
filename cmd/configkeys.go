@@ -17,9 +17,9 @@ func knownConfigKeys() map[string]bool {
 	for _, k := range configKeys {
 		known[k] = true
 	}
-	options, _ := collectOptions()
-	for _, o := range options {
-		known[o.Key] = true
+	_, flags := collectOptions()
+	for key := range flags {
+		known[key] = true
 	}
 	return known
 }
