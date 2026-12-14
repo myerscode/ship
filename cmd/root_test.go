@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func runRoot(t *testing.T, args ...string) (string, error) {
@@ -80,4 +81,14 @@ func TestInitRejectsMissingDirectory(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.NoDirExists(t, missing)
+}
+
+func TestInitWizardWithoutTTYGivesWizardSpecificError(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	_, err := runRoot(t, "init", "--directory", t.TempDir())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--minimal")
+	assert.NotContains(t, err.Error(), "--auto-approve")
 }
