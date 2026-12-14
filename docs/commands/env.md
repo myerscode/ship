@@ -18,6 +18,7 @@ Shows the config file that was found (or the locations searched), then a table o
 - `flag` — set via command line (highest priority)
 - `env` — set via environment variable
 - `config` — set in `.ship.yaml`
+- `git` — taken from the repository's git config (`git-commit-user-name` and `git-commit-user-email` only)
 - `default` — built-in default (lowest priority)
 
 ```
@@ -26,7 +27,7 @@ Ship Configuration Environment
 ✗ No config file detected
   Searched locations:
     - /home/user/.ship.yaml
-    - ./.ship.yaml
+    - .ship.yaml
 
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │ Option                     Current Value              Default               Source     │
@@ -36,7 +37,16 @@ Ship Configuration Environment
 │ push                       true                       false                 env        │
 │ ...                                                                                    │
 └────────────────────────────────────────────────────────────────────────────────────────┘
+
+Source Legend:
+  flag    - Set via command line flag (highest priority)
+  env     - Set via environment variable
+  config  - Set in config file
+  git     - Taken from the repository's git config (user.name/user.email)
+  default - Using default value (lowest priority)
 ```
+
+When a config file is found, the output starts with `✓ Config file detected: <path>` instead of the searched locations. If both the home and project files are loaded, it adds `also loaded (lower precedence): <path>`.
 
 ## Examples
 
