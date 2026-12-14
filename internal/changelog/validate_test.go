@@ -367,3 +367,10 @@ func TestCheckEmptySections_ReportsInSortedOrder(t *testing.T) {
 		}, got)
 	}
 }
+
+func TestValidate_EmptySectionMessageUsesLabel(t *testing.T) {
+	cl := &Changelog{Entries: []ChangelogEntry{{Label: "v0.9", Sections: map[string][]git.ConventionalCommit{"Added": {}}}}}
+	result := Validate(cl)
+	require.Len(t, result.Issues, 1)
+	assert.Contains(t, result.Issues[0].Message, "v0.9")
+}

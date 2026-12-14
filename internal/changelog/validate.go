@@ -79,10 +79,7 @@ func checkDuplicateVersions(cl *Changelog, result *ValidationResult) {
 // checkEmptySections reports any section that has a heading but no items.
 func checkEmptySections(cl *Changelog, result *ValidationResult) {
 	for _, entry := range cl.Entries {
-		versionLabel := "Unreleased"
-		if entry.Version != nil {
-			versionLabel = entry.Version.String()
-		}
+		versionLabel := entry.DisplayVersion()
 		names := make([]string, 0, len(entry.Sections))
 		for name := range entry.Sections {
 			names = append(names, name)
