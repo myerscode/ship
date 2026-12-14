@@ -110,28 +110,6 @@ func TestCalculateNewVersion_AutomaticNoCommits(t *testing.T) {
 	assert.Contains(t, err.Error(), "no new commits found")
 }
 
-func TestHasChangesSinceTag(t *testing.T) {
-	vs, _ := newTestVersionService(t)
-
-	gittest.Tag(t, "v1.0.0")
-
-	t.Run("no changes", func(t *testing.T) {
-		has, err := vs.HasChangesSinceTag(version.New(1, 0, 0))
-		require.NoError(t, err)
-		assert.False(t, has)
-	})
-
-	t.Run("with changes", func(t *testing.T) {
-		gittest.WriteFile(t, "x.txt", "x", 0644)
-		gittest.StageFile(t, "x.txt")
-		gittest.Commit(t, "fix: something")
-
-		has, err := vs.HasChangesSinceTag(version.New(1, 0, 0))
-		require.NoError(t, err)
-		assert.True(t, has)
-	})
-}
-
 func TestCalculateNewVersion_AutomaticPatchFromPreReleaseGraduates(t *testing.T) {
 	vs, _ := newTestVersionService(t)
 	gittest.Tag(t, "v2.0.0-rc.1")

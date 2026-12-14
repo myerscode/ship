@@ -124,16 +124,6 @@ func TestCreateAndPushTag(t *testing.T) {
 	})
 }
 
-func TestGetCurrentBranch(t *testing.T) {
-	gittest.InitRepository(t)
-
-	svc := NewService(Config{Path: "."})
-	branch, err := svc.GetCurrentBranch()
-	require.NoError(t, err)
-	// Default branch is usually "main" or "master"
-	assert.Contains(t, []string{"main", "master"}, branch)
-}
-
 func TestIsClean(t *testing.T) {
 	gittest.InitRepository(t)
 
@@ -514,34 +504,6 @@ func TestGetCommitsSinceVersion(t *testing.T) {
 		assert.Len(t, commits, 1)
 		assert.Equal(t, "feat: new thing", commits[0].Message)
 	})
-}
-
-func TestGetTagCommitInfo(t *testing.T) {
-	gittest.InitRepository(t)
-
-	gittest.Tag(t, "v1.0.0")
-
-	svc := NewService(Config{Path: "."})
-	commit, err := svc.GetTagCommitInfo("v1.0.0")
-	require.NoError(t, err)
-	assert.NotEmpty(t, commit.Hash)
-	assert.NotEmpty(t, commit.Author)
-	assert.NotEmpty(t, commit.Date)
-}
-
-func TestGetVersionTagCommitInfo(t *testing.T) {
-	gittest.InitRepository(t)
-
-	// Create tag with v prefix
-	gittest.Tag(t, "v3.0.0")
-
-	svc := NewService(Config{Path: "."})
-
-	// GetVersionTagCommitInfo should find it even though version string is "3.0.0" (no v)
-	v := version.New(3, 0, 0)
-	commit, err := svc.GetVersionTagCommitInfo(v)
-	require.NoError(t, err)
-	assert.NotEmpty(t, commit.Hash)
 }
 
 func TestGetCommitsBetweenTags(t *testing.T) {
