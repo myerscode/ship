@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"text/template"
 
+	"github.com/myerscode/ship/internal/git"
 	"github.com/purpleclay/gitz/gittest"
 	"os"
 	"path/filepath"
-	"github.com/myerscode/ship/internal/git"
 	"strings"
 	"testing"
 

@@ -1,10 +1,10 @@
 package git
 
 import (
+	"github.com/myerscode/ship/internal/version"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"github.com/myerscode/ship/internal/version"
 	"strings"
 	"testing"
 
