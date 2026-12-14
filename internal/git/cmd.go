@@ -1,6 +1,8 @@
 package git
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -33,4 +35,18 @@ func gitCmd(args ...string) *exec.Cmd {
 	}
 	cmd.Env = append(cmd.Env, "LC_ALL=C")
 	return cmd
+}
+
+// runGit runs cmd and returns its stdout. On failure the error carries git's trimmed stderr,
+// so callers report "fatal: not a git repository" instead of a bare "exit status 128".
+func runGit(cmd *exec.Cmd) ([]byte, error) {
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return stdout.Bytes(), fmt.Errorf("%w: %s", err, msg)
+		}
+		return stdout.Bytes(), err
+	}
+	return stdout.Bytes(), nil
 }
