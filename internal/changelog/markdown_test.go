@@ -246,11 +246,12 @@ func TestRoundTrip_MultipleSections(t *testing.T) {
 }
 
 func TestRoundTrip_ShortHash(t *testing.T) {
-	// Hashes shorter than 8 chars are rendered as-is
+	// Only the generated 8-char bare form is read back as a hash; a shorter
+	// bare "(abc1234)" stays part of the description.
 	entries := []ChangelogEntry{
 		makeEntry("1.0.1", "July 1, 2025", map[string][]git.ConventionalCommit{
 			"Bug Fixes": {
-				{Description: "quick fix", Hash: "abc1234"},
+				{Description: "quick fix", Hash: "abc12345"},
 			},
 		}),
 	}

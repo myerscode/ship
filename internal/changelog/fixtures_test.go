@@ -1,0 +1,93 @@
+package changelog
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func loadFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	require.NoError(t, err)
+	return string(b)
+}
+
+func TestParse_HeadingStyles(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "mixed-styles.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 3)
+
+	assert.Equal(t, "1.0.0", cl.Entries[0].DisplayVersion())
+	assert.Equal(t, "2024-01-01", cl.Entries[0].Date)
+	assert.Equal(t, "[YANKED]", cl.Entries[0].Suffix)
+	assert.Equal(t, "0.9.0", cl.Entries[1].DisplayVersion())
+	assert.Equal(t, "2023-01-01", cl.Entries[1].Date)
+	assert.Equal(t, "v0.8", cl.Entries[2].DisplayVersion())
+	assert.Nil(t, cl.Entries[2].Version)
+}
+
+func TestParse_ReleasePleaseHeading(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "release-please.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 2)
+
+	assert.Equal(t, "https://github.com/example/gerald/compare/v1.0.0...v1.1.0", cl.Entries[0].Link)
+	assert.Equal(t, "2024-03-01", cl.Entries[0].Date)
+	assert.Equal(t, "add arthur", cl.Entries[0].Sections["Features"][0].Description)
+	// The full hash comes from the link target.
+	assert.Equal(t, "abcdef1234567890abcdef1234567890abcdef12", cl.Entries[0].Sections["Features"][0].Hash)
+}
+
+func TestParse_KeepAChangelogKeepsHeaderAndFooter(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "keepachangelog.md"))
+	require.NoError(t, err)
+
+	assert.Contains(t, cl.Header, "### Reading guide")
+	assert.Contains(t, cl.Footer, "[1.1.0]: https://github.com/example/rupert/compare/v1.0.0...v1.1.0")
+	require.Len(t, cl.Entries, 3)
+	assert.Nil(t, cl.Entries[0].Version)
+	assert.Equal(t, "Unreleased", cl.Entries[0].DisplayVersion())
+
+	added := cl.Entries[1].Sections["Added"]
+	require.Len(t, added, 2)
+	assert.Equal(t, "api", added[0].Scope)
+	assert.Equal(t, "star bullet for Arthur", added[1].Description)
+	assert.Contains(t, added[1].Body, "- nested bullet")
+	assert.Contains(t, added[1].Body, "Some prose paragraph")
+	assert.Contains(t, added[1].Body, "#### Subheading kept as text")
+}
+
+func TestParse_BareHashNeedsExactGeneratedForm(t *testing.T) {
+	cl, err := Parse("## [1.0.0] - 2024-01-01\n\n### Fixed\n\n- fix thing (1234567)\n- fix other (abcdef12)\n")
+	require.NoError(t, err)
+	items := cl.Entries[0].Sections["Fixed"]
+	assert.Equal(t, "fix thing (1234567)", items[0].Description)
+	assert.Empty(t, items[0].Hash)
+	assert.Equal(t, "fix other", items[1].Description)
+	assert.Equal(t, "abcdef12", items[1].Hash)
+}
+
+func TestParse_BodyKeepsBlankLinesAndRendersTight(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- thing\n  first paragraph\n\n  second paragraph\n- next\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	assert.Equal(t, "first paragraph\n\nsecond paragraph", cl.Entries[0].Sections["Added"][0].Body)
+
+	out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries))
+	require.NoError(t, err)
+	assert.Contains(t, out, "- thing\n  first paragraph\n\n  second paragraph\n- next\n")
+}
+
+func TestRender_TightWhitespace(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "mixed-styles.md"))
+	require.NoError(t, err)
+	out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries))
+	require.NoError(t, err)
+
+	assert.NotContains(t, out, "\n\n\n")
+	assert.True(t, len(out) > 1 && out[len(out)-1] == '\n' && out[len(out)-2] != '\n')
+}

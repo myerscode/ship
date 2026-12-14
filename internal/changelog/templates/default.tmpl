@@ -1,9 +1,11 @@
-{{.Header}}{{range .Entries}}## [{{.Version}}]{{if .Date}} - {{.Date}}{{end}}
-
-{{range .Sections}}### {{.Name}}
-
-{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{.Description}}{{if .Hash}} ({{if commitURL .Hash}}[{{.ShortHash}}]({{commitURL .Hash}}){{else}}{{.ShortHash}}{{end}}){{end}}
-{{if .Body}}{{range $line := splitLines .Body}}{{if ne $line ""}}  {{$line}}
-{{end}}{{end}}{{end}}{{end}}
-{{end}}
-{{end}}
+{{.Header}}{{range $i, $e := .Entries}}{{if $i}}
+{{end}}## [{{.Version}}]{{if .Link}}({{.Link}}){{end}}{{if .Date}} - {{.Date}}{{end}}{{if .Suffix}} {{.Suffix}}{{end}}
+{{if .Notes}}
+{{.Notes}}
+{{end}}{{range .Sections}}
+### {{.Name}}
+{{if .Commits}}
+{{end}}{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{.Description}}{{if .Hash}} ({{if commitURL .Hash}}[{{.ShortHash}}]({{commitURL .Hash}}){{else}}{{.ShortHash}}{{end}}){{end}}
+{{if .Body}}{{range $line := splitLines .Body}}{{if $line}}  {{$line}}
+{{else}}
+{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}

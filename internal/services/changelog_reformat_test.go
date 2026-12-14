@@ -1,0 +1,93 @@
+package services
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"ship/internal/changelog"
+)
+
+const fixtureDir = "../changelog/testdata"
+
+func copyFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(fixtureDir, name))
+	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(path, b, 0o644))
+	return path
+}
+
+func reformatFixture(t *testing.T, path string) string {
+	t.Helper()
+	out, err := NewChangelogService(nil, nil).Reformat(path, nil)
+	require.NoError(t, err)
+	return out
+}
+
+func TestReformat_RealWorldFixturesKeepContent(t *testing.T) {
+	cases := map[string][]string{
+		"keepachangelog.md": {
+			"### Reading guide",
+			"This `###` appears before the first entry and belongs to the header.",
+			"## [Unreleased]",
+			"### Added",
+			"- **api**: add Gerald endpoint",
+			"- star bullet for Arthur",
+			"- nested bullet",
+			"- tab nested bullet",
+			"Some prose paragraph that the author wrote by hand.",
+			"#### Subheading kept as text",
+			"- fix crash (see issue (1234567))",
+			"[Unreleased]: https://github.com/example/rupert/compare/v1.1.0...HEAD",
+			"[1.0.0]: https://github.com/example/rupert/releases/tag/v1.0.0",
+		},
+		"release-please.md": {
+			"## [1.1.0](https://github.com/example/gerald/compare/v1.0.0...v1.1.0) - 2024-03-01",
+			"- add arthur",
+			"- fix rupert",
+			"- first",
+		},
+		"mixed-styles.md": {
+			"## [1.0.0] - 2024-01-01 [YANKED]",
+			"## [0.9.0] - 2023-01-01",
+			"## [v0.8] - 2022-01-01",
+			"- unbracketed entry for Gerald",
+		},
+	}
+	for name, wants := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := copyFixture(t, name)
+			out := reformatFixture(t, path)
+			for _, want := range wants {
+				assert.Contains(t, out, want)
+			}
+
+			// A second pass over the output changes nothing.
+			require.NoError(t, os.WriteFile(path, []byte(out), 0o644))
+			assert.Equal(t, out, reformatFixture(t, path))
+		})
+	}
+}
+
+func TestReformat_FailsRatherThanLosingContent(t *testing.T) {
+	path := copyFixture(t, "keepachangelog.md")
+	tmplPath := filepath.Join(t.TempDir(), "min.tmpl")
+	require.NoError(t, os.WriteFile(tmplPath, []byte("{{.Header}}{{range .Entries}}## [{{.Version}}]\n{{end}}"), 0o644))
+	tmpl, err := changelog.LoadTemplate(tmplPath)
+	require.NoError(t, err)
+
+	_, err = NewChangelogService(nil, nil).Reformat(path, tmpl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reformat would lose data")
+}
+
+func TestReformat_KeepsHeaderWhenSectionHeadingPrecedesFirstEntry(t *testing.T) {
+	out := reformatFixture(t, copyFixture(t, "keepachangelog.md"))
+	assert.True(t, strings.HasPrefix(out, "# Changelog\n\nAll notable changes to Rupert's project"))
+}
