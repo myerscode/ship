@@ -75,9 +75,9 @@ export SHIP_SHOW_FORMAT=json
 | `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
 | `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
 | `git-commit-user-email` | | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
-| `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Commit message |
+| `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Message for `changelog --commit` and, if set, the empty commit made by `release --release-commit` (default `<tag> release`) |
 
-Use `ship env` to see the current effective configuration and where each value comes from.
+Use `ship env` to see the effective configuration and where each value comes from (it does not list `show-latest`/`show-format`).
 
 ## Changelog Types
 
