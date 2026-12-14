@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDefaultTemplateMatchesFormatMarkdown(t *testing.T) {
+func TestDefaultTemplateRendersEntries(t *testing.T) {
 	entries := []ChangelogEntry{
 		{
 			Version: version.New(2, 0, 0),
@@ -43,8 +43,8 @@ func TestDefaultTemplateMatchesFormatMarkdown(t *testing.T) {
 		},
 	}
 
-	// FormatMarkdown uses template internally; verify it produces valid output
-	markdownOutput := FormatMarkdown(entries)
+	// Verify the default template produces valid output
+	markdownOutput := renderDefault(entries)
 
 	// Render via template directly with same data
 	data := NewChangelogData("", entries)
@@ -73,7 +73,7 @@ func TestDefaultTemplateWithBody(t *testing.T) {
 		},
 	}
 
-	result := FormatMarkdown(entries)
+	result := renderDefault(entries)
 
 	assert.Contains(t, result, "- add new endpoint (abc12345)")
 	assert.Contains(t, result, "  This handles user registration")

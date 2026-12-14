@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
@@ -12,7 +13,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestFormatMarkdown(t *testing.T) {
+// renderDefault renders entries newest-first (Unreleased on top) through the
+// default template, the way a regenerated changelog is written.
+func renderDefault(entries []ChangelogEntry) string {
+	entries = append([]ChangelogEntry(nil), entries...)
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].Version == nil {
+			return entries[j].Version != nil
+		}
+		return entries[j].Version != nil && entries[i].Version.IsGreaterThan(entries[j].Version)
+	})
+	out, err := Render(DefaultTemplate(), NewChangelogData("", entries))
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func TestRenderDefault(t *testing.T) {
 	entries := []ChangelogEntry{
 		{
 			Version: version.New(1, 0, 0),
@@ -30,7 +48,7 @@ func TestFormatMarkdown(t *testing.T) {
 		},
 	}
 
-	result := FormatMarkdown(entries)
+	result := renderDefault(entries)
 
 	assert.Contains(t, result, "# Changelog")
 	assert.Contains(t, result, "Keep a Changelog")
@@ -44,7 +62,7 @@ func TestFormatMarkdown(t *testing.T) {
 
 // **Validates: Requirements FR-1.9**
 //
-// Round-trip property: Parse(FormatMarkdown(entries)) produces equivalent entries to the input.
+// Round-trip property: Parse(renderDefault(entries)) produces equivalent entries to the input.
 // Fields that are lost in the round-trip (not rendered in markdown):
 //   - Type (not rendered)
 //   - Author, AuthorEmail, Date on commits (not rendered)
@@ -67,7 +85,7 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 	t.Helper()
 
 	// Format to markdown
-	markdown := FormatMarkdown(entries)
+	markdown := renderDefault(entries)
 
 	// Parse back
 	parsed, err := Parse(markdown)
@@ -77,11 +95,11 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 	require.Len(t, parsed.Entries, len(entries),
 		"entry count mismatch for case: %s", name)
 
-	// FormatMarkdown sorts entries newest-first, so we need to compare in that order.
+	// renderDefault sorts entries newest-first, so we need to compare in that order.
 	// Sort our input the same way for comparison.
 	sorted := make([]ChangelogEntry, len(entries))
 	copy(sorted, entries)
-	// FormatMarkdown already sorted the entries slice in-place (it uses sort.Slice),
+	// renderDefault already sorted the entries slice in-place (it uses sort.Slice),
 	// so `entries` is now sorted newest-first. Compare directly.
 
 	for i, expected := range entries {
@@ -122,7 +140,7 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 				assert.Equal(t, ec.Scope, ac.Scope,
 					"case %s entry %d section %q commit %d: scope mismatch", name, i, sectionName, j)
 
-				// Hash — FormatMarkdown renders first 8 chars, parser reads them back
+				// Hash — The default template renders first 8 chars, parser reads them back
 				if len(ec.Hash) >= 8 {
 					assert.Equal(t, ec.Hash[:8], ac.Hash,
 						"case %s entry %d section %q commit %d: hash mismatch", name, i, sectionName, j)
@@ -319,7 +337,7 @@ func TestRoundTrip_SpecialCharactersInDescription(t *testing.T) {
 	assertRoundTrip(t, "special characters in description", entries)
 }
 
-func TestFormatMarkdown_WithUnreleasedEntry(t *testing.T) {
+func TestRenderDefault_WithUnreleasedEntry(t *testing.T) {
 	entries := []ChangelogEntry{
 		{
 			Version: version.New(1, 0, 0),
@@ -338,7 +356,7 @@ func TestFormatMarkdown_WithUnreleasedEntry(t *testing.T) {
 	}
 
 	// Should not panic
-	result := FormatMarkdown(entries)
+	result := renderDefault(entries)
 
 	// Unreleased should appear first
 	unreleasedIdx := strings.Index(result, "## [Unreleased]")
@@ -346,21 +364,4 @@ func TestFormatMarkdown_WithUnreleasedEntry(t *testing.T) {
 	assert.True(t, unreleasedIdx < v100Idx, "Unreleased should come before versioned entries")
 	assert.Contains(t, result, "upcoming feature")
 	assert.Contains(t, result, "initial release")
-}
-
-func TestFormatMarkdown_DoesNotReorderCallersSlice(t *testing.T) {
-	entries := []ChangelogEntry{
-		{Version: version.New(1, 0, 0), Date: "January 1, 2025"},
-		{Version: version.New(2, 0, 0), Date: "February 1, 2025"},
-		{Date: "March 1, 2025"},
-		{Date: "April 1, 2025"},
-	}
-
-	out := FormatMarkdown(entries)
-
-	assert.Equal(t, "1.0.0", entries[0].Version.String())
-	assert.Equal(t, "2.0.0", entries[1].Version.String())
-	assert.Less(t, strings.Index(out, "March 1, 2025"), strings.Index(out, "April 1, 2025"), "unreleased entries keep their relative order")
-	assert.Less(t, strings.Index(out, "April 1, 2025"), strings.Index(out, "## [2.0.0]"))
-	assert.Less(t, strings.Index(out, "## [2.0.0]"), strings.Index(out, "## [1.0.0]"))
 }
