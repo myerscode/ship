@@ -131,3 +131,21 @@ func TestHasChangesSinceTag(t *testing.T) {
 		assert.True(t, has)
 	})
 }
+
+func TestCalculateNewVersion_AutomaticPatchFromPreReleaseGraduates(t *testing.T) {
+	vs, _ := newTestVersionService(t)
+	gittest.Tag(t, "v2.0.0-rc.1")
+	gittest.WriteFile(t, "f.txt", "content", 0644)
+	gittest.StageFile(t, "f.txt")
+	gittest.Commit(t, "fix: Rupert fix")
+
+	current, err := version.Parse("2.0.0-rc.1")
+	require.NoError(t, err)
+	result, err := vs.CalculateNewVersion(current, false, "", "")
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", result.String())
+
+	forced, err := vs.CalculateNewVersion(current, true, "patch", "")
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.1", forced.String(), "an explicit patch bump is unchanged")
+}
