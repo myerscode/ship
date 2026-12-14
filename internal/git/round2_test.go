@@ -92,3 +92,14 @@ func TestCommit_NothingStagedIsNoop(t *testing.T) {
 	require.NoError(t, svc.Commit("CHANGELOG.md", "Rupert", "rupert@example.com", "docs: changelog"))
 	assert.Equal(t, before, run(t, dir, "rev-parse", "HEAD"))
 }
+
+func TestGetTagHistory_TagNameSharedWithBranch(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "branch", "v1.0.0")
+
+	infos, err := NewService(Config{Path: dir}).GetTagHistory()
+	require.NoError(t, err)
+	require.Len(t, infos, 1)
+	assert.Equal(t, "v1.0.0", infos[0].Tag)
+}
