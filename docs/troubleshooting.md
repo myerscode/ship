@@ -28,8 +28,10 @@ There is nothing to release: no commits exist after the latest tag. Make a commi
 ### Repository not clean
 
 ```
-Error: repository has uncommitted changes
+Error: repository validation failed: repository has uncommitted changes
 ```
+
+`release` reports the same cause as `release failed: repository has uncommitted changes` (`failed to preview release: ...` with `--dry-run`).
 
 Modified, staged and untracked files all count. Commit or ignore them, or stash them including untracked files. `--dry-run` fails the same way.
 
@@ -67,7 +69,7 @@ A repository with no commits has nothing to release. Make a first commit, then r
 
 ### Git command failed
 
-When a git command fails, the error includes git's own stderr output, so the cause (permissions, missing remote, rejected push) is shown in the message. Use `ship --debug` for the full command log.
+When a git command fails, the error includes git's own stderr output, so the cause (permissions, missing remote, rejected push) is shown in the message. `ship --debug` logs ship's own steps (such as commit analysis), not the git commands it runs.
 
 ### Tag already exists
 
