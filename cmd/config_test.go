@@ -63,3 +63,59 @@ func TestGetCustomGitMessage(t *testing.T) {
 	t.Setenv("SHIP_GIT_COMMIT_MESSAGE", "docs: update CHANGELOG.md")
 	assert.Equal(t, "docs: update CHANGELOG.md", getCustomGitMessage(), "explicit value equal to the default is honoured")
 }
+
+func isolateHome(t *testing.T) (home, project string) {
+	t.Helper()
+	home, project = t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(project)
+	return home, project
+}
+
+func TestInitConfig_ExplicitMissingConfigIsAnError(t *testing.T) {
+	isolateHome(t)
+	t.Cleanup(func() { cfgFile = "" })
+	cfgFile = filepath.Join(t.TempDir(), "nope.yaml")
+
+	initConfig()
+
+	assert.Error(t, configErr)
+}
+
+func TestInitConfig_MalformedDiscoveredConfigIsAnError(t *testing.T) {
+	_, project := isolateHome(t)
+	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("push: [unclosed\n"), 0o600))
+
+	initConfig()
+
+	require.Error(t, configErr)
+	assert.Contains(t, configErr.Error(), ".ship.yaml")
+}
+
+func TestInitConfig_NoConfigFileIsNotAnError(t *testing.T) {
+	isolateHome(t)
+
+	initConfig()
+
+	assert.NoError(t, configErr)
+}
+
+func TestInitConfig_UnknownKeysAreReported(t *testing.T) {
+	_, project := isolateHome(t)
+	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("psuh: true\noutput: CHANGELOG.md\n"), 0o600))
+
+	initConfig()
+
+	require.NoError(t, configErr)
+	assert.Equal(t, []string{"psuh"}, unknownConfigKeys)
+}
+
+func TestRootCommand_ReportsBrokenExplicitConfig(t *testing.T) {
+	isolateHome(t)
+	t.Cleanup(func() { cfgFile = "" })
+
+	_, err := runRoot(t, "--config", filepath.Join(t.TempDir(), "nope.yaml"), "env")
+
+	assert.Error(t, err)
+}
