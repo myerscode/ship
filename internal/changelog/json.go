@@ -33,10 +33,8 @@ type JSONCommit struct {
 // EntryToJSON converts a ChangelogEntry to its JSON-friendly representation.
 func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 	je := JSONEntry{
-		Date: entry.Date,
-	}
-	if entry.Version != nil {
-		je.Version = entry.Version.String()
+		Version: entry.DisplayVersion(),
+		Date:    entry.Date,
 	}
 
 	// Use sectionOrder for consistent output

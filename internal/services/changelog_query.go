@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"ship/internal/changelog"
 	"ship/internal/version"
@@ -19,6 +20,13 @@ func (cs *ChangelogService) FindVersion(path string, versionStr string) (*change
 	for i := range parsed.Entries {
 		entry := &parsed.Entries[i]
 		if entry.Version != nil && entry.Version.String() == normalized {
+			return entry, nil
+		}
+	}
+	// Non-semver headings (labels) and Unreleased are matched by their heading text.
+	for i := range parsed.Entries {
+		entry := &parsed.Entries[i]
+		if entry.Version == nil && (strings.EqualFold(entry.DisplayVersion(), strings.TrimSpace(versionStr))) {
 			return entry, nil
 		}
 	}
