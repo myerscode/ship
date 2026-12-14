@@ -35,43 +35,35 @@ type ConfigOption struct {
 	CurrentValue any
 	DefaultValue any
 	Source       string
-	EnvVar       string
 }
 
-// configOnlyOptions are settings that have no flag, so they cannot be derived from one.
-var configOnlyOptions = []ConfigOption{
-	{Key: "git-commit-user-name", DefaultValue: ""},
-	{Key: "git-commit-user-email", DefaultValue: ""},
-	{Key: "git-commit-message", DefaultValue: config.DefaultCommitMessage},
-	{Key: "changelog-date-format", DefaultValue: "January 2, 2006"},
-	{Key: "changelog-header", DefaultValue: ""},
-	{Key: "repository-url", DefaultValue: ""},
+// configOnlyDefaults are the defaults of settings that have no flag, so they cannot be read from one.
+var configOnlyDefaults = map[string]any{
+	"git-commit-user-name":  "",
+	"git-commit-user-email": "",
+	"git-commit-message":    config.DefaultCommitMessage,
+	"changelog-date-format": "January 2, 2006",
+	"changelog-header":      "",
+	"repository-url":        "",
+	"changelog-types":       map[string]string{},
+	"exclude-types":         []string{},
+	"bump-major-types":      config.DefaultBumpMajor,
+	"bump-minor-types":      config.DefaultBumpMinor,
+	"bump-patch-types":      config.DefaultBumpPatch,
 }
 
 // defaultOverrides are viper defaults that differ from the flag's own default.
 var defaultOverrides = map[string]any{"type": "patch"}
 
-// collectOptions lists every option: all flags of the root and its commands,
-// plus the config-only settings. flags maps each key to the flags feeding it.
+// collectOptions lists every config key (see configKeys). flags maps each viper
+// key to the flags feeding it, including flags that are not config keys.
 func collectOptions() ([]ConfigOption, map[string][]*pflag.Flag) {
 	flags := map[string][]*pflag.Flag{}
-	var options []ConfigOption
-
 	add := func(f *pflag.Flag) {
 		if f.Name == "help" || f.Name == "config" || f.Name == "version" {
 			return
 		}
 		key := flagKey(f.Name)
-		if _, seen := flags[key]; !seen {
-			var def any = f.DefValue
-			if f.Value.Type() == "bool" {
-				def = f.DefValue == "true"
-			}
-			if o, ok := defaultOverrides[key]; ok {
-				def = o
-			}
-			options = append(options, ConfigOption{Key: key, DefaultValue: def})
-		}
 		flags[key] = append(flags[key], f)
 	}
 
@@ -85,7 +77,29 @@ func collectOptions() ([]ConfigOption, map[string][]*pflag.Flag) {
 	}
 	walk(rootCmd)
 
-	return append(options, configOnlyOptions...), flags
+	options := make([]ConfigOption, 0, len(configKeys))
+	for _, key := range configKeys {
+		var def any = ""
+		if d, ok := configOnlyDefaults[key]; ok {
+			def = d
+		} else if fl := flags[key]; len(fl) > 0 {
+			def = fl[0].DefValue
+			if fl[0].Value.Type() == "bool" {
+				def = fl[0].DefValue == "true"
+			}
+		}
+		if o, ok := defaultOverrides[key]; ok {
+			def = o
+		}
+		options = append(options, ConfigOption{Key: key, DefaultValue: def})
+	}
+	return options, flags
+}
+
+// gitDerivedKeys are settings that fall back to the repository's git config.
+var gitDerivedKeys = map[string]string{
+	"git-commit-user-name":  "user.name",
+	"git-commit-user-email": "user.email",
 }
 
 func runEnv(cmd *cobra.Command, args []string) {
@@ -100,7 +114,6 @@ func runEnv(cmd *cobra.Command, args []string) {
 
 	for i := range options {
 		opt := &options[i]
-		opt.EnvVar = config.EnvVarName(opt.Key)
 		opt.CurrentValue = viper.Get(opt.Key)
 		if v, ok := resolved[opt.Key]; ok {
 			opt.CurrentValue = v
@@ -108,7 +121,11 @@ func runEnv(cmd *cobra.Command, args []string) {
 		if opt.CurrentValue == nil {
 			opt.CurrentValue = opt.DefaultValue
 		}
-		opt.Source = determineSource(opt.Key, opt.EnvVar, flags[opt.Key])
+		opt.Source = determineSource(opt.Key, config.EnvVarName(opt.Key), flags[opt.Key])
+		if gitKey, ok := gitDerivedKeys[opt.Key]; ok && opt.Source == "default" &&
+			config.GitConfigOrDefault(viper.GetString("directory"), gitKey, "") != "" {
+			opt.Source = "git"
+		}
 	}
 
 	sort.Slice(options, func(i, j int) bool {
@@ -153,12 +170,8 @@ func runEnv(cmd *cobra.Command, args []string) {
 		defaultStr := format.Value(opt.DefaultValue)
 
 		// Truncate long values
-		if len(currentStr) > 23 {
-			currentStr = currentStr[:20] + "..."
-		}
-		if len(defaultStr) > 18 {
-			defaultStr = defaultStr[:15] + "..."
-		}
+		currentStr = truncateRunes(currentStr, 23)
+		defaultStr = truncateRunes(defaultStr, 18)
 
 		rows[i] = table.Row{opt.Key, currentStr, defaultStr, opt.Source}
 	}
@@ -193,10 +206,20 @@ func runEnv(cmd *cobra.Command, args []string) {
   flag    - Set via command line flag (highest priority)
   env     - Set via environment variable
   config  - Set in config file
+  git     - Taken from the repository's git config (user.name/user.email)
   default - Using default value (lowest priority)`
 
 	fmt.Println(legendStyle.Render(legend))
 	fmt.Println()
+}
+
+// truncateRunes shortens s to at most max runes, ending in "..." when cut.
+func truncateRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max-3]) + "..."
 }
 
 // determineSource figures out where a configuration value came from.
