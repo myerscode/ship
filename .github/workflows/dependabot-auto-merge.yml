@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   automerge:
+    if: github.actor == 'dependabot[bot]'
     uses: myerscode/workflows/.github/workflows/dependabot-auto-merge.yml@v1
     with:
       merge-method: squash
