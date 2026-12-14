@@ -51,16 +51,20 @@ ship init --full
 # Ship Configuration
 
 # Git Commit Configuration
-git-commit-user-name: "Your Name"
-git-commit-user-email: "you@example.com"
+git-commit-user-name: "Rupert"
+git-commit-user-email: "rupert@example.com"
+# Message for the empty commit made by `release --release-commit`.
+# Leave unset to use "<tag> release".
+# git-commit-message: "your message"
 ```
 
-`git-commit-message` is not written by default; add it yourself if you want a custom changelog commit message. The default is `docs: update CHANGELOG.md`.
+`git-commit-message` is not written by default (it appears as a commented example). It sets the message for `ship changelog --commit` (default `docs: update CHANGELOG.md`) and for the empty commit made by `ship release --release-commit` (default `<tag> release`). The changelog commit made by `ship release` is always `chore: update changelog for <tag>`.
 
 ### `--full`
 
 ```yaml
 # Ship Configuration
+# See https://github.com/myerscode/ship for documentation
 
 # Global Settings
 debug: false
@@ -80,16 +84,95 @@ output: "CHANGELOG.md"
 regenerate: false
 commit: false
 
+# Changelog Template
+# Path to a custom Go template file for changelog rendering.
+# When not set, the built-in default template is used.
+# changelog-template: "./my-template.tmpl"
+
+# Changelog Date Format
+# Go time format string for entry dates in the changelog.
+# See https://pkg.go.dev/time#pkg-constants for format reference.
+changelog-date-format: "January 2, 2006"
+
+# Changelog Header
+# Custom preamble text for the changelog file.
+# When empty, the standard Keep a Changelog header is used.
+# changelog-header: "# My Project Changelog\n\nCustom header text.\n"
+
+# Repository URL
+# Base URL for commit links in changelog templates.
+# Used by the commitURL template function to generate links.
+# repository-url: "https://github.com/user/repo"
+
 # Release Settings
 release-commit: false
 
 # Git Commit Configuration
-git-commit-user-name: "Your Name"
-git-commit-user-email: "you@example.com"
+git-commit-user-name: "Rupert"
+git-commit-user-email: "rupert@example.com"
+# Message for the empty commit made by `release --release-commit`.
+# Leave unset to use "<tag> release".
 # git-commit-message: "your message"
 
 # GPG Signing
 signing-key: ""
+
+# Changelog Type Mapping
+# Maps conventional commit types to changelog section headers.
+# Entries here merge with (and override) the built-in defaults:
+#
+#   feat, feature  → New Features
+#   fix, bugfix    → Bug Fixes
+#   perf           → Performance Improvements
+#   refactor       → Refactors
+#   test, tests    → Tests
+#   build, ci      → Build System
+#   doc, docs      → Documentation Changes
+#   style          → Code Style Changes
+#   chore          → Chores
+#   other          → Other Changes
+#
+# Use this to add new types or reassign existing ones to different sections.
+# Any string is accepted as a section header.
+# Multiple types can share the same header to group them together.
+#
+# changelog-types:
+#   deps: "Dependencies"
+#   dependencies: "Dependencies"
+#   improvement: "New Features"
+
+# Exclude Types
+# Types listed here are removed from the resolved mapping entirely.
+# Commits matching an excluded type will not appear in the changelog.
+# Exclusions are applied after merging defaults and changelog-types overrides.
+#
+# exclude-types:
+#   - chore
+#   - style
+
+# Version Bump Types
+# Controls which commit types trigger major, minor and patch version bumps.
+# Breaking changes (feat!, BREAKING CHANGE:) always trigger a major bump
+# in addition to any types listed in bump-major-types.
+#
+# Defaults:
+#   bump-major-types: []
+#   bump-minor-types: [feat, feature]
+#   bump-patch-types: [fix, bugfix, perf]
+#
+# bump-major-types:
+#   - breaking
+#
+# bump-minor-types:
+#   - feat
+#   - feature
+#   - improvement
+#
+# bump-patch-types:
+#   - fix
+#   - bugfix
+#   - perf
+#   - refactor
 ```
 
 ## Notes
