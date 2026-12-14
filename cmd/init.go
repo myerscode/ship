@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -91,15 +92,24 @@ func runInit(cmd *cobra.Command, args []string) error {
 func runInteractiveInit(dir string) (string, error) {
 	gitCfg := config.GetDefaultCommitConfig(dir)
 
-	pushEnabled, err := prompt.Confirm("Push tags to remote after creating them?", false)
-	if err != nil {
-		return "", fmt.Errorf("the interactive wizard needs a terminal (use --minimal or --full): %w", err)
+	// --auto-approve cannot answer the wizard's questions, so hide the generic hint.
+	ask := func(q string) (bool, error) {
+		ok, err := prompt.Confirm(q, false)
+		if errors.Is(err, prompt.ErrNotInteractive) {
+			return false, errors.New("the interactive wizard needs a terminal; use --minimal or --full to create the config without prompts")
+		}
+		return ok, err
 	}
-	autoApprove, err := prompt.Confirm("Auto-approve prompts (skip confirmations)?", false)
+
+	pushEnabled, err := ask("Push tags to remote after creating them?")
 	if err != nil {
 		return "", err
 	}
-	releaseCommit, err := prompt.Confirm("Create separate release commits when releasing?", false)
+	autoApprove, err := ask("Auto-approve prompts (skip confirmations)?")
+	if err != nil {
+		return "", err
+	}
+	releaseCommit, err := ask("Create separate release commits when releasing?")
 	if err != nil {
 		return "", err
 	}
