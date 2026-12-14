@@ -147,3 +147,43 @@ func TestGetAllCommits_EmptyRepository(t *testing.T) {
 	_, err := NewService(Config{Path: dir}).GetAllCommits()
 	assert.ErrorIs(t, err, ErrNoCommits)
 }
+
+func TestGetCommitsSinceVersion_TagSharedWithBranch(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "1.0.0")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: arthur")
+	run(t, dir, "branch", "1.0.0") // same name as the tag, at a later commit
+
+	commits, err := NewService(Config{Path: dir}).GetCommitsSinceVersion(version.New(1, 0, 0))
+	require.NoError(t, err)
+	require.NotEmpty(t, commits)
+	assert.Equal(t, "fix: arthur", commits[0].Message)
+}
+
+func TestGetCommitsSinceVersion_RealZeroTag(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v0.0.0")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: gerald")
+	svc := NewService(Config{Path: dir})
+
+	commits, err := svc.GetCommitsSinceVersion(version.New(0, 0, 0))
+	require.NoError(t, err)
+	require.NotEmpty(t, commits)
+	assert.Equal(t, "fix: gerald", commits[0].Message)
+	for _, c := range commits {
+		assert.NotEqual(t, "feat: first", c.Message, "commits before the v0.0.0 tag are excluded")
+	}
+}
+
+func TestPushTag_TagSharedWithBranch(t *testing.T) {
+	remote := t.TempDir()
+	run(t, remote, "init", "-q", "--bare")
+	dir := newRepo(t)
+	run(t, dir, "remote", "add", "origin", remote)
+	run(t, dir, "branch", "1.0.0")
+	svc := NewService(Config{Path: dir})
+	require.NoError(t, svc.CreateTag("1.0.0", "Release"))
+
+	require.NoError(t, svc.PushTag("1.0.0"))
+	assert.Contains(t, run(t, remote, "tag", "-l"), "1.0.0")
+}
