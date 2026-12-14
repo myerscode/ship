@@ -112,8 +112,8 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
 		}
 
-		// Tags with no changelog-relevant commits are kept so that --validate
-		// (which expects an entry per tag) agrees with what --regenerate writes.
+		// Tags with no changelog-relevant commits are kept, because validation
+		// reports a tag without an entry as missing from a regenerated file.
 		entries = append(entries, entry)
 	}
 
