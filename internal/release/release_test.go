@@ -283,3 +283,30 @@ func TestExecuteRelease_PushFailureExplainsRecovery(t *testing.T) {
 	assert.Contains(t, err.Error(), "git push origin v1.0.1")
 	assert.Contains(t, gittest.Tags(t), "v1.0.1")
 }
+
+func TestExecuteRelease_DryRunReportsInvalidBumpType(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+
+	opts := defaultOpts(".")
+	opts.DryRun = true
+	opts.Bump.Force = true
+	opts.Bump.Type = "nope"
+
+	_, err := executeWithDefaults(opts)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "invalid bump type")
+}
+
+func TestExecuteRelease_DryRunWithNoNewCommitsStillPreviews(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+
+	opts := defaultOpts(".")
+	opts.DryRun = true
+	opts.Bump.Force = false
+
+	result, err := executeWithDefaults(opts)
+	require.NoError(t, err)
+	assert.Nil(t, result.NewVersion)
+}
