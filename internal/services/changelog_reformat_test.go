@@ -7,15 +7,15 @@ import (
 	"github.com/purpleclay/gitz/gittest"
 	"os"
 	"path/filepath"
-	"ship/internal/git"
+	"github.com/myerscode/ship/internal/git"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"ship/internal/changelog"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/version"
 )
 
 const fixtureDir = "../changelog/testdata"

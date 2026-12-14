@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/support/logger"
 	"sort"
 	"strings"
 

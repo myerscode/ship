@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"ship/internal/support/validate"
+	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/viper"
 )

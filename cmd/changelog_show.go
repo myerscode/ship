@@ -3,10 +3,10 @@ package cmd
 import (
 	"fmt"
 
-	"ship/internal/changelog"
-	"ship/internal/services"
-	"ship/internal/support/config"
-	"ship/internal/support/validate"
+	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/services"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"

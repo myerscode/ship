@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // ValidationIssue represents a single validation problem found.

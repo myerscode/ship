@@ -3,8 +3,8 @@ package changelog
 import (
 	"testing"
 
-	"ship/internal/git"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

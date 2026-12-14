@@ -4,7 +4,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/stretchr/testify/assert"

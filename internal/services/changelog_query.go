@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"ship/internal/changelog"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // FindVersion reads and parses the changelog at path, then returns the entry matching the given version string.
