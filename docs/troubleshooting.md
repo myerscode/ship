@@ -13,28 +13,61 @@ ship --debug bump --dry-run
 
 ## Common Issues
 
-### No conventional commits found
+### Non-conventional commits
 
-Your commits don't follow the `type: description` format. Use `--force-bump` as a workaround, or start writing conventional commits.
+Commits that are not conventional commits (or have an unmapped type such as `docs:`) are not an error. They produce a patch bump. Run `ship check` to list them.
+
+### No new commits found since a version
+
+```
+Error: no new commits found since 1.1.0
+```
+
+There is nothing to release: no commits exist after the latest tag. Make a commit, or use `--force-bump` to tag anyway.
 
 ### Repository not clean
 
-Commit or stash your changes before running ship.
+```
+Error: repository has uncommitted changes
+```
+
+Modified, staged and untracked files all count. Commit or ignore them, or stash them including untracked files. `--dry-run` fails the same way.
 
 ```bash
-git stash
+git stash -u
 ship bump
 git stash pop
 ```
 
-### No tags found
+### `--type` or `--bump-version` is rejected
 
-Create an initial tag:
+Both only apply with `--force-bump`:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+ship bump --force-bump --type minor
 ```
+
+### No tags found
+
+No action is needed. With no tags the current version is `0.0.0` and the first release is `v0.1.0`.
+
+### Shallow clone or unreachable tags
+
+Ship stops, instead of assuming `0.0.0`, when the repository is a shallow clone, or when version tags exist but none are reachable from `HEAD`. This is common in CI, where checkouts fetch one commit. Fetch the history and tags:
+
+```bash
+git fetch --tags --unshallow
+```
+
+In GitHub Actions, use `fetch-depth: 0` on `actions/checkout`. If tags exist on another branch, check out the branch that contains them.
+
+### Empty repository
+
+A repository with no commits has nothing to release. Make a first commit, then run ship again.
+
+### Git command failed
+
+When a git command fails, the error includes git's own stderr output, so the cause (permissions, missing remote, rejected push) is shown in the message. Use `ship --debug` for the full command log.
 
 ### Tag already exists
 
