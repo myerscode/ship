@@ -130,43 +130,54 @@ func (s *Service) GetAllCommits() ([]Commit, error) {
 	return s.parseCommitOutput(cmd)
 }
 
+// tagRef qualifies a tag name so a branch of the same name cannot be picked instead.
+func tagRef(tag string) string { return "refs/tags/" + tag }
+
 // GetCommitsSinceTag returns commits since the specified tag
 func (s *Service) GetCommitsSinceTag(tag string) ([]Commit, error) {
 	if tag == "" {
 		return s.GetAllCommits()
 	}
-	cmd := gitCmd("-C", s.config.Path, "log", fmt.Sprintf("%s..HEAD", tag), "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag)+"..HEAD", "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
 // GetCommitsSinceVersion returns commits since the given version, handling the v-prefix fallback.
+// A 0.0.0 version without a tag means "no release yet" and returns every commit.
 func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
-	if v.Major == 0 && v.Minor == 0 && v.Patch == 0 {
-		return s.GetAllCommits()
-	}
-	tag, err := s.resolveVersionTag(v)
+	tag, err := s.sinceTag(v)
 	if err != nil {
 		return nil, err
 	}
 	return s.GetCommitsSinceTag(tag)
 }
 
+// sinceTag resolves the tag to measure from, or "" for the start of history when v is an
+// untagged 0.0.0.
+func (s *Service) sinceTag(v *version.Version) (string, error) {
+	tag, err := s.resolveVersionTag(v)
+	if err != nil && v.Major == 0 && v.Minor == 0 && v.Patch == 0 && v.PreRelease == "" {
+		return "", nil
+	}
+	return tag, err
+}
+
 // GetNonMergeCommitsSinceVersion is GetCommitsSinceVersion without merge commits.
 func (s *Service) GetNonMergeCommitsSinceVersion(v *version.Version) ([]Commit, error) {
+	tag, err := s.sinceTag(v)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"-C", s.config.Path, "log", "--no-merges", "--pretty=format:" + commitLogFormat, "--date=short"}
-	if v.Major != 0 || v.Minor != 0 || v.Patch != 0 {
-		tag, err := s.resolveVersionTag(v)
-		if err != nil {
-			return nil, err
-		}
-		args = append(args, tag+"..HEAD")
+	if tag != "" {
+		args = append(args, tagRef(tag)+"..HEAD")
 	}
 	return s.parseCommitOutput(gitCmd(args...))
 }
 
 // GetCommitsUpToTag returns all commits up to the specified tag
 func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
-	cmd := gitCmd("-C", s.config.Path, "log", tag, "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag), "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -181,7 +192,7 @@ func (s *Service) GetCommitsUpToVersion(v *version.Version) ([]Commit, error) {
 
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
 func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
-	cmd := gitCmd("-C", s.config.Path, "log", fmt.Sprintf("%s..%s", fromTag, toTag), "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(fromTag)+".."+tagRef(toTag), "--pretty=format:"+commitLogFormat, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -280,7 +291,7 @@ func (s *Service) CreateTag(tagName, message string) error {
 
 // PushTag pushes a tag to the remote repository
 func (s *Service) PushTag(tagName string) error {
-	cmd := gitCmd("-C", s.config.Path, "push", "origin", tagName)
+	cmd := gitCmd("-C", s.config.Path, "push", "origin", tagRef(tagName))
 	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
 	}
