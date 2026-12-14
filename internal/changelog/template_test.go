@@ -6,8 +6,8 @@ import (
 	"testing"
 	"text/template"
 
-	"ship/internal/git"
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"

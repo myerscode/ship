@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"ship/internal/support/config"
-	"ship/internal/support/logger"
-	"ship/internal/support/prompt"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/support/prompt"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"

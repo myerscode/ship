@@ -3,12 +3,12 @@ package cmd
 import (
 	"fmt"
 
-	"ship/internal/git"
-	"ship/internal/services"
-	"ship/internal/support/config"
-	"ship/internal/support/logger"
-	"ship/internal/support/prompt"
-	shipversion "ship/internal/version"
+	"github.com/myerscode/ship/internal/git"
+	"github.com/myerscode/ship/internal/services"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/support/prompt"
+	shipversion "github.com/myerscode/ship/internal/version"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"

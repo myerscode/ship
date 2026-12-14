@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/viper"
 
-	"ship/internal/git"
+	"github.com/myerscode/ship/internal/git"
 )
 
 // templateFuncMap returns the function map available to changelog templates.

@@ -1,6 +1,6 @@
 package main
 
-import "ship/cmd"
+import "github.com/myerscode/ship/cmd"
 
 func main() {
 	cmd.Execute()

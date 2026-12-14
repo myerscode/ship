@@ -4,7 +4,7 @@ import (
 	"errors"
 	"os"
 
-	"ship/internal/support/logger"
+	"github.com/myerscode/ship/internal/support/logger"
 
 	"golang.org/x/term"
 )

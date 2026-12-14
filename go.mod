@@ -1,4 +1,4 @@
-module ship
+module github.com/myerscode/ship
 
 go 1.26.0
 

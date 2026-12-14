@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"ship/internal/version"
+	"github.com/myerscode/ship/internal/version"
 )
 
 // GetVersionTagDate returns when a version was tagged: the tagger date of an

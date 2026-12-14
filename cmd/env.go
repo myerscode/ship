@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"ship/internal/support/config"
-	"ship/internal/support/format"
+	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/format"
 
 	"github.com/charmbracelet/bubbles/table"
 	"github.com/charmbracelet/lipgloss"
