@@ -26,7 +26,9 @@ func templateFuncMap() template.FuncMap {
 		"upper": strings.ToUpper,
 		"lower": strings.ToLower,
 		"dateFormat": func(format, date string) string {
+			// The configured changelog-date-format comes first: it is how ship wrote the date.
 			formats := []string{
+				dateLayout(),
 				"January 2, 2006",
 				"2006-01-02",
 				"Jan 2, 2006",
