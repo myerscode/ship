@@ -37,8 +37,13 @@ func init() {
 func runInit(cmd *cobra.Command, args []string) error {
 	dir := viper.GetString("directory")
 	configPath := filepath.Join(dir, configFileName)
+	dryRun := viper.GetBool("dry-run")
 
-	if _, err := os.Stat(configPath); err == nil {
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return fmt.Errorf("invalid directory: %s is not an existing directory", dir)
+	}
+
+	if _, err := os.Stat(configPath); err == nil && !dryRun {
 		overwrite, err := prompt.Confirm("A .ship.yaml already exists. Overwrite it?", viper.GetBool("auto-approve"))
 		if err != nil {
 			return err
@@ -66,6 +71,13 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	if err != nil {
 		return fmt.Errorf("failed to generate config: %w", err)
+	}
+
+	if dryRun {
+		logger.Info("Dry run - would write config", "file", configPath)
+		logger.Print(content)
+		logger.Success("Dry run complete - no files written")
+		return nil
 	}
 
 	if err := os.WriteFile(configPath, []byte(content), 0640); err != nil {
