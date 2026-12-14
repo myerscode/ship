@@ -23,11 +23,17 @@ If a step after the changelog commit fails, the error says what was already done
 
 ## Flags
 
-Inherits all flags from [bump](bump.md) and [changelog](changelog.md), plus:
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--push` | | `false` | Push the new tag (only the tag) to `origin` |
+| `--force-bump` | | `false` | Force a bump regardless of commits |
+| `--type` | `-t` | | Bump type with `--force-bump` (major, minor, patch) |
+| `--bump-version` | | | Exact version with `--force-bump` (for example `2025.1.0`) |
+| `--regenerate` | | `false` | Regenerate the entire changelog from all tags |
+| `--output` | `-o` | `CHANGELOG.md` | Changelog file. Relative paths are resolved against `--directory`. The path must be inside the repository, otherwise the command fails before writing anything |
+| `--release-commit` | | `false` | Create a separate empty release commit and tag it |
 
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--release-commit` | `false` | Create a separate empty release commit and tag it |
+`--type` and `--bump-version` are errors without `--force-bump`. All [global flags](index.md#global-flags) apply. There is no `--commit` flag: `release` always commits the changelog.
 
 ## Examples
 
