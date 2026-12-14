@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"strings"
 
 	"ship/internal/git"
 	"ship/internal/support/config"
@@ -32,7 +33,17 @@ func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResu
 
 		hash := commit.ShortHash()
 
-		if !parsed.Valid {
+		parsed.Type = strings.ToLower(parsed.Type)
+
+		if !parsed.Valid && strings.HasPrefix(commit.Message, `Revert "`) {
+			// git's own revert subject is not a convention violation.
+			result.Ignored = append(result.Ignored, CheckedCommit{
+				Hash:    hash,
+				Message: commit.Message,
+				Type:    "revert",
+				Reason:  "git revert commit",
+			})
+		} else if !parsed.Valid {
 			result.Violations = append(result.Violations, CheckedCommit{
 				Hash:    hash,
 				Message: commit.Message,

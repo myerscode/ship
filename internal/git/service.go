@@ -149,6 +149,19 @@ func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
 	return s.GetCommitsSinceTag(tag)
 }
 
+// GetNonMergeCommitsSinceVersion is GetCommitsSinceVersion without merge commits.
+func (s *Service) GetNonMergeCommitsSinceVersion(v *version.Version) ([]Commit, error) {
+	args := []string{"-C", s.config.Path, "log", "--no-merges", "--pretty=format:" + commitLogFormat, "--date=short"}
+	if v.Major != 0 || v.Minor != 0 || v.Patch != 0 {
+		tag, err := s.resolveVersionTag(v)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, tag+"..HEAD")
+	}
+	return s.parseCommitOutput(gitCmd(args...))
+}
+
 // GetCommitsUpToTag returns all commits up to the specified tag
 func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
 	cmd := gitCmd("-C", s.config.Path, "log", tag, "--pretty=format:"+commitLogFormat, "--date=short")
