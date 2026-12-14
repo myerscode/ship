@@ -148,7 +148,33 @@ func TestFindRange_NotFound(t *testing.T) {
 
 	_, err := cs.FindRange(path, "0.1.0", "0.5.0")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no entries found between")
+	assert.Contains(t, err.Error(), "not found")
+}
+
+func TestFindRange_RejectsReversedAndHalfMissingRanges(t *testing.T) {
+	path, cs := setupTestChangelog(t)
+
+	_, err := cs.FindRange(path, "3.0.0", "1.0.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reversed")
+
+	_, err = cs.FindRange(path, "1.0.0", "9.0.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "9.0.0 not found")
+
+	_, err = cs.FindRange(path, "0.1.0", "3.0.0")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "0.1.0 not found")
+}
+
+func TestFindLatest_ReturnsHighestVersionEvenWhenListedLater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	content := "# Changelog\n\n## [1.0.0] - 2024-01-01\n\n## [2.0.0] - 2024-02-01\n"
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+
+	entry, err := (&ChangelogService{}).FindLatest(path)
+	require.NoError(t, err)
+	assert.Equal(t, "2.0.0", entry.Version.String())
 }
 
 func TestFindRange_FileNotFound(t *testing.T) {

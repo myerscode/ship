@@ -33,59 +33,75 @@ func (cs *ChangelogService) FindVersion(path string, versionStr string) (*change
 	return nil, fmt.Errorf("version %s not found in changelog", versionStr)
 }
 
-// FindLatest reads and parses the changelog at path, then returns the first (newest) versioned entry.
-// Unreleased entries are skipped.
+// FindLatest reads and parses the changelog at path, then returns the highest versioned entry.
+// Unreleased and label entries are skipped.
 func (cs *ChangelogService) FindLatest(path string) (*changelog.ChangelogEntry, error) {
 	parsed, err := cs.parseFile(path)
 	if err != nil {
 		return nil, err
 	}
-	// Skip Unreleased entries, find first versioned entry
+	var latest *changelog.ChangelogEntry
 	for i := range parsed.Entries {
-		if parsed.Entries[i].Version != nil {
-			return &parsed.Entries[i], nil
+		e := &parsed.Entries[i]
+		if e.Version != nil && (latest == nil || e.Version.IsGreaterThan(latest.Version)) {
+			latest = e
 		}
 	}
-	return nil, fmt.Errorf("no versioned entries found in changelog")
+	if latest == nil {
+		return nil, fmt.Errorf("no versioned entries found in changelog")
+	}
+	return latest, nil
 }
 
-// FindRange reads and parses the changelog at path, then returns entries between from and to versions (inclusive).
-// Entries are ordered newest-first in the changelog, so `to` is the newer version (appears first)
-// and `from` is the older version (appears later).
+// FindRange reads and parses the changelog at path, then returns the versioned entries from `to`
+// down to `from` (inclusive). Entries are ordered newest-first in the changelog, so `to` is the
+// newer version (appears first) and `from` the older one. Both bounds must exist and be in that order.
 func (cs *ChangelogService) FindRange(path string, fromStr string, toStr string) ([]changelog.ChangelogEntry, error) {
 	parsed, err := cs.parseFile(path)
 	if err != nil {
 		return nil, err
 	}
 
-	// Normalize inputs to handle "v" prefix
-	normalizedFrom := version.Normalize(fromStr)
-	normalizedTo := version.Normalize(toStr)
-
-	var result []changelog.ChangelogEntry
-	inRange := false
-
-	for _, entry := range parsed.Entries {
-		if entry.Version == nil {
-			continue
+	indexOf := func(s string) int {
+		normalized := version.Normalize(s)
+		for i, e := range parsed.Entries {
+			if e.Version != nil && e.Version.String() == normalized {
+				return i
+			}
 		}
-		vStr := entry.Version.String()
-
-		if vStr == normalizedTo {
-			inRange = true
+		for i, e := range parsed.Entries {
+			if e.Version == nil && strings.EqualFold(e.DisplayVersion(), strings.TrimSpace(s)) {
+				return i
+			}
 		}
-		if inRange {
-			result = append(result, entry)
-		}
-		if vStr == normalizedFrom {
-			break
-		}
+		return -1
 	}
 
+	fromIdx, toIdx := indexOf(fromStr), indexOf(toStr)
+	if fromIdx < 0 {
+		return nil, fmt.Errorf("version %s not found in changelog", fromStr)
+	}
+	if toIdx < 0 {
+		return nil, fmt.Errorf("version %s not found in changelog", toStr)
+	}
+	from, to := parsed.Entries[fromIdx], parsed.Entries[toIdx]
+	reversed := toIdx > fromIdx
+	if from.Version != nil && to.Version != nil {
+		reversed = to.Version.IsLessThan(from.Version)
+	}
+	if reversed {
+		return nil, fmt.Errorf("range %s..%s is reversed: %s is older than %s", fromStr, toStr, toStr, fromStr)
+	}
+
+	var result []changelog.ChangelogEntry
+	for _, e := range parsed.Entries[min(toIdx, fromIdx) : max(toIdx, fromIdx)+1] {
+		if e.Version != nil {
+			result = append(result, e)
+		}
+	}
 	if len(result) == 0 {
 		return nil, fmt.Errorf("no entries found between %s and %s", fromStr, toStr)
 	}
-
 	return result, nil
 }
 
