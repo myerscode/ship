@@ -119,6 +119,33 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 	return entries, nil
 }
 
+// GenerateForTagsAfter generates entries (newest first) for every tag newer than
+// floor whose version is not in skip.
+func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string]bool) ([]ChangelogEntry, error) {
+	tags, err := g.getTags()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tags: %w", err)
+	}
+
+	var entries []ChangelogEntry
+	for i := len(tags) - 1; i >= 0; i-- {
+		tag := tags[i]
+		if !tag.IsGreaterThan(floor) || skip[tag.String()] {
+			continue
+		}
+		var previousTag *version.Version
+		if i > 0 {
+			previousTag = tags[i-1]
+		}
+		entry, err := g.generateEntryForTag(tag, previousTag)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
 // GenerateForLatestTag generates changelog entry for the latest tag
 func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	tags, err := g.getTags()

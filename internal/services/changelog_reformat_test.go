@@ -1,8 +1,13 @@
 package services
 
 import (
+	"fmt"
+	"text/template"
+
+	"github.com/purpleclay/gitz/gittest"
 	"os"
 	"path/filepath"
+	"ship/internal/git"
 	"strings"
 	"testing"
 
@@ -142,4 +147,74 @@ func TestInsertEntry_LFFileStaysLF(t *testing.T) {
 	got, err := insertEntryIntoChangelog("# Changelog\n\n## [1.0.0] - 2024-01-01\n", entry, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, got, "\r")
+}
+
+func writeTemplate(t *testing.T, text string) *template.Template {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "entry.tmpl")
+	require.NoError(t, os.WriteFile(path, []byte(text), 0o644))
+	tmpl, err := changelog.LoadTemplate(path)
+	require.NoError(t, err)
+	return tmpl
+}
+
+func TestInsertEntry_CustomTemplateStaysIdempotent(t *testing.T) {
+	tmpl := writeTemplate(t, "{{range .Entries}}## {{.Version}} ({{.Date}})\n\n{{end}}")
+	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
+
+	once, err := insertEntryIntoChangelog("# Changelog\n\n## 1.0.0 (2024-01-01)\n", entry, tmpl)
+	require.NoError(t, err)
+
+	_, err = insertEntryIntoChangelog(once, entry, tmpl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already exists")
+}
+
+func TestInsertEntry_RefusesTemplateWithUnrecognisedHeading(t *testing.T) {
+	tmpl := writeTemplate(t, "{{range .Entries}}Release {{.Version}}\n\n{{end}}")
+	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
+
+	_, err := insertEntryIntoChangelog("# Changelog\n", entry, tmpl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "recognise")
+}
+
+func TestInsertEntry_OnlyUnreleasedGoesBeforeLinkFooter(t *testing.T) {
+	existing := "# Changelog\n\nIntro by Rupert.\n\n## [Unreleased]\n\n### Added\n\n- Gerald\n\n[Unreleased]: https://example.com/compare/v1.0.0...HEAD\n"
+	entry := changelog.ChangelogEntry{Version: version.New(1, 0, 0), Date: "2024-02-01"}
+
+	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	require.NoError(t, err)
+	assert.Less(t, strings.Index(got, "## [Unreleased]"), strings.Index(got, "## [1.0.0]"))
+	assert.Less(t, strings.Index(got, "## [1.0.0]"), strings.Index(got, "[Unreleased]:"))
+	assert.True(t, strings.HasSuffix(got, "[Unreleased]: https://example.com/compare/v1.0.0...HEAD\n"))
+}
+
+func TestExecuteOperation_UpdateAddsEveryMissingTag(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+	for i, tag := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "x", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, fmt.Sprintf("feat: Arthur change %d", i))
+		gittest.Tag(t, tag)
+	}
+
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(out, []byte("# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- first\n"), 0o644))
+
+	op, err := svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	require.NoError(t, svc.ExecuteOperation(op, nil, nil))
+
+	written, err := os.ReadFile(out)
+	require.NoError(t, err)
+	text := string(written)
+	unreleased, v120, v110, v100 := strings.Index(text, "## [Unreleased]"), strings.Index(text, "## [1.2.0]"), strings.Index(text, "## [1.1.0]"), strings.Index(text, "## [1.0.0]")
+	assert.True(t, unreleased < v120 && v120 < v110 && v110 < v100, "order is Unreleased, 1.2.0, 1.1.0, 1.0.0")
+
+	err = svc.ExecuteOperation(op, nil, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already exists")
 }

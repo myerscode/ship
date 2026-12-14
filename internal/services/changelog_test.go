@@ -399,8 +399,11 @@ Prose from Gerald that must survive.
 	result, err := insertEntryIntoChangelog(head+tail, newEntry, nil)
 	require.NoError(t, err)
 
-	assert.True(t, strings.HasPrefix(result, head+"## [1.0.0] - January 1, 2025"))
-	assert.True(t, strings.HasSuffix(result, tail), "everything after the insertion point is untouched")
+	// Unreleased stays on top; the new entry goes directly below it.
+	unreleased := "## [Unreleased]\n\n* Rupert's loose bullet\n\n"
+	rest := strings.TrimPrefix(tail, unreleased)
+	assert.True(t, strings.HasPrefix(result, head+unreleased+"## [1.0.0] - January 1, 2025"))
+	assert.True(t, strings.HasSuffix(result, rest), "everything after the insertion point is untouched")
 }
 
 func TestExecuteOperation_CreateIncludesUpcomingVersion(t *testing.T) {
