@@ -97,8 +97,12 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		ChangelogPath:  opts.Changelog.Output,
 	}
 
-	// If this is a dry run, return early (even if no changes)
+	// A dry run previews even when there is nothing to release, but still
+	// reports real failures (e.g. an invalid --type).
 	if opts.DryRun {
+		if versionErr != nil && !(!opts.Bump.Force && noNewCommits(versionService, currentVersion)) {
+			return nil, versionErr
+		}
 		return result, nil
 	}
 
@@ -188,4 +192,10 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 
 	return result, nil
+}
+
+// noNewCommits reports whether the automatic bump failed only because nothing was committed since the current version.
+func noNewCommits(vs *services.VersionService, current *version.Version) bool {
+	changed, err := vs.HasChangesSinceTag(current)
+	return err == nil && !changed
 }
