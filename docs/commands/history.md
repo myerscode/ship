@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Displays release history in an interactive table. When there is no terminal (a pipe, CI, or redirected output) it prints a plain table instead, so `ship history | cat` works.
+Displays release history in an interactive table. When there is no terminal (a pipe, CI, or redirected output) it prints a plain table instead, so `ship history | cat` works. The plain table has uppercase headers (`TAG AUTHOR EMAIL DATE HASH`). With no tags, `ship history` logs `No tags found in repository` and exits 0.
 
 ```bash
 ship history [flags]
