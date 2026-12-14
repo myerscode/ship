@@ -60,6 +60,11 @@ func init() {
 func runChangelog(cmd *cobra.Command, args []string) error {
 	cfg := config.GetChangelogConfig()
 
+	// Check flag combinations before touching the filesystem.
+	if cfg.Reformat && cfg.Validate {
+		return fmt.Errorf("--reformat and --validate are mutually exclusive")
+	}
+
 	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
@@ -70,17 +75,12 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	// Load template (uses default if cfg.Template is empty)
-	tmpl, err := changelog.LoadTemplate(cfg.Template)
+	tmpl, err := changelog.LoadTemplate(resolveTemplatePath(cfg.Directory, cfg.Template))
 	if err != nil {
 		return fmt.Errorf("failed to load template: %w", err)
 	}
 
 	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", outputRel, "dry-run", cfg.DryRun, "commit", cfg.Commit)
-
-	// Enforce mutual exclusivity between reformat and validate
-	if cfg.Reformat && cfg.Validate {
-		return fmt.Errorf("--reformat and --validate are mutually exclusive")
-	}
 
 	if cfg.Reformat {
 		changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
