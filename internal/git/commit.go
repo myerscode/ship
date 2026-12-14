@@ -114,28 +114,29 @@ func DetermineBumpType(commits []ConventionalCommit, major, minor, patch []strin
 
 	majorSet := make(map[string]bool, len(major))
 	for _, t := range major {
-		majorSet[t] = true
+		majorSet[strings.ToLower(t)] = true
 	}
 	minorSet := make(map[string]bool, len(minor))
 	for _, t := range minor {
-		minorSet[t] = true
+		minorSet[strings.ToLower(t)] = true
 	}
 	patchSet := make(map[string]bool, len(patch))
 	for _, t := range patch {
-		patchSet[t] = true
+		patchSet[strings.ToLower(t)] = true
 	}
 
 	for _, commit := range commits {
+		commitType := strings.ToLower(commit.Type)
 		if commit.Breaking {
 			hasMajor = true
 			continue
 		}
 
-		if majorSet[commit.Type] {
+		if majorSet[commitType] {
 			hasMajor = true
-		} else if minorSet[commit.Type] {
+		} else if minorSet[commitType] {
 			hasMinor = true
-		} else if patchSet[commit.Type] {
+		} else if patchSet[commitType] {
 			hasPatch = true
 		}
 	}

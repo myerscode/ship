@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"ship/internal/version"
 	"strings"
 	"testing"
 
@@ -114,4 +115,27 @@ func TestCreateTag_ErrorIncludesGitStderrOnce(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
 	assert.Equal(t, 1, strings.Count(err.Error(), "failed to create tag"))
+}
+
+func TestDetermineBumpType_IgnoresTypeCase(t *testing.T) {
+	commits := []ConventionalCommit{{Type: "Feat", Valid: true}}
+	assert.Equal(t, "minor", DetermineBumpType(commits, nil, []string{"feat"}, []string{"fix"}))
+}
+
+func TestGetNonMergeCommitsSinceVersion(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "1.0.0")
+	run(t, dir, "checkout", "-q", "-b", "gerald")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: gerald")
+	run(t, dir, "checkout", "-q", "main")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: arthur")
+	run(t, dir, "merge", "-q", "--no-ff", "-m", "Merge branch gerald", "gerald")
+
+	commits, err := NewService(Config{Path: dir}).GetNonMergeCommitsSinceVersion(version.New(1, 0, 0))
+	require.NoError(t, err)
+	var subjects []string
+	for _, c := range commits {
+		subjects = append(subjects, c.Message)
+	}
+	assert.ElementsMatch(t, []string{"fix: gerald", "fix: arthur"}, subjects)
 }
