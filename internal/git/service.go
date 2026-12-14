@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"ship/internal/support/logger"
 	"ship/internal/version"
 )
 
@@ -399,6 +400,16 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 func (s *Service) Commit(filename, userName, userEmail, message string) error {
 	if err := s.AddFile(filename); err != nil {
 		return fmt.Errorf("failed to add file to git: %w", err)
+	}
+	// `commit --only` fails when the file is identical to HEAD, so skip an empty commit.
+	err := gitCmd("-C", s.config.Path, "diff", "--cached", "--quiet", "--", filename).Run()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		logger.Info("Nothing to commit, file is unchanged", "file", filename)
+		return nil
+	case !errors.As(err, &exitErr) || exitErr.ExitCode() != 1:
+		return fmt.Errorf("failed to check staged changes for %s: %w", filename, err)
 	}
 	return s.commitWithUser(userName, userEmail, message, false, filename)
 }

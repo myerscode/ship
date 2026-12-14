@@ -1,6 +1,7 @@
 package git
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -23,6 +24,8 @@ func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	run(t, dir, "init", "-q", "-b", "main")
+	run(t, dir, "config", "commit.gpgsign", "false")
+	run(t, dir, "config", "tag.gpgsign", "false")
 	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: first")
 	return dir
 }
@@ -77,4 +80,15 @@ func TestParseConventionalCommit_BreakingOnlyInFooter(t *testing.T) {
 
 	footer := Commit{Message: "fix: tiny", Body: "More prose.\n\nReviewed-by: Arthur\nBREAKING CHANGE: gone"}
 	assert.True(t, ParseConventionalCommit(footer).Breaking)
+}
+
+func TestCommit_NothingStagedIsNoop(t *testing.T) {
+	dir := newRepo(t)
+	svc := NewService(Config{Path: dir})
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "CHANGELOG.md"), []byte("# Changes"), 0o644))
+
+	require.NoError(t, svc.Commit("CHANGELOG.md", "Rupert", "rupert@example.com", "docs: changelog"))
+	before := run(t, dir, "rev-parse", "HEAD")
+	require.NoError(t, svc.Commit("CHANGELOG.md", "Rupert", "rupert@example.com", "docs: changelog"))
+	assert.Equal(t, before, run(t, dir, "rev-parse", "HEAD"))
 }
