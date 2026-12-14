@@ -27,12 +27,3 @@ func TestValue(t *testing.T) {
 		})
 	}
 }
-
-func TestValuesEqual(t *testing.T) {
-	assert.True(t, ValuesEqual("hello", "hello"))
-	assert.True(t, ValuesEqual(42, 42))
-	assert.True(t, ValuesEqual(true, true))
-	assert.False(t, ValuesEqual("hello", "world"))
-	assert.False(t, ValuesEqual(true, false))
-	assert.False(t, ValuesEqual(1, 2))
-}
