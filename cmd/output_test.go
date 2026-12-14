@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -64,4 +66,45 @@ func TestBumpDryRunFailsOnUntrackedFiles(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "uncommitted changes")
+}
+
+// captureStdout runs fn and returns what it wrote to os.Stdout.
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	orig := os.Stdout
+	os.Stdout = w
+	done := make(chan string)
+	go func() {
+		b, _ := io.ReadAll(r)
+		done <- string(b)
+	}()
+	fn()
+	os.Stdout = orig
+	_ = w.Close()
+	return <-done
+}
+
+func TestSilentKeepsBumpPreview(t *testing.T) {
+	taggedRepo(t)
+	commitFile(t, "c.txt", "feat: Arthur more")
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "bump", "--dry-run", "--silent")
+		require.NoError(t, err)
+	})
+	assert.Contains(t, out, "Version bump planned")
+}
+
+func TestSilentKeepsValidationOutput(t *testing.T) {
+	taggedRepo(t)
+
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
+	require.NoError(t, err)
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "changelog", "--validate", "--silent")
+		require.NoError(t, err)
+	})
+	assert.Contains(t, out, "version entries found")
 }

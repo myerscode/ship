@@ -73,14 +73,16 @@ func runBump(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	logger.Info("Version bump planned",
-		"from", currentVersion.String(),
-		"to", newVersion.String())
-
 	if cfg.DryRun {
+		// The preview is the command's output, so it must survive --silent.
+		logger.Print(fmt.Sprintf("Version bump planned: %s -> %s", currentVersion.String(), newVersion.String()))
 		logger.Success("Dry run complete - no changes made")
 		return nil
 	}
+
+	logger.Info("Version bump planned",
+		"from", currentVersion.String(),
+		"to", newVersion.String())
 
 	tagName := newVersion.StringWithPrefix()
 	details := []string{fmt.Sprintf("Create tag: %s", tagName)}
