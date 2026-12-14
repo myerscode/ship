@@ -113,7 +113,7 @@ exclude-types:
   - other
 ```
 
-Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded.
+Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded. Exclusion also applies to breaking commits: an excluded type stays out of the changelog even when the commit is breaking. Non-excluded breaking commits are listed under **Breaking Changes**.
 
 ## Changelog Rendering
 
@@ -129,6 +129,8 @@ changelog-template: "./my-changelog.tmpl"
 
 The template receives the full changelog data context including header, entries, versions, dates, sections, and commits. If no template is specified, Ship uses a built-in default that produces standard Keep a Changelog format.
 
+A custom template must emit `## [version] - date` headings (and `###` section headings), because Ship parses the changelog file again for `update`, `--reformat`, `--validate` and `show`. See [changelog](commands/changelog.md#what-the-parser-recognises).
+
 See `ship changelog --template` to override on a per-invocation basis.
 
 ### Date Format
@@ -139,7 +141,7 @@ Control how dates are displayed in version headings using a Go time format strin
 changelog-date-format: "2006-01-02"
 ```
 
-The default format is `January 2, 2006`. Common alternatives:
+The default format is `January 2, 2006`. The `dateFormat` template function and `--validate` also accept dates written in the configured format. Common alternatives:
 
 | Format String | Example Output |
 |---|---|
