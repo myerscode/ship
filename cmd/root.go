@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"ship/internal/support/logger"
 	"sort"
 	"strings"
@@ -51,6 +52,19 @@ func bindCommandFlags(cmd *cobra.Command) {
 // version is set at build time: -ldflags "-X ship/cmd.version=1.2.3".
 var version = "dev"
 
+// buildVersion returns current unless it is still "dev" and the binary was built
+// by `go install module@version`, whose main module version is then the release.
+// (version must stay a plain string so -ldflags -X can set it.)
+func buildVersion(current string) string {
+	if current != "dev" {
+		return current
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return current
+}
+
 var cfgFile string
 
 var rootCmd = &cobra.Command{
@@ -79,6 +93,9 @@ func Execute() {
 }
 
 func init() {
+	version = buildVersion(version)
+	rootCmd.Version = version
+
 	cobra.OnInitialize(initConfig, initLogger)
 
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: $HOME/.ship.yaml, overridden by ./.ship.yaml)")
