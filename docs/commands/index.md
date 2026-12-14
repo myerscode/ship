@@ -26,8 +26,8 @@ ship [global-flags] <command> [command-flags]
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
 | `--help` | `-h` | | Show help |
-| `--version` | | | Print the ship version |
-| `--config` | | `$HOME/.ship.yaml` | Config file path |
+| `--version` | `-v` | | Print the ship version |
+| `--config` | | `$HOME/.ship.yaml`, then `./.ship.yaml` | Config file path. Without it, both files are read and `./.ship.yaml` overrides the home file |
 | `--debug` | | `false` | Debug logging |
 | `--verbose` | | `false` | No-op; info logging is already the default |
 | `--silent` | | `false` | Suppress log messages (previews and generated content still print) |
