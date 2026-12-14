@@ -16,7 +16,7 @@ jobs:
     with:
       tag: ${{ github.event.release.tag_name }}
       replacements: |
-        README.md :: (?m)go install github\.com/myerscode/ship(@v[0-9.]+)?$ :: go install github.com/myerscode/ship@{tag}
+        README.md :: (?m)go install github\.com/myerscode/ship(@(v[0-9.]+|latest))?$ :: go install github.com/myerscode/ship@{tag}
     secrets:
       # A PAT so the pull request runs CI.
       PAT: ${{ secrets.NIGHTLY_UPDATE_TOKEN }}
@@ -39,14 +39,21 @@ jobs:
           module="github.com/myerscode/ship"
           max_attempts=3
           attempt=1
+          ok=false
 
           while [ $attempt -le $max_attempts ]; do
             echo "Attempt $attempt/$max_attempts: Checking $module@$TAG..."
             if go list -m "$module@$TAG" >/dev/null 2>&1; then
               echo "Go module available at $module@$TAG"
+              ok=true
               break
             fi
             echo "Not yet available, waiting..."
             sleep 30
             attempt=$((attempt + 1))
           done
+
+          if [ "$ok" != true ]; then
+            echo "::error::$module@$TAG not available after $max_attempts attempts"
+            exit 1
+          fi
