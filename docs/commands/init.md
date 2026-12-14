@@ -23,6 +23,7 @@ Git commit identity (`git-commit-user-name`, `git-commit-user-email`) is automat
 |------|---------|-------------|
 | `--minimal` | `false` | Generate config with git commit settings only |
 | `--full` | `false` | Generate config with all available options |
+| `--dry-run` | `false` | Print the config that would be written and write nothing (global flag) |
 
 `--minimal` and `--full` are mutually exclusive. If neither is set, the interactive wizard runs.
 
@@ -32,8 +33,11 @@ Git commit identity (`git-commit-user-name`, `git-commit-user-email`) is automat
 # Interactive setup
 ship init
 
-# Generate minimal config (git identity + commit message)
+# Generate minimal config (git identity only)
 ship init --minimal
+
+# Show what would be written without creating the file
+ship init --minimal --dry-run
 
 # Generate full config with every option
 ship init --full
@@ -49,8 +53,9 @@ ship init --full
 # Git Commit Configuration
 git-commit-user-name: "Your Name"
 git-commit-user-email: "you@example.com"
-git-commit-message: "docs: update CHANGELOG.md"
 ```
+
+`git-commit-message` is not written by default; add it yourself if you want a custom changelog commit message. The default is `docs: update CHANGELOG.md`.
 
 ### `--full`
 
@@ -81,7 +86,7 @@ release-commit: false
 # Git Commit Configuration
 git-commit-user-name: "Your Name"
 git-commit-user-email: "you@example.com"
-git-commit-message: "docs: update CHANGELOG.md"
+# git-commit-message: "your message"
 
 # GPG Signing
 signing-key: ""
@@ -89,6 +94,7 @@ signing-key: ""
 
 ## Notes
 
+- The interactive wizard needs a terminal. It asks whether to push tags, auto-approve prompts and create release commits, and writes those answers plus your git identity. In scripts use `--minimal` or `--full`
 - Prompts before overwriting an existing `.ship.yaml`
 - The generated file uses values from your git config where possible
 - See [Configuration](../configuration.md) for details on all options
