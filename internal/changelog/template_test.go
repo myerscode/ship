@@ -498,3 +498,11 @@ func TestConvertEntry_NilVersion(t *testing.T) {
 	require.Len(t, te.Sections, 1)
 	assert.Equal(t, "New Features", te.Sections[0].Name)
 }
+
+func TestDateFormatFunc_TriesConfiguredLayoutFirst(t *testing.T) {
+	viper.Set("changelog-date-format", "02/01/2006")
+	t.Cleanup(func() { viper.Set("changelog-date-format", "") })
+
+	fn := templateFuncMap()["dateFormat"].(func(string, string) string)
+	assert.Equal(t, "2024-03-15", fn("2006-01-02", "15/03/2024"))
+}
