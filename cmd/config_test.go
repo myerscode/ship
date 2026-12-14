@@ -119,3 +119,17 @@ func TestRootCommand_ReportsBrokenExplicitConfig(t *testing.T) {
 
 	assert.Error(t, err)
 }
+
+func TestInitConfig_NoHomeDirectoryStillReadsProjectConfig(t *testing.T) {
+	_, project := isolateHome(t)
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("HOMEDRIVE", "")
+	t.Setenv("HOMEPATH", "")
+	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("repository-url: https://project.example/Rupert\n"), 0o600))
+
+	initConfig()
+
+	assert.NoError(t, configErr)
+	assert.Equal(t, "https://project.example/Rupert", viper.GetString("repository-url"))
+}

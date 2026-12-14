@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"ship/internal/support/logger"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -136,10 +136,11 @@ func initConfig() {
 			loadedConfigFiles = append(loadedConfigFiles, cfgFile)
 		}
 	} else {
-		home, err := os.UserHomeDir()
-		cobra.CheckErr(err)
-
-		candidates := []string{filepath.Join(home, configFileName), configFileName}
+		candidates := []string{configFileName}
+		// No home directory (e.g. $HOME unset in a container) just means no home config.
+		if home, err := os.UserHomeDir(); err == nil {
+			candidates = []string{filepath.Join(home, configFileName), configFileName}
+		}
 		for _, path := range candidates {
 			if len(loadedConfigFiles) > 0 && sameFile(loadedConfigFiles[0], path) {
 				continue // cwd is $HOME: do not load the same file twice
