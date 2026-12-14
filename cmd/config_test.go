@@ -133,3 +133,24 @@ func TestInitConfig_NoHomeDirectoryStillReadsProjectConfig(t *testing.T) {
 	assert.NoError(t, configErr)
 	assert.Equal(t, "https://project.example/Rupert", viper.GetString("repository-url"))
 }
+
+func TestInvalidBooleanEnvIsRejected(t *testing.T) {
+	isolateHome(t)
+	t.Setenv("SHIP_PUSH", "garbage")
+	initConfig()
+
+	_, err := runRoot(t, "env")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "push")
+}
+
+func TestValidBooleanEnvIsAccepted(t *testing.T) {
+	isolateHome(t)
+	t.Setenv("SHIP_PUSH", "true")
+	initConfig()
+
+	_, err := runRoot(t, "env")
+
+	assert.NoError(t, err)
+}
