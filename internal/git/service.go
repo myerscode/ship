@@ -11,17 +11,16 @@ import (
 	"ship/internal/version"
 )
 
-// commitDelimiter separates fields and recordDelimiter separates commits in git log output.
-// Control characters instead of printable ones prevent commit messages or author names
-// containing the delimiter from corrupting the parsed output.
+// commitDelimiter separates fields in git log output. Git rejects NUL in commit messages,
+// so no subject, author or body can contain it; every field, the body included, is
+// NUL-terminated so any message content (control characters too) parses safely.
 const (
 	commitDelimiter = "\x00"
-	recordDelimiter = "\x1e"
+	commitFields    = 6
 )
 
-// commitLogFormat is the git pretty-format string for parsing commits. The body (%b) comes
-// last because it is multi-line; each record starts with a record separator.
-const commitLogFormat = "%x1e%H%x00%s%x00%an%x00%ae%x00%ad%x00%b"
+// commitLogFormat is the git pretty-format string for parsing commits.
+const commitLogFormat = "%H%x00%s%x00%an%x00%ae%x00%ad%x00%b%x00"
 
 // Sentinel errors for a repository without usable version tags.
 var (
@@ -445,27 +444,21 @@ func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	return parseCommitRecords(string(output)), nil
 }
 
-// parseCommitRecords parses git log output in commitLogFormat. Records are separated by
-// recordDelimiter and fields by commitDelimiter, so multi-line bodies are safe.
+// parseCommitRecords parses git log output in commitLogFormat: a stream of NUL-terminated
+// fields, commitFields per commit.
 func parseCommitRecords(output string) []Commit {
-	records := strings.Split(output, recordDelimiter)
-	commits := make([]Commit, 0, len(records))
-	for _, rec := range records {
-		parts := strings.SplitN(rec, commitDelimiter, 6)
-		if len(parts) < 5 {
-			continue
-		}
-		c := Commit{
-			Hash:        strings.TrimSpace(parts[0]),
-			Message:     parts[1],
-			Author:      parts[2],
-			AuthorEmail: parts[3],
-			Date:        parts[4],
-		}
-		if len(parts) == 6 {
-			c.Body = strings.TrimSpace(parts[5])
-		}
-		commits = append(commits, c)
+	fields := strings.Split(output, commitDelimiter)
+	commits := make([]Commit, 0, len(fields)/commitFields)
+	for i := 0; i+commitFields <= len(fields); i += commitFields {
+		f := fields[i : i+commitFields]
+		commits = append(commits, Commit{
+			Hash:        strings.TrimSpace(f[0]),
+			Message:     f[1],
+			Author:      f[2],
+			AuthorEmail: f[3],
+			Date:        f[4],
+			Body:        strings.TrimSpace(f[5]),
+		})
 	}
 	return commits
 }
