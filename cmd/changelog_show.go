@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"path/filepath"
 
 	"ship/internal/changelog"
 	"ship/internal/services"
@@ -44,7 +43,10 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 
 	latest := viper.GetBool("show-latest")
 	format := viper.GetString("show-format")
-	outputPath := filepath.Join(cfg.Directory, cfg.Output)
+	outputPath, _, err := validate.OutputPath(cfg.Directory, cfg.Output)
+	if err != nil {
+		return err
+	}
 
 	changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
 

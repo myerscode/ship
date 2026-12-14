@@ -49,3 +49,49 @@ func DiffRange(diff string) (from, to string, err error) {
 	}
 	return parts[0], parts[1], nil
 }
+
+// OutputPath resolves a user-supplied output file against the repository
+// directory. Relative paths are joined to dir; absolute paths are accepted only
+// inside dir. It returns the absolute path to read/write and the same path
+// relative to dir (what git expects). Paths escaping dir are rejected, so call
+// it before anything is written or staged.
+func OutputPath(dir, output string) (abs, rel string, err error) {
+	if output == "" {
+		return "", "", fmt.Errorf("output path is empty")
+	}
+	base, err := filepath.Abs(dir)
+	if err != nil {
+		return "", "", fmt.Errorf("cannot resolve directory %s: %w", dir, err)
+	}
+	target := output
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(base, target)
+	}
+	target = filepath.Clean(target)
+
+	// Compare symlink-resolved forms so /var vs /private/var style aliases and links out of the repo are handled.
+	r, err := filepath.Rel(resolveExisting(base), resolveExisting(target))
+	if err != nil || r == "." || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("output path %q must be a file inside the repository directory %s", output, dir)
+	}
+	return filepath.Join(base, r), r, nil
+}
+
+// resolveExisting resolves symlinks in the longest existing prefix of p.
+func resolveExisting(p string) string {
+	var tail []string
+	for cur := p; ; {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			for i := len(tail) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, tail[i])
+			}
+			return resolved
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
+}
