@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"ship/internal/support/logger"
 	"strings"
 
@@ -60,6 +61,9 @@ var rootCmd = &cobra.Command{
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		// Flags parsed fine: any error from here on is a runtime error, not a usage error.
 		cmd.SilenceUsage = true
+		if configErr != nil {
+			return configErr
+		}
 		bindCommandFlags(cmd)
 		return nil
 	},
@@ -108,16 +112,27 @@ func init() {
 // loadedConfigFiles lists the config files read, lowest precedence first.
 var loadedConfigFiles []string
 
+// configErr is a failure to read an explicit or discovered config file. The
+// cobra initializer cannot return it, so PersistentPreRunE does.
+var configErr error
+
+// unknownConfigKeys are top-level keys in the loaded files that ship does not use.
+var unknownConfigKeys []string
+
 // initConfig reads in config file(s) and ENV variables if set.
 // Without --config, $HOME/.ship.yaml is read first and ./.ship.yaml is merged
 // over it, so project settings override home settings.
 func initConfig() {
 	loadedConfigFiles = nil
+	configErr = nil
+	unknownConfigKeys = nil
 	viper.SetConfigType("yaml")
 
 	if cfgFile != "" {
 		viper.SetConfigFile(cfgFile)
-		if viper.ReadInConfig() == nil {
+		if err := viper.ReadInConfig(); err != nil {
+			configErr = fmt.Errorf("cannot read config file %s: %w", cfgFile, err)
+		} else {
 			loadedConfigFiles = append(loadedConfigFiles, cfgFile)
 		}
 	} else {
@@ -137,10 +152,22 @@ func initConfig() {
 			if len(loadedConfigFiles) == 0 {
 				read = viper.ReadInConfig
 			}
-			if read() == nil {
-				loadedConfigFiles = append(loadedConfigFiles, path)
+			if err := read(); err != nil {
+				configErr = fmt.Errorf("cannot parse config file %s: %w", path, err)
+				break
+			}
+			loadedConfigFiles = append(loadedConfigFiles, path)
+		}
+	}
+
+	if configErr == nil {
+		known := knownConfigKeys()
+		for key := range viper.AllSettings() {
+			if !known[key] {
+				unknownConfigKeys = append(unknownConfigKeys, key)
 			}
 		}
+		sort.Strings(unknownConfigKeys)
 	}
 
 	viper.SetEnvPrefix("SHIP")
@@ -176,5 +203,8 @@ func initLogger() {
 	// Log the configuration file usage with our logger instead of fmt
 	for _, f := range loadedConfigFiles {
 		logger.Debug("Using config file", "file", f)
+	}
+	if len(unknownConfigKeys) > 0 {
+		logger.Warn("Ignoring unknown config keys (run 'ship env' to list valid ones)", "keys", strings.Join(unknownConfigKeys, ", "))
 	}
 }
