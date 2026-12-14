@@ -166,3 +166,18 @@ func TestFindVersion_VPrefixNormalized(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "2.0.0", entry.Version.String())
 }
+
+func TestFindVersion_FindsLabelAndUnreleasedHeadings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	content := "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Rupert\n\n## [v0.9] - 2024-01-01\n\n### Added\n\n- Gerald\n"
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+	cs := &ChangelogService{}
+
+	entry, err := cs.FindVersion(path, "v0.9")
+	require.NoError(t, err)
+	assert.Equal(t, "v0.9", entry.Label)
+
+	entry, err = cs.FindVersion(path, "unreleased")
+	require.NoError(t, err)
+	assert.Equal(t, "Unreleased", entry.DisplayVersion())
+}

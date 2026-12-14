@@ -57,7 +57,7 @@ func TestEntryToJSON_NilVersion(t *testing.T) {
 
 	result := EntryToJSON(entry)
 
-	assert.Equal(t, "", result.Version)
+	assert.Equal(t, "Unreleased", result.Version)
 	assert.Equal(t, "January 1, 2025", result.Date)
 	assert.Nil(t, result.Sections)
 }
@@ -232,4 +232,9 @@ func TestFormatQueryOutput_InvalidFormat(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown format")
 	assert.Contains(t, err.Error(), "supported formats")
+}
+
+func TestEntryToJSON_LabelEntryUsesLabel(t *testing.T) {
+	entry := &ChangelogEntry{Label: "v0.9", Date: "2024-01-01", Sections: map[string][]git.ConventionalCommit{}}
+	assert.Equal(t, "v0.9", EntryToJSON(entry).Version)
 }
