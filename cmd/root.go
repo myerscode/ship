@@ -210,8 +210,6 @@ func initLogger() {
 		logLevel = logger.SilentLevel
 	case viper.GetBool("debug"):
 		logLevel = logger.DebugLevel
-	case viper.GetBool("verbose"):
-		logLevel = logger.InfoLevel
 	default:
 		logLevel = logger.InfoLevel
 	}

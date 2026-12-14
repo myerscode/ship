@@ -14,7 +14,6 @@ func TestLoggerAvailableWithoutInitialize(t *testing.T) {
 		Debug("test debug")
 		Info("test info")
 		Warn("test warn")
-		Error("test error")
 		Print("test print")
 		Success("test success")
 	})

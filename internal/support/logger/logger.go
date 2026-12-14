@@ -82,16 +82,6 @@ func Warn(msg any, keyvals ...any) {
 	logger.Warn(msg, keyvals...)
 }
 
-// Error logs an error message
-func Error(msg any, keyvals ...any) {
-	logger.Error(msg, keyvals...)
-}
-
-// Fatal logs a fatal message and exits
-func Fatal(msg any, keyvals ...any) {
-	logger.Fatal(msg, keyvals...)
-}
-
 // printOut is where Print writes; nil means the current os.Stdout. Replaceable in tests.
 var printOut io.Writer
 

@@ -23,8 +23,3 @@ func Value(value any) string {
 		return fmt.Sprintf("%v", v)
 	}
 }
-
-// ValuesEqual compares two values for equality using their string representation.
-func ValuesEqual(a, b any) bool {
-	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
-}
