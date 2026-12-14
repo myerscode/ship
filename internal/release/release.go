@@ -103,6 +103,10 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		if versionErr != nil && !(!opts.Bump.Force && noNewCommits(versionService, currentVersion)) {
 			return nil, versionErr
 		}
+		// Same check as a real release so CI previews fail the way the release would.
+		if err := gitSvc.ValidateClean(); err != nil {
+			return nil, err
+		}
 		return result, nil
 	}
 

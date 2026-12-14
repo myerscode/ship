@@ -54,3 +54,14 @@ func TestChangelogAcceptsAbsoluteOutputInsideRepo(t *testing.T) {
 	assert.NoError(t, err)
 	assert.FileExists(t, abs)
 }
+
+func TestBumpDryRunFailsOnUntrackedFiles(t *testing.T) {
+	taggedRepo(t)
+	commitFile(t, "c.txt", "feat: Arthur more")
+	gittest.WriteFile(t, "untracked.txt", "x", 0644)
+
+	_, err := runRoot(t, "bump", "--dry-run")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "uncommitted changes")
+}

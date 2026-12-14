@@ -310,3 +310,16 @@ func TestExecuteRelease_DryRunWithNoNewCommitsStillPreviews(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, result.NewVersion)
 }
+
+func TestExecuteRelease_DryRunFailsOnUntrackedFiles(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "Arthur.txt", "untracked", 0644)
+
+	opts := defaultOpts(".")
+	opts.DryRun = true
+
+	_, err := executeWithDefaults(opts)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "uncommitted changes")
+}
