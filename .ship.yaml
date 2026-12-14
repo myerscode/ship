@@ -4,8 +4,8 @@
 
 # Global Settings
 # debug: false              # Enable debug logging (shows all log levels)
-# silent: false             # Disable all logging output
-# verbose: false            # Enable verbose logging (info level and above)
+# silent: false             # Suppress log messages (previews and generated content still print)
+# verbose: false            # No-op; info-level logging is already the default (use debug for more)
 # dry-run: false            # Show what would happen without making changes
 # directory: "."            # Path to the git repository
 # auto-approve: false       # Automatically approve all prompts without asking for confirmation
@@ -26,7 +26,7 @@
 # # Git Commit Configuration
 # git-commit-user-name: "Ship Bot"           # Git commit author name
 # git-commit-user-email: "ship@localhost"   # Git commit author email
-# git-commit-message: "docs: update CHANGELOG.md"  # Git commit message (for changelog command)
+# git-commit-message: "docs: update CHANGELOG.md"  # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set, for the empty commit made by `release --release-commit` (default "<tag> release").
 
 # # GPG Signing
 # signing-key: ""            # GPG key ID, email identity or key file path; passed to git tag -u and git commit -S, so tags and commits are signed
@@ -59,4 +59,4 @@
 
 # Development workflow (always dry-run first):
 # dry-run: true
-# verbose: true
+# debug: true
