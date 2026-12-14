@@ -24,9 +24,11 @@ ship bump --push --auto-approve
 # Changelog only
 ship changelog --commit --auto-approve
 
-# Combined (same as release)
+# Both steps, but NOT the same as release
 ship bump --push --auto-approve && ship changelog --commit --auto-approve
 ```
+
+`bump` followed by `changelog --commit` is not equivalent to `release`. The tag is created (and pushed) first, so it points at the commit before the changelog commit, and the changelog commit is not tagged. `release` writes and commits the changelog first and then tags that commit (or a release commit). Use `release` unless you want the tag to stay on the code commit.
 
 ## Force Bumps
 
@@ -55,8 +57,17 @@ ship release
 ## Hotfix
 
 ```bash
-git checkout -b hotfix/security-fix main
-git commit -m "security: patch auth bypass"
+git checkout -b hotfix/auth-bypass main
+git commit -m "fix: patch auth bypass"
 ship release --push --auto-approve
-git checkout main && git merge hotfix/security-fix
+git checkout main && git merge hotfix/auth-bypass
 ```
+
+`security` is not in the default type mapping, so a `security:` commit has no changelog section (and `ship check` reports it as ignored). To use it, map it in `.ship.yaml`:
+
+```yaml
+changelog-types:
+  security: "Bug Fixes"
+```
+
+Commits whose type is not a bump type still produce a patch bump.
