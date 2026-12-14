@@ -1,0 +1,49 @@
+package git
+
+import (
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// run executes git in dir and fails the test on error.
+func run(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	full := append([]string{"-C", dir, "-c", "user.name=Rupert", "-c", "user.email=rupert@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)
+	out, err := exec.Command("git", full...).CombinedOutput()
+	require.NoError(t, err, string(out))
+	return string(out)
+}
+
+// newRepo creates a repository with one commit on main.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	run(t, dir, "init", "-q", "-b", "main")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: first")
+	return dir
+}
+
+func TestGetCurrentVersion_UnreachableTagsError(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "checkout", "-q", "--orphan", "gerald")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: orphan")
+
+	_, err := NewService(Config{Path: dir}).GetCurrentVersion()
+	assert.ErrorIs(t, err, ErrUnreachableTags)
+}
+
+func TestGetCurrentVersion_ShallowCloneError(t *testing.T) {
+	src := newRepo(t)
+	run(t, src, "commit", "-q", "--allow-empty", "-m", "fix: second")
+	dst := filepath.Join(t.TempDir(), "clone")
+	out, err := exec.Command("git", "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(src), dst).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	_, err = NewService(Config{Path: dst}).GetCurrentVersion()
+	assert.ErrorIs(t, err, ErrShallowClone)
+}
