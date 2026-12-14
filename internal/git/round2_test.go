@@ -70,3 +70,11 @@ func TestGetCommitsSinceTag_ControlCharsInBody(t *testing.T) {
 	require.Len(t, commits, 1)
 	assert.True(t, ParseConventionalCommit(commits[0]).Breaking)
 }
+
+func TestParseConventionalCommit_BreakingOnlyInFooter(t *testing.T) {
+	prose := Commit{Message: "fix: tiny", Body: "Rupert noted:\nBREAKING CHANGE: is a footer token.\n\nMore prose follows."}
+	assert.False(t, ParseConventionalCommit(prose).Breaking)
+
+	footer := Commit{Message: "fix: tiny", Body: "More prose.\n\nReviewed-by: Arthur\nBREAKING CHANGE: gone"}
+	assert.True(t, ParseConventionalCommit(footer).Breaking)
+}
