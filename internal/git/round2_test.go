@@ -47,3 +47,15 @@ func TestGetCurrentVersion_ShallowCloneError(t *testing.T) {
 	_, err = NewService(Config{Path: dst}).GetCurrentVersion()
 	assert.ErrorIs(t, err, ErrShallowClone)
 }
+
+func TestGitCmd_IgnoresRepositoryEnvironment(t *testing.T) {
+	released := newRepo(t)
+	run(t, released, "tag", "v1.0.0")
+	other := newRepo(t)
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+	t.Setenv("GIT_WORK_TREE", other)
+
+	v, err := NewService(Config{Path: released}).GetCurrentVersion()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.0", v.String())
+}
