@@ -94,6 +94,11 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor, bumpCfg.Patch)
 	logger.Debug("Determined bump type", "type", bumpType)
 
+	// Releasing the final of a pre-release (2.0.0-rc.1) is the patch step: 2.0.0, not 2.0.1.
+	if bumpType == version.BumpPatch && currentVersion.PreRelease != "" {
+		return &version.Version{Major: currentVersion.Major, Minor: currentVersion.Minor, Patch: currentVersion.Patch}, nil
+	}
+
 	return currentVersion.Bump(bumpType), nil
 }
 
