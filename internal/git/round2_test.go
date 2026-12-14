@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -102,4 +103,15 @@ func TestGetTagHistory_TagNameSharedWithBranch(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, infos, 1)
 	assert.Equal(t, "v1.0.0", infos[0].Tag)
+}
+
+func TestCreateTag_ErrorIncludesGitStderrOnce(t *testing.T) {
+	dir := newRepo(t)
+	svc := NewService(Config{Path: dir})
+	require.NoError(t, svc.CreateTag("v1.0.0", "Release"))
+
+	err := svc.CreateTag("v1.0.0", "Release")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already exists")
+	assert.Equal(t, 1, strings.Count(err.Error(), "failed to create tag"))
 }

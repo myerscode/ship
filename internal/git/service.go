@@ -66,7 +66,7 @@ func NewService(cfg Config) *Service {
 // ascending by semver precedence, and whether git listed any tag at all.
 func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, error) {
 	args := append([]string{"-C", s.config.Path, "tag", "-l"}, extraArgs...)
-	output, err := gitCmd(args...).Output()
+	output, err := runGit(gitCmd(args...))
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -100,8 +100,8 @@ func (s *Service) GetLatestTag() (*version.Version, error) {
 	versions, anyTags, err := s.listVersions("--merged", "HEAD")
 	if err != nil {
 		// A repository with no commits yet has no tags; anything else is a real failure.
-		headErr := gitCmd("-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD").Run()
-		repoErr := gitCmd("-C", s.config.Path, "rev-parse", "--git-dir").Run()
+		_, headErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD"))
+		_, repoErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--git-dir"))
 		if headErr != nil && repoErr == nil {
 			return nil, ErrNoTags
 		}
@@ -186,7 +186,7 @@ func (s *Service) GetCommitsBetweenVersions(from, to *version.Version) ([]Commit
 // GetCurrentBranch returns the current git branch
 func (s *Service) GetCurrentBranch() (string, error) {
 	cmd := gitCmd("-C", s.config.Path, "branch", "--show-current")
-	output, err := cmd.Output()
+	output, err := runGit(cmd)
 	if err != nil {
 		return "", fmt.Errorf("failed to get current branch: %w", err)
 	}
@@ -196,7 +196,7 @@ func (s *Service) GetCurrentBranch() (string, error) {
 // IsClean returns true if the repository has no uncommitted changes
 func (s *Service) IsClean() (bool, error) {
 	cmd := gitCmd("-C", s.config.Path, "status", "--porcelain")
-	output, err := cmd.Output()
+	output, err := runGit(cmd)
 	if err != nil {
 		return false, fmt.Errorf("failed to check repository status: %w", err)
 	}
@@ -206,7 +206,7 @@ func (s *Service) IsClean() (bool, error) {
 // GetTagCommitInfo returns commit information for a specific tag
 func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 	revCmd := gitCmd("-C", s.config.Path, "rev-list", "-n", "1", tagName)
-	revOut, revErr := revCmd.Output()
+	revOut, revErr := runGit(revCmd)
 	if revErr != nil {
 		return nil, fmt.Errorf("failed to resolve tag %s to commit: %w", tagName, revErr)
 	}
@@ -216,7 +216,7 @@ func (s *Service) GetTagCommitInfo(tagName string) (*Commit, error) {
 	}
 
 	infoCmd := gitCmd("-C", s.config.Path, "log", "-1", "--pretty=format:"+commitLogFormat, "--date=format:%d %B %Y at %H:%M:%S", commitHash)
-	infoOut, infoErr := infoCmd.Output()
+	infoOut, infoErr := runGit(infoCmd)
 	if infoErr != nil {
 		return nil, fmt.Errorf("failed to get commit info for tag %s (commit %s): %w", tagName, commitHash, infoErr)
 	}
@@ -239,7 +239,7 @@ func (s *Service) GetVersionTagCommitInfo(v *version.Version) (*Commit, error) {
 // AddFile adds a file to the git staging area
 func (s *Service) AddFile(filename string) error {
 	cmd := gitCmd("-C", s.config.Path, "add", "--", filename)
-	if err := cmd.Run(); err != nil {
+	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to add file %s: %w", filename, err)
 	}
 	return nil
@@ -256,7 +256,7 @@ func (s *Service) CreateTag(tagName, message string) error {
 		args = append(args, "-u", s.config.SigningKey)
 	}
 	cmd := gitCmd(args...)
-	if err := cmd.Run(); err != nil {
+	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
 	}
 	s.tagNames = nil
@@ -266,7 +266,7 @@ func (s *Service) CreateTag(tagName, message string) error {
 // PushTag pushes a tag to the remote repository
 func (s *Service) PushTag(tagName string) error {
 	cmd := gitCmd("-C", s.config.Path, "push", "origin", tagName)
-	if err := cmd.Run(); err != nil {
+	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
 	}
 	return nil
@@ -303,7 +303,7 @@ func (s *Service) GetCurrentVersion() (*version.Version, error) {
 // checkNoHiddenVersions errors when a missing reachable version tag could be an artefact of
 // a shallow clone or an unrelated branch rather than a repository that was never released.
 func (s *Service) checkNoHiddenVersions() error {
-	if out, err := gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository").Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
+	if out, err := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository")); err == nil && strings.TrimSpace(string(out)) == "true" {
 		return ErrShallowClone
 	}
 	if all, _, err := s.listVersions(); err == nil && len(all) > 0 {
@@ -340,7 +340,7 @@ const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%0
 // GetTagHistory retrieves tag information sorted by version (latest first),
 // using a single git invocation.
 func (s *Service) GetTagHistory() ([]TagInfo, error) {
-	output, err := gitCmd("-C", s.config.Path, "for-each-ref", "--format="+tagHistoryFormat, "refs/tags").Output()
+	output, err := runGit(gitCmd("-C", s.config.Path, "for-each-ref", "--format="+tagHistoryFormat, "refs/tags"))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
@@ -402,7 +402,7 @@ func (s *Service) Commit(filename, userName, userEmail, message string) error {
 		return fmt.Errorf("failed to add file to git: %w", err)
 	}
 	// `commit --only` fails when the file is identical to HEAD, so skip an empty commit.
-	err := gitCmd("-C", s.config.Path, "diff", "--cached", "--quiet", "--", filename).Run()
+	_, err := runGit(gitCmd("-C", s.config.Path, "diff", "--cached", "--quiet", "--", filename))
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
@@ -423,7 +423,7 @@ func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	if s.tagNames == nil {
-		output, err := gitCmd("-C", s.config.Path, "tag", "-l").Output()
+		output, err := runGit(gitCmd("-C", s.config.Path, "tag", "-l"))
 		if err != nil {
 			return "", fmt.Errorf("failed to get tags: %w", err)
 		}
@@ -448,7 +448,7 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 
 // parseCommitOutput runs a git log command and parses its output into commits.
 func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
-	output, err := cmd.Output()
+	output, err := runGit(cmd)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get commits: %w", err)
 	}
@@ -507,7 +507,7 @@ func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty
 	}
 
 	cmd := gitCmd(args...)
-	if err := cmd.Run(); err != nil {
+	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to commit: %w", err)
 	}
 	return nil

@@ -99,7 +99,7 @@ func runBump(cmd *cobra.Command, args []string) error {
 
 	logger.Debug("Creating tag", "tag", tagName)
 	if err := gitSvc.CreateVersionTag(newVersion); err != nil {
-		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
+		return err
 	}
 
 	logger.Success("Tag created successfully", "tag", tagName)
@@ -107,7 +107,7 @@ func runBump(cmd *cobra.Command, args []string) error {
 	if cfg.Push {
 		logger.Debug("Pushing tag to remote", "tag", tagName)
 		if err := gitSvc.PushVersionTag(newVersion); err != nil {
-			return fmt.Errorf("failed to push tag %s: %w", tagName, err)
+			return err
 		}
 		logger.Success("Tag pushed successfully", "tag", tagName)
 	}
