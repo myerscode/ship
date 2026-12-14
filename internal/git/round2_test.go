@@ -139,3 +139,11 @@ func TestGetNonMergeCommitsSinceVersion(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"fix: gerald", "fix: arthur"}, subjects)
 }
+
+func TestGetAllCommits_EmptyRepository(t *testing.T) {
+	dir := t.TempDir()
+	run(t, dir, "init", "-q")
+
+	_, err := NewService(Config{Path: dir}).GetAllCommits()
+	assert.ErrorIs(t, err, ErrNoCommits)
+}

@@ -27,6 +27,7 @@ const commitLogFormat = "%H%x00%s%x00%an%x00%ae%x00%ad%x00%b%x00"
 var (
 	ErrNoTags       = errors.New("no tags found")
 	ErrNoSemverTags = errors.New("no valid semantic version tags found")
+	ErrNoCommits    = errors.New("repository has no commits")
 
 	// ErrShallowClone and ErrUnreachableTags mean the latest version cannot be trusted, so
 	// falling back to 0.0.0 would release a wrong version.
@@ -460,10 +461,20 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
 }
 
+// hasNoCommits reports whether the path is a repository whose HEAD does not exist yet.
+func (s *Service) hasNoCommits() bool {
+	_, headErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD"))
+	_, repoErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--git-dir"))
+	return headErr != nil && repoErr == nil
+}
+
 // parseCommitOutput runs a git log command and parses its output into commits.
 func (s *Service) parseCommitOutput(cmd *exec.Cmd) ([]Commit, error) {
 	output, err := runGit(cmd)
 	if err != nil {
+		if s.hasNoCommits() {
+			return nil, ErrNoCommits
+		}
 		return nil, fmt.Errorf("failed to get commits: %w", err)
 	}
 	return parseCommitRecords(string(output)), nil
