@@ -113,3 +113,33 @@ func TestReformat_KeepsFencedHeadingsAsContent(t *testing.T) {
 	assert.Contains(t, out, "  - not a real entry")
 	assert.Equal(t, 1, strings.Count(out, "\n## ["), "the fenced heading is not an entry")
 }
+
+func TestReformatAndInsert_PreserveBOMAndCRLF(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(fixtureDir, "keepachangelog.md"))
+	require.NoError(t, err)
+	crlf := "\uFEFF" + strings.ReplaceAll(string(b), "\n", "\r\n")
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(path, []byte(crlf), 0o644))
+
+	assertWindowsEndings := func(t *testing.T, text string) {
+		t.Helper()
+		assert.True(t, strings.HasPrefix(text, "\uFEFF# Changelog"))
+		assert.Equal(t, strings.Count(text, "\n"), strings.Count(text, "\r\n"), "no bare LF")
+	}
+
+	out := reformatFixture(t, path)
+	assertWindowsEndings(t, out)
+
+	entry := changelog.ChangelogEntry{Version: version.New(1, 2, 0), Date: "2024-04-01"}
+	got, err := insertEntryIntoChangelog(crlf, entry, nil)
+	require.NoError(t, err)
+	assertWindowsEndings(t, got)
+	assert.Contains(t, got, "## [1.2.0] - 2024-04-01\r\n")
+}
+
+func TestInsertEntry_LFFileStaysLF(t *testing.T) {
+	entry := changelog.ChangelogEntry{Version: version.New(1, 2, 0), Date: "2024-04-01"}
+	got, err := insertEntryIntoChangelog("# Changelog\n\n## [1.0.0] - 2024-01-01\n", entry, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, got, "\r")
+}

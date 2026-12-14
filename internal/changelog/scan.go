@@ -72,3 +72,21 @@ func fenceMarker(text string) string {
 	}
 	return t[:n]
 }
+
+// ToEOL rewrites every line ending in text to eol ("\n" or "\r\n").
+func ToEOL(text, eol string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if eol == "\r\n" {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return text
+}
+
+// Restore re-applies the file's original BOM and line ending to rendered text.
+func (c *Changelog) Restore(text string) string {
+	text = ToEOL(text, c.EOL)
+	if c.BOM && !strings.HasPrefix(text, "\uFEFF") {
+		text = "\uFEFF" + text
+	}
+	return text
+}

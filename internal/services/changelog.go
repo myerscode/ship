@@ -222,7 +222,7 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 		return "", err
 	}
 
-	return result, nil
+	return parsed.Restore(result), nil
 }
 
 // insertEntryIntoChangelog renders only the new entry and splices it into the
@@ -250,7 +250,7 @@ func insertEntryIntoChangelog(existingContent string, newEntry changelog.Changel
 	if err != nil {
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
-	rendered = strings.TrimRight(rendered, "\n") + "\n\n"
+	rendered = changelog.ToEOL(strings.TrimRight(rendered, "\n")+"\n\n", parsed.EOL)
 
 	// The offset comes from the parser's own tokens, so a "## [x]" line inside a
 	// fenced code block is never mistaken for an entry.
@@ -259,7 +259,7 @@ func insertEntryIntoChangelog(existingContent string, newEntry changelog.Changel
 		return existingContent[:at] + rendered + existingContent[at:], nil
 	}
 	if strings.TrimSpace(existingContent) == "" {
-		return changelog.NewChangelogData("", nil).Header + rendered, nil
+		return parsed.Restore(changelog.NewChangelogData("", nil).Header) + rendered, nil
 	}
-	return strings.TrimRight(existingContent, "\n") + "\n\n" + rendered, nil
+	return strings.TrimRight(existingContent, "\r\n") + parsed.EOL + parsed.EOL + rendered, nil
 }
