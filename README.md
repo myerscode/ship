@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/ship-banner-dark.png">
+  <img alt="ship" src="art/ship-banner-light.png">
+</picture>
+
 # Ship CLI
 
 A CLI tool for automating software releases using [conventional commits](https://www.conventionalcommits.org/).
