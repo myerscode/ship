@@ -148,10 +148,14 @@ func parse(content string, warn bool) (*Changelog, error) {
 		cl.Entries = append(cl.Entries, *entry)
 		entry, section = nil, ""
 	}
-	// addTo appends a content line to dst, restoring blank lines that preceded it.
+	// addTo appends a content line to dst, restoring blank lines that preceded it
+	// except at the very start, so notes and bodies carry no leading blank padding
+	// (the template supplies it and a re-render stays byte-stable).
 	addTo := func(dst []string, text string) []string {
 		for ; pending > 0; pending-- {
-			dst = append(dst, "")
+			if len(dst) > 0 {
+				dst = append(dst, "")
+			}
 		}
 		return append(dst, text)
 	}
