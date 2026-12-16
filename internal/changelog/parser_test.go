@@ -571,3 +571,24 @@ func TestParse_VeryLongLineIsNotTruncated(t *testing.T) {
 	require.Len(t, parsed.Entries, 2)
 	assert.Equal(t, "Arthur "+long, parsed.Entries[0].Sections["Fixed"][0].Description)
 }
+
+func TestParse_NotesHaveNoBlankPadding(t *testing.T) {
+	cl, err := Parse("## [1.0.0] - 2024-01-01\n\nSome notes.\n\n### Added\n\n- thing\n")
+	require.NoError(t, err)
+	assert.Equal(t, "Some notes.", cl.Entries[0].Notes)
+}
+
+func TestRender_ReformatIsByteStable(t *testing.T) {
+	in := "# Log\n\n## [1.0.0] - 2024-01-01\n\nSome notes.\n\nMore.\n\n### Added\n\n- thing\n  \n  detail\n"
+	render := func(text string) string {
+		cl, err := Parse(text)
+		require.NoError(t, err)
+		out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries).WithFooter(cl.Footer))
+		require.NoError(t, err)
+		return out
+	}
+	first := render(in)
+	assert.Equal(t, first, render(first))
+	assert.Equal(t, first, render(render(first)))
+	assert.Equal(t, 1, strings.Count(first, "\n\nSome notes.\n\nMore.\n\n"))
+}
