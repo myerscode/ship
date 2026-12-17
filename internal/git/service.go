@@ -44,7 +44,7 @@ type Config struct {
 // Service provides all git operations.
 type Service struct {
 	config   Config
-	tagNames map[string]bool // cached `git tag -l`; reset when this service creates a tag
+	tagNames map[string]bool // cached tag names; reset when this service creates a tag
 }
 
 // validSigningKey matches hex key IDs, email-style identifiers, SSH key paths, `KEYID!`
@@ -64,17 +64,31 @@ func NewService(cfg Config) *Service {
 	return &Service{config: cfg}
 }
 
-// listVersions returns the semver tags reported by `git tag -l <extraArgs>` sorted
-// ascending by semver precedence, and whether git listed any tag at all.
-func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, error) {
-	args := append([]string{"-C", s.config.Path, "tag", "-l"}, extraArgs...)
-	output, err := runGit(gitCmd(args...))
+// listTagNames returns every tag name, one per line, via plumbing so user config such as
+// column.ui=always cannot change the layout the way it does for `git tag -l`.
+func (s *Service) listTagNames(extraArgs ...string) ([]string, error) {
+	args := append([]string{"-C", s.config.Path, "for-each-ref", "--format=%(refname:lstrip=2)"}, extraArgs...)
+	output, err := runGit(gitCmd(append(args, "refs/tags")...))
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to get tags: %w", err)
+		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
+	var names []string
+	for _, name := range strings.Split(string(output), "\n") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
 
-	tagStrings := strings.Split(strings.TrimSpace(string(output)), "\n")
-	if len(tagStrings) == 0 || tagStrings[0] == "" {
+// listVersions returns the semver tags (restricted by extraArgs, e.g. --merged HEAD)
+// sorted ascending by semver precedence, and whether git listed any tag at all.
+func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, error) {
+	tagStrings, err := s.listTagNames(extraArgs...)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(tagStrings) == 0 {
 		return []*version.Version{}, false, nil
 	}
 
@@ -406,15 +420,13 @@ func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	if s.tagNames == nil {
-		output, err := runGit(gitCmd("-C", s.config.Path, "tag", "-l"))
+		names, err := s.listTagNames()
 		if err != nil {
-			return "", fmt.Errorf("failed to get tags: %w", err)
+			return "", err
 		}
-		s.tagNames = make(map[string]bool)
-		for _, name := range strings.Split(string(output), "\n") {
-			if name = strings.TrimSpace(name); name != "" {
-				s.tagNames[name] = true
-			}
+		s.tagNames = make(map[string]bool, len(names))
+		for _, name := range names {
+			s.tagNames[name] = true
 		}
 	}
 
