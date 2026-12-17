@@ -23,6 +23,7 @@ jobs:
 
   verify-go-module:
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: Wait for Go proxy indexing
         run: sleep 60
@@ -43,8 +44,9 @@ jobs:
 
           while [ $attempt -le $max_attempts ]; do
             echo "Attempt $attempt/$max_attempts: Checking $module@$TAG..."
-            if go list -m "$module@$TAG" >/dev/null 2>&1; then
-              echo "Go module available at $module@$TAG"
+            # go install fails on a wrong module path, which go list -m does not.
+            if GOBIN="$(mktemp -d)" go install "$module@$TAG" >/dev/null 2>&1; then
+              echo "Go module installable at $module@$TAG"
               ok=true
               break
             fi
