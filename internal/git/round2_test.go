@@ -201,3 +201,32 @@ func TestGetTagHistory_TagOfAnnotatedTag(t *testing.T) {
 	assert.Equal(t, head[:8], infos[0].Hash)
 	assert.Equal(t, "Rupert", infos[0].Author)
 }
+
+// userGitConfig points git at a global config holding the given lines.
+func userGitConfig(t *testing.T, lines string) {
+	t.Helper()
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	require.NoError(t, os.WriteFile(cfg, []byte(lines), 0o600))
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
+func TestTagListing_IgnoresColumnConfig(t *testing.T) {
+	userGitConfig(t, "[column]\n\tui = always\n")
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "tag", "v1.1.0")
+	run(t, dir, "tag", "v1.2.0")
+
+	svc := NewService(Config{Path: dir})
+	latest, err := svc.GetLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.2.0", latest.String())
+
+	all, err := svc.GetAllTags()
+	require.NoError(t, err)
+	assert.Len(t, all, 3)
+
+	_, err = svc.resolveVersionTag(version.New(1, 1, 0))
+	assert.NoError(t, err)
+}
