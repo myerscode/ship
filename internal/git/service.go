@@ -23,6 +23,9 @@ const (
 // commitLogFormat is the git pretty-format string for parsing commits.
 const commitLogFormat = "%H%x00%s%x00%an%x00%ae%x00%ad%x00%b%x00"
 
+// logEncoding makes git re-encode messages to UTF-8 whatever i18n.logOutputEncoding says.
+const logEncoding = "--encoding=UTF-8"
+
 // Sentinel errors for a repository without usable version tags.
 var (
 	ErrNoTags       = errors.New("no tags found")
@@ -140,7 +143,7 @@ func (s *Service) GetAllTags() ([]*version.Version, error) {
 
 // GetAllCommits returns all commits in the repository.
 func (s *Service) GetAllCommits() ([]Commit, error) {
-	cmd := gitCmd("-C", s.config.Path, "log", "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", "--pretty=format:"+commitLogFormat, logEncoding, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -152,7 +155,7 @@ func (s *Service) GetCommitsSinceTag(tag string) ([]Commit, error) {
 	if tag == "" {
 		return s.GetAllCommits()
 	}
-	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag)+"..HEAD", "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag)+"..HEAD", "--pretty=format:"+commitLogFormat, logEncoding, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -182,7 +185,7 @@ func (s *Service) GetNonMergeCommitsSinceVersion(v *version.Version) ([]Commit, 
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-C", s.config.Path, "log", "--no-merges", "--pretty=format:" + commitLogFormat, "--date=short"}
+	args := []string{"-C", s.config.Path, "log", "--no-merges", "--pretty=format:" + commitLogFormat, logEncoding, "--date=short"}
 	if tag != "" {
 		args = append(args, tagRef(tag)+"..HEAD")
 	}
@@ -191,7 +194,7 @@ func (s *Service) GetNonMergeCommitsSinceVersion(v *version.Version) ([]Commit, 
 
 // GetCommitsUpToTag returns all commits up to the specified tag
 func (s *Service) GetCommitsUpToTag(tag string) ([]Commit, error) {
-	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag), "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(tag), "--pretty=format:"+commitLogFormat, logEncoding, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
@@ -206,7 +209,7 @@ func (s *Service) GetCommitsUpToVersion(v *version.Version) ([]Commit, error) {
 
 // GetCommitsBetweenTags returns commits between two tags (exclusive of fromTag, inclusive of toTag)
 func (s *Service) GetCommitsBetweenTags(fromTag, toTag string) ([]Commit, error) {
-	cmd := gitCmd("-C", s.config.Path, "log", tagRef(fromTag)+".."+tagRef(toTag), "--pretty=format:"+commitLogFormat, "--date=short")
+	cmd := gitCmd("-C", s.config.Path, "log", tagRef(fromTag)+".."+tagRef(toTag), "--pretty=format:"+commitLogFormat, logEncoding, "--date=short")
 	return s.parseCommitOutput(cmd)
 }
 
