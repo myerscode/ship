@@ -24,7 +24,8 @@ var repoEnvVars = map[string]bool{
 // gitCmd builds a git command that ignores repository-selecting environment variables and
 // prints untranslated messages, so output parsing does not depend on the user's locale.
 func gitCmd(args ...string) *exec.Cmd {
-	cmd := exec.Command("git", args...)
+	// log.showSignature would print signature checks into log output and corrupt parsing.
+	cmd := exec.Command("git", append([]string{"-c", "log.showSignature=false"}, args...)...)
 	env := os.Environ()
 	cmd.Env = make([]string, 0, len(env)+1)
 	for _, kv := range env {

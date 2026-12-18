@@ -232,3 +232,29 @@ func TestTagListing_IgnoresColumnConfig(t *testing.T) {
 	_, err = svc.resolveVersionTag(version.New(1, 1, 0))
 	assert.NoError(t, err)
 }
+
+func TestLog_IgnoresShowSignatureAndLogEncoding(t *testing.T) {
+	if _, err := exec.LookPath("ssh-keygen"); err != nil {
+		t.Skip("ssh-keygen not available")
+	}
+	keyDir := t.TempDir()
+	key := filepath.Join(keyDir, "id")
+	out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "rupert@example.com", "-f", key).CombinedOutput()
+	require.NoError(t, err, string(out))
+	pub, err := os.ReadFile(key + ".pub")
+	require.NoError(t, err)
+	signers := filepath.Join(keyDir, "allowed")
+	require.NoError(t, os.WriteFile(signers, []byte("rupert@example.com "+string(pub)), 0o600))
+	userGitConfig(t, "[log]\n\tshowSignature = true\n[i18n]\n\tlogOutputEncoding = ISO-8859-1\n"+
+		"[gpg]\n\tformat = ssh\n[gpg \"ssh\"]\n\tallowedSignersFile = "+filepath.ToSlash(signers)+"\n")
+
+	dir := newRepo(t)
+	run(t, dir, "-c", "user.signingkey="+key+".pub", "commit", "-q", "-S", "--allow-empty", "-m", "fix: Gerald café")
+
+	commits, err := NewService(Config{Path: dir}).GetAllCommits()
+	require.NoError(t, err)
+	require.Len(t, commits, 2)
+	assert.Equal(t, "fix: Gerald café", commits[0].Message)
+	assert.Len(t, commits[0].Hash, 40)
+	assert.Equal(t, "Rupert", commits[0].Author)
+}
