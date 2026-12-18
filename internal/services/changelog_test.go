@@ -227,7 +227,7 @@ All notable changes to this project will be documented in this file.
 
 {{range .Sections}}### {{.Name}}
 
-{{range .Commits}}- {{.Description}}
+{{range .Commits}}- {{.Description}} ({{.ShortHash}})
 {{end}}
 {{end}}{{end}}`),
 	)

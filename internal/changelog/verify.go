@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/myerscode/ship/internal/git"
 )
 
 var spaceRunRegex = regexp.MustCompile(`\s+`)
@@ -51,9 +53,17 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 		if in.DisplayVersion() != out.DisplayVersion() {
 			return fmt.Errorf("reformat would lose data: entry %d is %s, output has %s", i+1, in.DisplayVersion(), out.DisplayVersion())
 		}
+		if err := verifyEntryFields(in, out); err != nil {
+			return err
+		}
 		for name, commits := range in.Sections {
 			if got := len(out.Sections[name]); got != len(commits) {
 				return fmt.Errorf("reformat would lose data: section %q in %s has %d commits, output has %d", name, in.DisplayVersion(), len(commits), got)
+			}
+			for j, c := range commits {
+				if err := verifyCommitFields(in.DisplayVersion(), name, c, out.Sections[name][j]); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -70,6 +80,39 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 			return fmt.Errorf("reformat would lose data: line %q is missing from the output (a custom template may not render it)", l)
 		}
 		have[l]--
+	}
+	return nil
+}
+
+// verifyEntryFields checks the heading metadata survived the render.
+func verifyEntryFields(in, out ChangelogEntry) error {
+	for _, f := range []struct{ name, in, out string }{
+		{"date", in.Date, out.Date},
+		{"heading link", in.Link, out.Link},
+		{"heading suffix", in.Suffix, out.Suffix},
+	} {
+		if f.in != f.out {
+			return fmt.Errorf("reformat would lose data: %s of %s was %q, output has %q (is the template dropping it?)", f.name, in.DisplayVersion(), f.in, f.out)
+		}
+	}
+	return nil
+}
+
+// verifyCommitFields checks a commit's hash, scope and breaking flag survived the render.
+// A hash may be shortened by the render, so one must be a prefix of the other.
+func verifyCommitFields(ver, section string, in, out git.ConventionalCommit) error {
+	where := fmt.Sprintf("%q in %s / %s", in.Description, ver, section)
+	if in.Scope != out.Scope {
+		return fmt.Errorf("reformat would lose data: scope of %s was %q, output has %q", where, in.Scope, out.Scope)
+	}
+	if in.Breaking != out.Breaking {
+		return fmt.Errorf("reformat would lose data: breaking flag of %s would change", where)
+	}
+	if in.Hash != "" && out.Hash == "" && out.Description == in.Description+" ("+in.ShortHash()+")" {
+		return nil // a bare 7-char hash is not re-parsed as a hash but is still in the text
+	}
+	if !strings.HasPrefix(in.Hash, out.Hash) && !strings.HasPrefix(out.Hash, in.Hash) || (in.Hash != "") != (out.Hash != "") {
+		return fmt.Errorf("reformat would lose data: commit hash of %s was %q, output has %q (is the template dropping it?)", where, in.Hash, out.Hash)
 	}
 	return nil
 }
