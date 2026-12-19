@@ -360,6 +360,7 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		info TagInfo
 	}
 	byVersion := make(map[string]entry)
+	var reachable map[string]bool // loaded only when a version has two tag names
 	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		f := strings.Split(line, commitDelimiter)
 		if len(f) < 8 {
@@ -381,9 +382,14 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 			Hash:        Commit{Hash: hash}.ShortHash(),
 			Date:        f[7],
 		}
-		// When v1.0.0 and 1.0.0 both exist keep the unprefixed one.
-		if prev, ok := byVersion[v.String()]; ok && prev.info.Tag == v.String() {
-			continue
+		// When v1.0.0 and 1.0.0 both exist keep the reachable one, else the unprefixed one.
+		if prev, ok := byVersion[v.String()]; ok {
+			if reachable == nil {
+				reachable = s.reachableTags()
+			}
+			if !preferTag(info.Tag, prev.info.Tag, v.String(), reachable) {
+				continue
+			}
 		}
 		byVersion[v.String()] = entry{v: v, info: info}
 	}
@@ -403,6 +409,15 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		tagInfos[i] = e.info
 	}
 	return tagInfos, nil
+}
+
+// preferTag reports whether tag should replace current as the name for the version whose
+// unprefixed form is plain: reachable from HEAD wins, then the unprefixed name.
+func preferTag(tag, current, plain string, reachable map[string]bool) bool {
+	if reachable[tag] != reachable[current] {
+		return reachable[tag]
+	}
+	return tag == plain
 }
 
 // Commit stages and commits a file with the given user config.
@@ -445,13 +460,29 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 
 	tag := v.String()
 	vTag := "v" + tag
-	if s.tagNames[tag] {
+	switch {
+	case s.tagNames[tag] && s.tagNames[vTag]:
+		// Both forms exist: prefer the one HEAD can reach, since the other may sit on an unmerged branch.
+		if reachable := s.reachableTags(); !reachable[tag] && reachable[vTag] {
+			return vTag, nil
+		}
 		return tag, nil
-	}
-	if s.tagNames[vTag] {
+	case s.tagNames[tag]:
+		return tag, nil
+	case s.tagNames[vTag]:
 		return vTag, nil
 	}
 	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
+}
+
+// reachableTags returns the names of the tags that are ancestors of HEAD.
+func (s *Service) reachableTags() map[string]bool {
+	names, _ := s.listTagNames("--merged", "HEAD")
+	set := make(map[string]bool, len(names))
+	for _, n := range names {
+		set[n] = true
+	}
+	return set
 }
 
 // hasNoCommits reports whether the path is a repository whose HEAD does not exist yet.
