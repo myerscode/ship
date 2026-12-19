@@ -253,6 +253,10 @@ func (s *Service) CreateTag(tagName, message string) error {
 		return err
 	}
 
+	if err := s.checkTagFree(tagName); err != nil {
+		return err
+	}
+
 	args := []string{"-C", s.config.Path}
 	// Without an explicit identity a CI runner (user.useConfigOnly) fails after the changelog commit exists.
 	if s.config.UserName != "" {
@@ -270,6 +274,26 @@ func (s *Service) CreateTag(tagName, message string) error {
 		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
 	}
 	s.tagNames = nil
+	return nil
+}
+
+// checkTagFree refuses a version tag when either its v-prefixed or unprefixed form already
+// exists anywhere in the repository, including branches HEAD cannot reach.
+func (s *Service) checkTagFree(tagName string) error {
+	v, err := version.Parse(tagName)
+	if err != nil {
+		return nil // not a version tag: git itself rejects a duplicate name
+	}
+	names, err := s.listTagNames()
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		// An identical name is left to git, which reports it with its own message.
+		if name != tagName && (name == v.String() || name == v.StringWithPrefix()) {
+			return fmt.Errorf("cannot create tag %s: tag %s already exists for version %s", tagName, name, v.String())
+		}
+	}
 	return nil
 }
 
