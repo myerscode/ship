@@ -258,3 +258,15 @@ func TestLog_IgnoresShowSignatureAndLogEncoding(t *testing.T) {
 	assert.Len(t, commits[0].Hash, 40)
 	assert.Equal(t, "Rupert", commits[0].Author)
 }
+
+func TestCreateTag_UsesConfiguredIdentity(t *testing.T) {
+	userGitConfig(t, "[user]\n\tuseConfigOnly = true\n")
+	dir := newRepo(t)
+	// The test helper sets an identity per call; without one git must refuse.
+	svc := NewService(Config{Path: dir})
+	require.Error(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
+
+	svc = NewService(Config{Path: dir, UserName: "Arthur", UserEmail: "arthur@example.com"})
+	require.NoError(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
+	assert.Contains(t, run(t, dir, "cat-file", "-p", "refs/tags/v1.0.0"), "tagger Arthur <arthur@example.com>")
+}

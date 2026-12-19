@@ -69,9 +69,12 @@ func runBump(cmd *cobra.Command, args []string) error {
 
 	logger.Debug("Starting version bump analysis", "directory", cfg.Directory, "dry-run", cfg.DryRun)
 
+	commit := config.ResolveCommitConfig(cfg.Directory)
 	gitSvc := git.NewService(git.Config{
 		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
+		UserName:   commit.UserName,
+		UserEmail:  commit.UserEmail,
 	})
 	versionService := services.NewVersionService(gitSvc)
 

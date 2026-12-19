@@ -42,6 +42,8 @@ var (
 type Config struct {
 	Path       string
 	SigningKey string
+	UserName   string // tagger identity for annotated tags; empty uses git's own config
+	UserEmail  string
 }
 
 // Service provides all git operations.
@@ -251,7 +253,15 @@ func (s *Service) CreateTag(tagName, message string) error {
 		return err
 	}
 
-	args := []string{"-C", s.config.Path, "tag", "-a", tagName, "-m", message}
+	args := []string{"-C", s.config.Path}
+	// Without an explicit identity a CI runner (user.useConfigOnly) fails after the changelog commit exists.
+	if s.config.UserName != "" {
+		args = append(args, "-c", "user.name="+s.config.UserName)
+	}
+	if s.config.UserEmail != "" {
+		args = append(args, "-c", "user.email="+s.config.UserEmail)
+	}
+	args = append(args, "tag", "-a", tagName, "-m", message)
 	if s.config.SigningKey != "" {
 		args = append(args, "-u", s.config.SigningKey)
 	}
