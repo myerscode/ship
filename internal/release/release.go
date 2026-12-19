@@ -70,6 +70,8 @@ func NewDeps(opts ReleaseOptions) *Deps {
 	gitSvc := git.NewService(git.Config{
 		Path:       opts.Directory,
 		SigningKey: opts.Git.SigningKey,
+		UserName:   opts.Git.UserName,
+		UserEmail:  opts.Git.UserEmail,
 	})
 	return &Deps{
 		Git:              gitSvc,
