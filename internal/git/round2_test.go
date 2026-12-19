@@ -268,3 +268,24 @@ func TestCreateTag_UsesConfiguredIdentity(t *testing.T) {
 	require.NoError(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
 	assert.Contains(t, run(t, dir, "cat-file", "-p", "refs/tags/v1.0.0"), "tagger Arthur <arthur@example.com>")
 }
+
+func TestResolveVersionTag_PrefersReachableForm(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "checkout", "-q", "-b", "gerald")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "fix: elsewhere")
+	run(t, dir, "tag", "1.0.0")
+	run(t, dir, "checkout", "-q", "main")
+	want := strings.TrimSpace(run(t, dir, "rev-parse", "--short=8", "v1.0.0^{commit}"))
+
+	svc := NewService(Config{Path: dir})
+	tag, err := svc.resolveVersionTag(version.New(1, 0, 0))
+	require.NoError(t, err)
+	assert.Equal(t, "v1.0.0", tag)
+
+	history, err := svc.GetTagHistory()
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	assert.Equal(t, "v1.0.0", history[0].Tag)
+	assert.Equal(t, want, history[0].Hash)
+}
