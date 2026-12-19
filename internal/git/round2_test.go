@@ -291,3 +291,18 @@ func TestResolveVersionTag_PrefersReachableForm(t *testing.T) {
 	assert.Equal(t, "v1.0.0", history[0].Tag)
 	assert.Equal(t, want, history[0].Hash)
 }
+
+func TestCreateVersionTag_RefusesExistingOtherPrefix(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "checkout", "-q", "-b", "gerald")
+	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: elsewhere")
+	run(t, dir, "tag", "1.1.0")
+	run(t, dir, "checkout", "-q", "main")
+
+	svc := NewService(Config{Path: dir, UserName: "Arthur", UserEmail: "arthur@example.com"})
+	err := svc.CreateVersionTag(version.New(1, 1, 0))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "tag 1.1.0 already exists")
+
+	require.NoError(t, svc.CreateVersionTag(version.New(1, 2, 0)))
+}
