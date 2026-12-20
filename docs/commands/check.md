@@ -13,7 +13,7 @@ ship check [flags]
 
 ## How It Works
 
-Fetches all commits since the last semantic version tag and classifies each one into three categories. Merge commits are skipped. Git-generated `Revert "..."` and `Reapply "..."` commits are not violations: they are reported as ignored (`revert: git revert commit`). Types are matched case-insensitively (`Feat:` is the same as `feat:`).
+Fetches all commits since the last semantic version tag and classifies each one into three categories. Merge commits are skipped. Git-generated `Revert "..."` and `Reapply "..."` commits are not violations: they are reported as ignored (`revert: git revert commit`). The exemption applies only when the body contains git's `This reverts commit <hash>` line, so a hand-typed `Revert "..."` subject is checked like any other. Types are matched case-insensitively (`Feat:` is the same as `feat:`).
 
 Each commit is classified as:
 
