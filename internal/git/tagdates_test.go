@@ -110,6 +110,7 @@ func TestGetTagDates_BothPrefixesUsesTagReachableFromHead(t *testing.T) {
 
 	// Once both are reachable the unprefixed tag wins, as in resolveVersionTag.
 	git("merge", "-q", "--no-edit", "gerald")
+	svc = NewService(Config{Path: "."}) // reachability is cached per service
 	dates, err = svc.GetTagDates()
 	require.NoError(t, err)
 	assert.True(t, dates["1.0.0"].Equal(time.Date(2025, 6, 6, 10, 0, 0, 0, time.UTC)), "both reachable, got %s", dates["1.0.0"])
