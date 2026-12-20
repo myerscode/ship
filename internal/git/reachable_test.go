@@ -34,7 +34,7 @@ func TestGetReachableTags_SkipsTagsOnUnmergedBranches(t *testing.T) {
 
 func TestGetReachableTags_EmptyRepositoryHasNone(t *testing.T) {
 	dir := t.TempDir()
-	run(t, dir, "init", "-q", "-b", "main")
+	initMain(t, dir)
 	reachable, err := NewService(Config{Path: dir}).GetReachableTags()
 	require.NoError(t, err)
 	assert.Empty(t, reachable)

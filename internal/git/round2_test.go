@@ -25,11 +25,19 @@ func run(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
+// initMain creates an empty repository whose branch is main. `init -b` needs git 2.28 and ship
+// supports 2.15, so the branch is named with symbolic-ref instead.
+func initMain(t *testing.T, dir string) {
+	t.Helper()
+	run(t, dir, "init", "-q")
+	run(t, dir, "symbolic-ref", "HEAD", "refs/heads/main")
+}
+
 // newRepo creates a repository with one commit on main.
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	run(t, dir, "init", "-q", "-b", "main")
+	initMain(t, dir)
 	run(t, dir, "config", "commit.gpgsign", "false")
 	run(t, dir, "config", "tag.gpgsign", "false")
 	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: first")
@@ -231,13 +239,14 @@ func TestGetTagHistory_TagOfAnnotatedTag(t *testing.T) {
 	assert.Equal(t, "Rupert", infos[0].Author)
 }
 
-// userGitConfig points git at a global config holding the given lines.
+// userGitConfig gives git a global config holding the given lines, through a private HOME.
 func userGitConfig(t *testing.T, lines string) {
 	t.Helper()
-	cfg := filepath.Join(t.TempDir(), "gitconfig")
-	require.NoError(t, os.WriteFile(cfg, []byte(lines), 0o600))
-	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	home := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(lines), 0o600))
+	for _, k := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME"} {
+		t.Setenv(k, home)
+	}
 }
 
 func TestTagListing_IgnoresColumnConfig(t *testing.T) {
