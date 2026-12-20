@@ -141,6 +141,12 @@ func runEnv(cmd *cobra.Command, args []string) {
 	fmt.Println(headerStyle.Render("Ship Configuration Environment"))
 	fmt.Println()
 
+	if configErr != nil {
+		errStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+		fmt.Println(errStyle.Render("✗ Config file error (showing the values that could be read): ") + configErr.Error())
+		fmt.Println()
+	}
+
 	if len(loadedConfigFiles) > 0 {
 		successStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
 		fmt.Print(successStyle.Render("✓ Config file detected: "))
