@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/myerscode/ship/internal/changelog"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -113,15 +115,21 @@ func TestFindLatest_NoVersionedEntries(t *testing.T) {
 	assert.Contains(t, err.Error(), "no versioned entries found")
 }
 
+// headings lists the heading text of each entry, in order.
+func headings(entries []changelog.ChangelogEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.DisplayVersion())
+	}
+	return out
+}
+
 func TestFindRange_InclusiveBounds(t *testing.T) {
 	path, cs := setupTestChangelog(t)
 
 	entries, err := cs.FindRange(path, "1.0.0", "3.0.0")
 	require.NoError(t, err)
-	require.Len(t, entries, 3)
-	assert.Equal(t, "3.0.0", entries[0].Version.String())
-	assert.Equal(t, "2.0.0", entries[1].Version.String())
-	assert.Equal(t, "1.0.0", entries[2].Version.String())
+	assert.Equal(t, []string{"3.0.0", "2.0.0", "1.0.0"}, headings(entries))
 }
 
 func TestFindRange_SubsetRange(t *testing.T) {
@@ -129,9 +137,7 @@ func TestFindRange_SubsetRange(t *testing.T) {
 
 	entries, err := cs.FindRange(path, "2.0.0", "3.0.0")
 	require.NoError(t, err)
-	require.Len(t, entries, 2)
-	assert.Equal(t, "3.0.0", entries[0].Version.String())
-	assert.Equal(t, "2.0.0", entries[1].Version.String())
+	assert.Equal(t, []string{"3.0.0", "2.0.0"}, headings(entries))
 }
 
 func TestFindRange_SingleVersion(t *testing.T) {
@@ -139,8 +145,32 @@ func TestFindRange_SingleVersion(t *testing.T) {
 
 	entries, err := cs.FindRange(path, "2.0.0", "2.0.0")
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
-	assert.Equal(t, "2.0.0", entries[0].Version.String())
+	assert.Equal(t, []string{"2.0.0"}, headings(entries))
+}
+
+func TestFindRange_KeepsLabelAndUnreleasedBounds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	content := "# Changelog\n\n## [Unreleased]\n\n- Rupert\n\n## [1.1.0] - 2024-02-01\n\n- Gerald\n\n## [1.0.0] - 2024-01-01\n\n- Arthur\n\n## [v0.9-legacy]\n\n- Rupert\n"
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+	cs := &ChangelogService{}
+
+	entries, err := cs.FindRange(path, "1.0.0", "Unreleased")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Unreleased", "1.1.0", "1.0.0"}, headings(entries))
+
+	entries, err = cs.FindRange(path, "v0.9-legacy", "1.1.0")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"1.1.0", "1.0.0", "v0.9-legacy"}, headings(entries))
+}
+
+func TestFindRange_NewestFirstWhenFileIsOldestFirst(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	content := "# Changelog\n\n## [1.0.0] - 2024-01-01\n\n- Rupert\n\n## [1.5.0] - 2024-02-01\n\n- Gerald\n\n## [2.0.0] - 2024-03-01\n\n- Arthur\n"
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+
+	entries, err := (&ChangelogService{}).FindRange(path, "1.0.0", "2.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2.0.0", "1.5.0", "1.0.0"}, headings(entries))
 }
 
 func TestFindRange_NotFound(t *testing.T) {
