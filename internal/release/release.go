@@ -175,7 +175,6 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		if rerr := gitSvc.RestoreFile(opts.Changelog.Output); rerr != nil {
 			return nil, fmt.Errorf("%w\n%s was written but could not be restored (%v); restore it by hand before retrying", err, opts.Changelog.Output, rerr)
 		}
-		result.ChangelogUpdated = false
 		return nil, fmt.Errorf("%w\n%s was restored to its pre-release state; fix the problem and run the release again", err, opts.Changelog.Output)
 	}
 
