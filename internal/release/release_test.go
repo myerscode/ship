@@ -395,3 +395,11 @@ func TestExecuteRelease_FailedCommitRestoresChangelog(t *testing.T) {
 		}
 	}
 }
+
+func TestRecoveryHints(t *testing.T) {
+	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1'", tagHint("v1.0.1", ""))
+	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1' -u ABCD1234", tagHint("v1.0.1", "ABCD1234"))
+	assert.Equal(t, `git commit --allow-empty -m 'Rupert'\''s $release'`, commitHint("Rupert's $release", ""))
+	assert.Equal(t, "git -c user.signingkey=ABCD1234 commit --allow-empty -S -m v1.0.1_release", commitHint("v1.0.1_release", "ABCD1234"))
+	assert.NotContains(t, tagHint("v1.0.1", ""), "&&")
+}
