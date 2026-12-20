@@ -155,6 +155,9 @@ func runEnv(cmd *cobra.Command, args []string) {
 		home, _ := os.UserHomeDir()
 		fmt.Printf("    - %s\n", filepath.Join(home, configFileName))
 		fmt.Println("    - " + filepath.Join(".", configFileName))
+		if p := directoryProjectConfig(requestedDirectory()); p != "" {
+			fmt.Println("    - " + p)
+		}
 	}
 	fmt.Println()
 

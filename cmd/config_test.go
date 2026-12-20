@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -153,4 +154,58 @@ func TestValidBooleanEnvIsAccepted(t *testing.T) {
 	_, err := runRoot(t, "env")
 
 	assert.NoError(t, err)
+}
+
+func writeShipYaml(t *testing.T, dir, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".ship.yaml"), []byte(content), 0o600))
+}
+
+func TestInitConfig_DirectoryProjectBetweenHomeAndCwd(t *testing.T) {
+	home, cwd := isolateHome(t)
+	repo := t.TempDir()
+	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
+	writeShipYaml(t, home, "changelog-header: home\nrepository-url: https://home.example/Arthur\nchangelog-date-format: home\n")
+	writeShipYaml(t, repo, "repository-url: https://repo.example/Rupert\nchangelog-date-format: repo\n")
+	writeShipYaml(t, cwd, "changelog-date-format: cwd\n")
+	t.Setenv("SHIP_DIRECTORY", repo)
+
+	initConfig()
+
+	require.NoError(t, configErr)
+	assert.Equal(t, "home", viper.GetString("changelog-header"))
+	assert.Equal(t, "https://repo.example/Rupert", viper.GetString("repository-url"))
+	assert.Equal(t, "cwd", viper.GetString("changelog-date-format"))
+	assert.Len(t, loadedConfigFiles, 3)
+}
+
+func TestInitConfig_DirectoryFlagFindsRepoTopLevelFromSubdirectory(t *testing.T) {
+	isolateHome(t)
+	repo := t.TempDir()
+	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
+	sub := filepath.Join(repo, "Gerald")
+	require.NoError(t, os.Mkdir(sub, 0o750))
+	writeShipYaml(t, repo, "repository-url: https://repo.example/Gerald\n")
+
+	flag := rootCmd.PersistentFlags().Lookup("directory")
+	require.NoError(t, rootCmd.PersistentFlags().Set("directory", sub))
+	t.Cleanup(func() { _ = flag.Value.Set(flag.DefValue); flag.Changed = false })
+
+	initConfig()
+
+	assert.Equal(t, "https://repo.example/Gerald", viper.GetString("repository-url"))
+}
+
+func TestInitWritesWhereDirectoryDiscoveryLooks(t *testing.T) {
+	isolateHome(t)
+	repo := t.TempDir()
+	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
+	sub := filepath.Join(repo, "Arthur")
+	require.NoError(t, os.Mkdir(sub, 0o750))
+
+	_, err := runRoot(t, "init", "--minimal", "--directory", sub)
+
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(repo, ".ship.yaml"))
+	assert.NoFileExists(t, filepath.Join(sub, ".ship.yaml"))
 }
