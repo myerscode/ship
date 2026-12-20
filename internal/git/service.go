@@ -552,8 +552,8 @@ type TagInfo struct {
 }
 
 // tagHistoryFormat lists, per tag, the name, own and dereferenced object ids, the tagged
-// commit's author, and the creation date. The *-prefixed fields are only set for annotated tags.
-const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:iso-strict)%00%(creatordate:unix)"
+// commit's author, and the creation date (plus the tagged commit's date, for an annotated tag without a tagger line). The *-prefixed fields are only set for annotated tags.
+const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:iso-strict)%00%(creatordate:unix)%00%(*committerdate:iso-strict)"
 
 // formatTagDate renders git's strict ISO date in the tagger's own zone with English month names,
 // whatever LC_TIME says. An unreadable date is returned as git gave it.
@@ -598,12 +598,16 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to get tags: unreadable date %q for tag %s: %w", f[8], f[0], err)
 		}
+		date := f[7]
+		if date == "" && len(f) > 9 {
+			date = f[9] // an annotated tag without a tagger line: the commit date, as the changelog does
+		}
 		info := TagInfo{
 			Tag:         f[0],
 			Author:      author,
 			AuthorEmail: strings.Trim(email, "<>"),
 			Hash:        Commit{Hash: hash}.ShortHash(),
-			Date:        formatTagDate(f[7]),
+			Date:        formatTagDate(date),
 		}
 		// When v1.0.0 and 1.0.0 both exist keep the reachable one, else the unprefixed one.
 		if prev, ok := byVersion[v.String()]; ok {
