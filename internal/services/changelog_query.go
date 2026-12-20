@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/myerscode/ship/internal/changelog"
@@ -53,9 +54,11 @@ func (cs *ChangelogService) FindLatest(path string) (*changelog.ChangelogEntry, 
 	return latest, nil
 }
 
-// FindRange reads and parses the changelog at path, then returns the versioned entries from `to`
-// down to `from` (inclusive). Entries are ordered newest-first in the changelog, so `to` is the
-// newer version (appears first) and `from` the older one. Both bounds must exist and be in that order.
+// FindRange reads and parses the changelog at path, then returns the entries from `to` down to
+// `from` (inclusive), newest first by semantic version even when the file keeps them oldest
+// first. A bound may be a label or Unreleased and is kept; unversioned entries between the
+// bounds are not. Both bounds must exist and be in order (a version range is judged by
+// version, any other by position in the file).
 func (cs *ChangelogService) FindRange(path string, fromStr string, toStr string) ([]changelog.ChangelogEntry, error) {
 	parsed, err := cs.parseFile(path)
 	if err != nil {
@@ -93,12 +96,31 @@ func (cs *ChangelogService) FindRange(path string, fromStr string, toStr string)
 		return nil, fmt.Errorf("range %s..%s is reversed: %s is older than %s", fromStr, toStr, toStr, fromStr)
 	}
 
+	lo, hi := min(toIdx, fromIdx), max(toIdx, fromIdx)
 	var result []changelog.ChangelogEntry
-	for _, e := range parsed.Entries[min(toIdx, fromIdx) : max(toIdx, fromIdx)+1] {
-		if e.Version != nil {
+	for i := lo; i <= hi; i++ {
+		// Versioned entries in between are listed; labels and Unreleased only when named as a bound.
+		if e := parsed.Entries[i]; e.Version != nil || i == fromIdx || i == toIdx {
 			result = append(result, e)
 		}
 	}
+	// Newest first whatever order the file keeps: Unreleased, then versions by
+	// precedence, then labels (they have no version to compare, so file order).
+	rank := func(e changelog.ChangelogEntry) int {
+		switch {
+		case e.Version != nil:
+			return 1
+		case e.Label == "":
+			return 0
+		}
+		return 2
+	}
+	sort.SliceStable(result, func(i, j int) bool {
+		if ri, rj := rank(result[i]), rank(result[j]); ri != rj || ri != 1 {
+			return ri < rj
+		}
+		return result[i].Version.IsGreaterThan(result[j].Version)
+	})
 	if len(result) == 0 {
 		return nil, fmt.Errorf("no entries found between %s and %s", fromStr, toStr)
 	}
