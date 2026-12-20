@@ -535,3 +535,46 @@ func TestGenerateForAllTags_DatesUseLocalTimeZone(t *testing.T) {
 	require.Len(t, entries, 1)
 	assert.Equal(t, "2021-03-05", entries[0].Date, "20:00Z is already the next day at +14:00")
 }
+
+func descriptionsOf(e ChangelogEntry) []string {
+	var out []string
+	for _, commits := range e.Sections {
+		for _, c := range commits {
+			out = append(out, c.Description)
+		}
+	}
+	return out
+}
+
+func TestGenerate_StableMeasuredFromPreviousStableTag(t *testing.T) {
+	gen := newTestGenerator(t)
+	for i, step := range []struct{ msg, tag string }{
+		{"feat: Rupert one", "v1.0.0"},
+		{"feat: Gerald beta work", "v1.1.0-beta.1"},
+		{"fix: Arthur final fix", "v1.1.0"},
+	} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, step.msg, 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, step.msg)
+		gittest.Tag(t, step.tag)
+	}
+	gittest.WriteFile(t, "later.txt", "x", 0644)
+	gittest.StageFile(t, "later.txt")
+	gittest.Commit(t, "feat: Rupert later")
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 3)
+	assert.Equal(t, "1.1.0", entries[0].Version.String())
+	assert.ElementsMatch(t, []string{"Gerald beta work", "Arthur final fix"}, descriptionsOf(entries[0]))
+	assert.Equal(t, []string{"Gerald beta work"}, descriptionsOf(entries[1]), "a pre-release is measured from the previous tag of any kind")
+
+	latest, err := gen.GenerateForLatestTag()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"Gerald beta work", "Arthur final fix"}, descriptionsOf(*latest))
+
+	upcoming, err := gen.GenerateForUpcomingVersion(version.New(1, 2, 0))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Rupert later"}, descriptionsOf(*upcoming))
+}
