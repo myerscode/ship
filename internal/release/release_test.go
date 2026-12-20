@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"text/template"
@@ -357,4 +358,40 @@ func currentBranch(t *testing.T) string {
 	out, err := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD").Output()
 	require.NoError(t, err)
 	return strings.TrimSpace(string(out))
+}
+
+func TestExecuteRelease_FailedCommitRestoresChangelog(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell hooks are not portable to Windows")
+	}
+	for _, tracked := range []bool{true, false} {
+		gittest.InitRepository(t)
+		gittest.WriteFile(t, "a.txt", "a", 0644)
+		gittest.StageFile(t, "a.txt")
+		if tracked {
+			gittest.WriteFile(t, "CHANGELOG.md", "# Changelog\n", 0644)
+			gittest.StageFile(t, "CHANGELOG.md")
+		}
+		gittest.Commit(t, "feat: Arthur initial")
+		gittest.Tag(t, "v1.0.0")
+
+		hook := filepath.Join(".git", "hooks", "pre-commit")
+		require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0755))
+
+		_, err := executeWithDefaults(defaultOpts("."))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "restored")
+
+		out, err := exec.Command("git", "status", "--porcelain").Output()
+		require.NoError(t, err)
+		assert.Empty(t, strings.TrimSpace(string(out)))
+		assert.NotContains(t, gittest.Tags(t), "v1.0.1")
+		if tracked {
+			content, err := os.ReadFile("CHANGELOG.md")
+			require.NoError(t, err)
+			assert.Equal(t, "# Changelog\n", string(content))
+		} else {
+			assert.NoFileExists(t, "CHANGELOG.md")
+		}
+	}
 }
