@@ -506,3 +506,18 @@ func TestDateFormatFunc_TriesConfiguredLayoutFirst(t *testing.T) {
 	fn := templateFuncMap()["dateFormat"].(func(string, string) string)
 	assert.Equal(t, "2024-03-15", fn("2006-01-02", "15/03/2024"))
 }
+
+func TestRender_ClosesUnclosedFenceInBody(t *testing.T) {
+	e := ChangelogEntry{
+		Version: version.New(1, 0, 0),
+		Sections: map[string][]git.ConventionalCommit{
+			"Added": {{Description: "Rupert thing", Body: "Example:\n```sh\nship x"}},
+		},
+	}
+	out, err := Render(DefaultTemplate(), NewChangelogData("", []ChangelogEntry{e, {Version: version.New(0, 9, 0), Sections: map[string][]git.ConventionalCommit{}}}))
+	require.NoError(t, err)
+	cl, err := ParseQuiet(out)
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 2)
+	assert.Equal(t, "0.9.0", cl.Entries[1].DisplayVersion())
+}

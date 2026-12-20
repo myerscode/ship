@@ -218,3 +218,28 @@ func TestExecuteOperation_UpdateAddsEveryMissingTag(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
 }
+
+func TestInsertEntry_UnclosedFenceInBodyKeepsOlderEntries(t *testing.T) {
+	existing := "# Changelog\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
+	entry := changelog.ChangelogEntry{
+		Version: version.New(1, 1, 0), Date: "2024-02-01",
+		Sections: map[string][]git.ConventionalCommit{
+			"Added": {{Description: "Gerald", Body: "Example:\n```sh\nship x"}},
+		},
+	}
+	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	require.NoError(t, err)
+	parsed, err := changelog.ParseQuiet(got)
+	require.NoError(t, err)
+	require.Len(t, parsed.Entries, 2)
+	assert.Equal(t, "1.0.0", parsed.Entries[1].DisplayVersion())
+}
+
+func TestVerifyMerged_RefusesWhenAnEntryDisappears(t *testing.T) {
+	before, err := changelog.ParseQuiet("## [1.0.0]\n\n## [0.9.0]\n")
+	require.NoError(t, err)
+	added := []changelog.ChangelogEntry{{Version: version.New(1, 1, 0)}}
+	err = verifyMerged(before, "## [1.1.0]\n\n```\n## [1.0.0]\n\n## [0.9.0]\n", added)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no longer be readable")
+}

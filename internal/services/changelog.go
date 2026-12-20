@@ -319,6 +319,40 @@ func insertEntriesIntoChangelog(existingContent string, newEntries []changelog.C
 	if strings.TrimSpace(existingContent) == "" {
 		return parsed.Restore(changelog.NewChangelogData("", nil).Header) + rendered, nil
 	}
+	merged := spliceEntries(parsed, existingContent, rendered)
+	if err := verifyMerged(parsed, merged, newEntries); err != nil {
+		return "", err
+	}
+	return merged, nil
+}
+
+// verifyMerged re-parses the merged file and requires every entry it had before
+// plus every new one to be found, so a splice can never hide older versions.
+func verifyMerged(before *changelog.Changelog, merged string, added []changelog.ChangelogEntry) error {
+	after, err := changelog.ParseQuiet(merged)
+	if err != nil {
+		return fmt.Errorf("refusing to write: the updated changelog cannot be read back: %w", err)
+	}
+	want := map[string]int{}
+	for _, e := range before.Entries {
+		want[e.DisplayVersion()]++
+	}
+	for _, e := range added {
+		want[e.DisplayVersion()]++
+	}
+	for _, e := range after.Entries {
+		want[e.DisplayVersion()]--
+	}
+	for v, n := range want {
+		if n > 0 {
+			return fmt.Errorf("refusing to write: entry %s would no longer be readable in the updated changelog", v)
+		}
+	}
+	return nil
+}
+
+// spliceEntries inserts rendered at the insertion point of the existing content.
+func spliceEntries(parsed *changelog.Changelog, existingContent, rendered string) string {
 
 	at := insertionOffset(parsed, existingContent)
 	before, after := existingContent[:at], existingContent[at:]
@@ -332,7 +366,7 @@ func insertEntriesIntoChangelog(existingContent string, newEntries []changelog.C
 			before += strings.Repeat(parsed.EOL, missing)
 		}
 	}
-	return before + rendered + after, nil
+	return before + rendered + after
 }
 
 // insertionOffset is where new entries go: just above the newest released
