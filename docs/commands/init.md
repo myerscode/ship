@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Creates a `.ship.yaml` configuration file in the current directory, or in `--directory` if given.
+Creates a `.ship.yaml` configuration file in the current directory. With `--directory`, it is written at the top level of that git repository.
 
 ```bash
 ship init [flags]
