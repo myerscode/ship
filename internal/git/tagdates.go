@@ -22,6 +22,7 @@ func forEachTagRef(path, pattern string) (string, error) {
 }
 
 // parseTagDates parses forEachTagRef output, skipping lines whose date does not parse.
+// Dates are returned in the local time zone so entries read the same as an upcoming one.
 func parseTagDates(out string) []tagDate {
 	var res []tagDate
 	for _, l := range strings.Split(out, "\n") {
@@ -33,7 +34,7 @@ func parseTagDates(out string) []tagDate {
 		if err != nil {
 			continue
 		}
-		res = append(res, tagDate{name: name, date: t})
+		res = append(res, tagDate{name: name, date: t.In(time.Local)})
 	}
 	return res
 }
