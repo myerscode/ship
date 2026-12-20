@@ -13,25 +13,22 @@ var spaceRunRegex = regexp.MustCompile(`\s+`)
 // colonScopeNormRegex finds a "**scope:**" prefix, which a render writes as "**scope**:".
 var colonScopeNormRegex = regexp.MustCompile(`^(- )?\*\*([^*:]+):\*\*\s*`)
 
-// shortHashRegex matches a trailing bare 7 or 8 character hash, which a render without
-// repository-url writes for a hash that was a link in the input.
-var shortHashRegex = regexp.MustCompile(`\s*\([a-f0-9]{7,8}\)\s*$`)
-
 // contentLine is one normalised content line with its 1-based line number in the source.
 type contentLine struct {
 	text string
 	no   int
 }
 
-// normalise ignores indentation, list-marker style and the trailing commit
-// reference, so a faithful re-render of the same content yields the same line.
+// normalise ignores indentation, list-marker style and the trailing linked
+// commit reference (compared as fields), so a faithful re-render of the same
+// content yields the same line.
 func normalise(text string) string {
 	text = strings.TrimSpace(text)
 	if bulletRegex.MatchString(text) {
 		text = "- " + text[2:]
 	}
 	text = colonScopeNormRegex.ReplaceAllString(text, "$1**$2**: ")
-	text = strings.TrimSpace(shortHashRegex.ReplaceAllString(hashLinkRegex.ReplaceAllString(text, ""), ""))
+	text = strings.TrimSpace(hashLinkRegex.ReplaceAllString(text, ""))
 	return spaceRunRegex.ReplaceAllString(text, " ")
 }
 
@@ -304,35 +301,43 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 	return nil
 }
 
+// lossMessage words a mismatch: an empty output means the template dropped the
+// value, anything else means it came out in a different form.
+func lossMessage(what, where, in, out string) error {
+	hint := "the template may be writing it in a different format"
+	if out == "" {
+		hint = "is the template dropping it?"
+	}
+	return fmt.Errorf("reformat would lose data: %s of %s was %q, output has %q (%s)", what, where, in, out, hint)
+}
+
 // verifyEntryFields checks the heading metadata survived the render.
 func verifyEntryFields(in, out ChangelogEntry) error {
 	for _, f := range []struct{ name, in, out string }{
 		{"date", in.Date, out.Date},
 		{"heading link", in.Link, out.Link},
+		{"heading reference", in.Ref, out.Ref},
 		{"heading suffix", in.Suffix, out.Suffix},
 	} {
 		if f.in != f.out {
-			return fmt.Errorf("reformat would lose data: %s of %s was %q, output has %q (is the template dropping it?)", f.name, in.DisplayVersion(), f.in, f.out)
+			return lossMessage(f.name, in.DisplayVersion(), f.in, f.out)
 		}
 	}
 	return nil
 }
 
-// verifyCommitFields checks a commit's hash, scope and breaking flag survived the render.
-// A hash may be shortened by the render, so one must be a prefix of the other.
+// verifyCommitFields checks a commit's description, scope, hash and link survived the render.
 func verifyCommitFields(ver, section string, in, out git.ConventionalCommit) error {
 	where := fmt.Sprintf("%q in %s / %s", in.Description, ver, section)
-	if in.Scope != out.Scope {
-		return fmt.Errorf("reformat would lose data: scope of %s was %q, output has %q", where, in.Scope, out.Scope)
-	}
-	if in.Breaking != out.Breaking {
-		return fmt.Errorf("reformat would lose data: breaking flag of %s would change", where)
-	}
-	if in.Hash != "" && out.Hash == "" && out.Description == in.Description+" ("+in.ShortHash()+")" {
-		return nil // a bare 7-char hash is not re-parsed as a hash but is still in the text
-	}
-	if !strings.HasPrefix(in.Hash, out.Hash) && !strings.HasPrefix(out.Hash, in.Hash) || (in.Hash != "") != (out.Hash != "") {
-		return fmt.Errorf("reformat would lose data: commit hash of %s was %q, output has %q (is the template dropping it?)", where, in.Hash, out.Hash)
+	for _, f := range []struct{ name, in, out string }{
+		{"description", in.Description, out.Description},
+		{"scope", in.Scope, out.Scope},
+		{"commit hash", in.Hash, out.Hash},
+		{"commit link", in.Link, out.Link},
+	} {
+		if f.in != f.out {
+			return lossMessage(f.name, where, f.in, f.out)
+		}
 	}
 	return nil
 }
