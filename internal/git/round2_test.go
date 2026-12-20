@@ -510,3 +510,22 @@ func TestGetCurrentVersion_UnbornBranchWithTags(t *testing.T) {
 
 	assert.ErrorIs(t, err, ErrUnbornHead)
 }
+
+func TestGetCommits_TrackedFileNamedLikeATagRef(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "refs", "tags"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "refs", "tags", "v1.0.0"), []byte("Rupert\n"), 0o600))
+	run(t, dir, "add", ".")
+	run(t, dir, "commit", "-q", "-m", "fix: Gerald adds a confusing file")
+	svc := NewService(Config{Path: dir})
+
+	since, err := svc.GetCommitsSinceTag("v1.0.0")
+	require.NoError(t, err)
+	require.NotEmpty(t, since)
+	assert.Equal(t, "fix: Gerald adds a confusing file", since[0].Message)
+
+	upTo, err := svc.GetCommitsUpToTag("v1.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "feat: first", upTo[0].Message)
+}
