@@ -56,7 +56,10 @@ func (s *Service) GetTagDates() (map[string]time.Time, error) {
 		switch {
 		case hasPlain && hasPrefixed:
 			if reachable == nil {
-				reachable = s.reachableTags()
+				var err error
+				if reachable, err = s.reachableTags(); err != nil {
+					return nil, err
+				}
 			}
 			if !reachable[key] && reachable["v"+key] {
 				dates[key] = prefixed
