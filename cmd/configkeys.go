@@ -26,7 +26,9 @@ func knownConfigKeys() map[string]bool {
 	}
 	_, flags := collectOptions()
 	for key := range flags {
-		known[key] = true
+		if !cliOnlyFlags[key] {
+			known[key] = true
+		}
 	}
 	return known
 }
