@@ -209,12 +209,17 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	return &entry, nil
 }
 
-// isShipReleaseCommit reports whether the subject is one of ship's own default
-// release commits ("chore: update changelog for v1.2.3" or "v1.2.3 release").
+// isShipReleaseCommit reports whether the subject is one of ship's own release
+// commits: "chore: update changelog for v1.2.3", "v1.2.3 release", or the
+// changelog commit message (git-commit-message, default "docs: update CHANGELOG.md").
 // They are left out of generated sections so regenerating matches updating.
 func isShipReleaseCommit(message string) bool {
 	subject, _, _ := strings.Cut(message, "\n")
 	subject = strings.TrimSpace(subject)
+	configured, _, _ := strings.Cut(viper.GetString("git-commit-message"), "\n")
+	if subject == config.DefaultCommitMessage || (configured != "" && subject == strings.TrimSpace(configured)) {
+		return true
+	}
 	if v, ok := strings.CutPrefix(subject, "chore: update changelog for v"); ok {
 		_, err := version.Parse(v)
 		return err == nil
