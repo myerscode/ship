@@ -28,13 +28,16 @@ func mustBindFlag(key string, flag *pflag.Flag) {
 // flagKeyAliases maps flag names to the viper key they feed when the two differ.
 var flagKeyAliases = map[string]string{
 	"template": "changelog-template",
-	"latest":   "show-latest",
-	"format":   "show-format",
 }
 
-// cliOnlyFlags are mode switches that are read from the command line only, never
-// from viper, so a config file or SHIP_* variable cannot turn them on.
-var cliOnlyFlags = map[string]bool{"reformat": true, "validate": true}
+// cliOnlyFlags are mode switches that are read from the command line only (cmd.Flags()),
+// never from viper, so a config file or SHIP_* variable cannot turn them on and they
+// are not config keys (a config file that sets them gets the unknown-key warning).
+var cliOnlyFlags = map[string]bool{
+	"reformat": true, "validate": true, "regenerate": true, // changelog, release
+	"latest": true, "format": true, // changelog show
+	"minimal": true, "full": true, // init
+}
 
 // flagKey returns the viper key for a flag name.
 func flagKey(name string) string {
@@ -140,9 +143,8 @@ func seedDefaults() {
 		"debug": false, "silent": false, "verbose": false, "dry-run": false,
 		"directory": ".", "auto-approve": false, "signing-key": "",
 		"push": false, "force-bump": false, "type": shipversion.BumpPatch, "bump-version": "",
-		"regenerate": false, "output": "CHANGELOG.md", "commit": false, "changelog-template": "",
+		"output": "CHANGELOG.md", "commit": false, "changelog-template": "",
 		"changelog-date-format": "January 2, 2006", "changelog-header": "", "repository-url": "",
-		"show-latest": false, "show-format": "markdown",
 	} {
 		viper.SetDefault(key, def)
 	}

@@ -13,6 +13,7 @@ import (
 func runRoot(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
+	resetFlags(rootCmd) // flags of an earlier runRoot in the same test must not carry over
 	rootCmd.SetOut(&buf)
 	rootCmd.SetErr(&buf)
 	rootCmd.SetArgs(args)

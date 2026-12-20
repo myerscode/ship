@@ -84,6 +84,8 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	if err := requireForceBump(cmd); err != nil {
 		return err
 	}
+	// --regenerate is CLI-only: a config file or env var must not turn every release into a rebuild.
+	regenerate, _ := cmd.Flags().GetBool("regenerate")
 	opts := release.ReleaseOptions{
 		Directory:     viper.GetString("directory"),
 		Push:          viper.GetBool("push"),
@@ -101,7 +103,7 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		},
 		Changelog: release.ChangelogOpts{
 			Output:     viper.GetString("output"),
-			Regenerate: viper.GetBool("regenerate"),
+			Regenerate: regenerate,
 			GitMessage: getCustomGitMessage(),
 		},
 	}
