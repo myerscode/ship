@@ -132,6 +132,8 @@ func (v *Version) Bump(bumpType string) (*Version, error) {
 			return nil, fmt.Errorf("cannot bump patch of %s: %w", v, ErrOverflow)
 		}
 		newVersion.Patch++
+	default:
+		return nil, fmt.Errorf("invalid bump type %q: must be one of major, minor, patch", bumpType)
 	}
 
 	return newVersion, nil
