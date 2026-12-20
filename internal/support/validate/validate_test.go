@@ -2,6 +2,7 @@ package validate
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -107,4 +108,16 @@ func TestOutputPath(t *testing.T) {
 			assert.Error(t, err, out)
 		}
 	})
+}
+
+func TestGitDirectory_IgnoresExportedGitDir(t *testing.T) {
+	repo := t.TempDir()
+	out, err := exec.Command("git", "init", "-q", repo).CombinedOutput()
+	require.NoError(t, err, string(out))
+	t.Setenv("GIT_DIR", filepath.Join(repo, ".git"))
+
+	_, err = GitDirectory(t.TempDir()) // not a repository, whatever GIT_DIR says
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not a git repository")
 }

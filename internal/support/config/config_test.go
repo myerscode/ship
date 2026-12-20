@@ -2,6 +2,7 @@ package config
 
 import (
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -43,4 +44,15 @@ func TestResolveCommitConfig_ConfiguredValuesWin(t *testing.T) {
 
 	assert.Equal(t, "Gerald", cfg.UserName)
 	assert.Equal(t, "rupert@example.com", cfg.UserEmail)
+}
+
+func TestGetDefaultCommitConfig_IgnoresExportedGitDir(t *testing.T) {
+	dir := repoWithIdentity(t, "Gerald", "gerald@example.com")
+	other := repoWithIdentity(t, "Arthur", "arthur@example.com")
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+
+	cfg := GetDefaultCommitConfig(dir)
+
+	assert.Equal(t, "Gerald", cfg.UserName)
+	assert.Equal(t, "gerald@example.com", cfg.UserEmail)
 }

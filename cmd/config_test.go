@@ -257,3 +257,20 @@ func TestWellTypedConfigValuesAreAccepted(t *testing.T) {
 
 	assert.NoError(t, validateConfigTypes())
 }
+
+func TestRepoTopLevelIgnoresExportedGitDir(t *testing.T) {
+	repo, other := t.TempDir(), t.TempDir()
+	for _, d := range []string{repo, other} {
+		out, err := exec.Command("git", "init", "-q", d).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+
+	got := repoTopLevel(repo)
+
+	want, err := filepath.EvalSymlinks(repo)
+	require.NoError(t, err)
+	gotResolved, err := filepath.EvalSymlinks(got)
+	require.NoError(t, err)
+	assert.Equal(t, want, gotResolved)
+}
