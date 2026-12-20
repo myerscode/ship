@@ -202,18 +202,19 @@ func (cs *ChangelogService) updateEntries(existing *changelog.Changelog, upcomin
 }
 
 // HasVersionedEntry reports whether the changelog at path has an entry with a
-// semantic version (an Unreleased-only or empty file has none).
-func (cs *ChangelogService) HasVersionedEntry(path string) bool {
+// semantic version (an Unreleased-only or empty file has none). A file that
+// cannot be read or parsed is an error, not "no entry".
+func (cs *ChangelogService) HasVersionedEntry(path string) (bool, error) {
 	parsed, err := cs.parseFile(path)
 	if err != nil {
-		return false
+		return false, err
 	}
 	for _, e := range parsed.Entries {
 		if e.Version != nil {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // entriesWithUpcoming prepends an entry for upcomingVersion (commits since the
