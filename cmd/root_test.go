@@ -2,12 +2,15 @@ package cmd
 
 import (
 	"bytes"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v3"
 )
 
 func runRoot(t *testing.T, args ...string) (string, error) {
@@ -104,4 +107,26 @@ func TestInitWizardWithoutTTYGivesWizardSpecificError(t *testing.T) {
 func TestBuildVersionKeepsLdflagsValue(t *testing.T) {
 	resetState(t)
 	assert.Equal(t, "1.2.3", buildVersion("1.2.3"))
+}
+
+func TestInitWritesNoActiveGitIdentity(t *testing.T) {
+	resetState(t)
+	isolateHome(t)
+	repo := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Rupert"}, {"config", "user.email", "rupert@example.com"}} {
+		out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+
+	for _, mode := range []string{"--minimal", "--full"} {
+		_, err := runRoot(t, "init", mode, "--auto-approve", "--directory", repo)
+		require.NoError(t, err, mode)
+
+		written, err := os.ReadFile(filepath.Join(repo, ".ship.yaml"))
+		require.NoError(t, err)
+		var parsed map[string]any
+		require.NoError(t, yaml.Unmarshal(written, &parsed))
+		assert.NotContains(t, parsed, "git-commit-user-name", mode)
+		assert.NotContains(t, parsed, "git-commit-user-email", mode)
+	}
 }

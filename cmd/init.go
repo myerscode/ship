@@ -94,8 +94,6 @@ func runInit(cmd *cobra.Command, args []string) error {
 }
 
 func runInteractiveInit(dir string) (string, error) {
-	gitCfg := config.GetDefaultCommitConfig(dir)
-
 	// --auto-approve cannot answer the wizard's questions, so hide the generic hint.
 	ask := func(q string) (bool, error) {
 		ok, err := prompt.Confirm(q, false)
@@ -118,29 +116,5 @@ func runInteractiveInit(dir string) (string, error) {
 		return "", err
 	}
 
-	content := "# Ship Configuration\n\n"
-
-	if pushEnabled {
-		content += "push: true\n"
-	} else {
-		content += "push: false\n"
-	}
-
-	if autoApprove {
-		content += "auto-approve: true\n"
-	} else {
-		content += "auto-approve: false\n"
-	}
-
-	if releaseCommit {
-		content += "release-commit: true\n"
-	} else {
-		content += "release-commit: false\n"
-	}
-
-	content += "\n# Git Commit Configuration\n"
-	content += fmt.Sprintf("git-commit-user-name: %q\n", gitCfg.UserName)
-	content += fmt.Sprintf("git-commit-user-email: %q\n", gitCfg.UserEmail)
-
-	return content, nil
+	return config.RenderWizardTemplate(dir, config.WizardAnswers{Push: pushEnabled, AutoApprove: autoApprove, ReleaseCommit: releaseCommit})
 }
