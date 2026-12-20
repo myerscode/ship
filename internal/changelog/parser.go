@@ -50,6 +50,9 @@ var (
 	// scopeRegex matches: **scope**: rest of description
 	scopeRegex = regexp.MustCompile(`^\*\*([^*]+)\*\*:\s*(.+)$`)
 
+	// colonScopeRegex matches the release-please / conventional-changelog style: **scope:** rest
+	colonScopeRegex = regexp.MustCompile(`^\*\*([^*:]+):\*\*\s*(.+)$`)
+
 	// hashLinkRegex matches the trailing commit reference the template generates:
 	// ([abc12345](url)) when a repository URL is set, or a bare (abc12345).
 	// A bare hash must be exactly 8 hex digits so a description legitimately
@@ -350,7 +353,11 @@ func parseListItem(text string) git.ConventionalCommit {
 		text = strings.TrimSpace(text[:loc[0]])
 	}
 
-	if matches := scopeRegex.FindStringSubmatch(text); matches != nil {
+	matches := scopeRegex.FindStringSubmatch(text)
+	if matches == nil {
+		matches = colonScopeRegex.FindStringSubmatch(text)
+	}
+	if matches != nil {
 		commit.Scope = matches[1]
 		commit.Description = matches[2]
 	} else {
