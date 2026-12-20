@@ -16,7 +16,7 @@ Configuration is applied in order of precedence (highest to lowest):
 
 ## Config File
 
-Ship reads `$HOME/.ship.yaml`, then merges the project file over it. The project file is looked up in the current directory and, when `--directory` points at a different repository, in that repository's top-level directory too. When both exist, the current directory's file wins over the `--directory` one, and both win over the home file. Keys set in only one file still apply. `--config <path>` reads only that file.
+Ship reads `$HOME/.ship.yaml`, then merges the project file over it. The project file is looked up in the current directory and, when `--directory` points at a different repository, in that repository's top-level directory too. When both exist, the current directory's file wins over the `--directory` one, and both win over the home file. Keys set in only one file still apply. `--config <path>` reads only that file: the home file, the `--directory` repository's file and `./.ship.yaml` are not read.
 
 A config file that exists but cannot be read or parsed is an error and stops the command. So is a value of the wrong type, such as `push: "sometimes"` or a list where a string belongs; the error names the key and the expected type. The same validation applies to `SHIP_` environment variables (see `ship env`, which never fails because of a bad value: an environment variable or config value of the wrong type, such as `SHIP_PUSH=maybe`, is shown with ` (invalid)` after it, while the commands that use it report the type error. An empty environment variable is ignored and the default is shown. A config file that is not valid YAML does make `ship env` fail). A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
 
@@ -34,11 +34,16 @@ changelog-date-format: "January 2, 2006"
 repository-url: "https://github.com/user/repo"
 ```
 
-`--reformat` and `--validate` (see [changelog](commands/changelog.md)) are mode flags only. They are not configuration keys, so neither `.ship.yaml` nor `SHIP_REFORMAT` / `SHIP_VALIDATE` can turn them on.
+### CLI-only options
+
+These mode flags are read from the command line only. They are not configuration keys, so neither `.ship.yaml` nor a `SHIP_` environment variable can turn them on, and a `regenerate:` or `show-latest:` line in a config file is reported as an unknown key:
+
+- `ship changelog --reformat`, `--validate` and `--regenerate` (see [changelog](commands/changelog.md))
+- `ship changelog show --latest` and `--format`
 
 ## Environment Variables
 
-The variable name is `SHIP_` plus the option name in uppercase with `-` replaced by `_`: `auto-approve` becomes `SHIP_AUTO_APPROVE`, `git-commit-user-name` becomes `SHIP_GIT_COMMIT_USER_NAME`. The `ship changelog show` flags are the options `show-latest` and `show-format`, so they use `SHIP_SHOW_LATEST` and `SHIP_SHOW_FORMAT`.
+The variable name is `SHIP_` plus the option name in uppercase with `-` replaced by `_`: `auto-approve` becomes `SHIP_AUTO_APPROVE`, `git-commit-user-name` becomes `SHIP_GIT_COMMIT_USER_NAME`.
 
 ```bash
 export SHIP_AUTO_APPROVE=true
@@ -48,7 +53,7 @@ export SHIP_GIT_COMMIT_USER_NAME="Release Bot"
 export SHIP_GIT_COMMIT_USER_EMAIL="releases@company.com"
 export SHIP_CHANGELOG_TEMPLATE="./my-template.tmpl"
 export SHIP_REPOSITORY_URL="https://github.com/user/repo"
-export SHIP_SHOW_FORMAT=json
+export SHIP_EXCLUDE_TYPES="chore,style"
 ```
 
 ## All Options
@@ -65,22 +70,25 @@ export SHIP_SHOW_FORMAT=json
 | `force-bump` | `false` | `SHIP_FORCE_BUMP` | Force version bump |
 | `type` | `patch` | `SHIP_TYPE` | Bump type |
 | `bump-version` | | `SHIP_BUMP_VERSION` | Exact version |
+| `allow-shallow` | `false` | `SHIP_ALLOW_SHALLOW` | Allow `bump`, `release` and changelog generation in a shallow clone (also `--allow-shallow` on `bump` and `release`). Without it a shallow clone is always an error |
 | `output` | `CHANGELOG.md` | `SHIP_OUTPUT` | Changelog file |
-| `regenerate` | `false` | `SHIP_REGENERATE` | Regenerate changelog |
 | `commit` | `false` | `SHIP_COMMIT` | Auto-commit changelog |
 | `changelog-template` | | `SHIP_CHANGELOG_TEMPLATE` | Path to custom template file |
 | `changelog-date-format` | `January 2, 2006` | `SHIP_CHANGELOG_DATE_FORMAT` | Date format for entries |
 | `changelog-header` | | `SHIP_CHANGELOG_HEADER` | Custom changelog preamble |
 | `repository-url` | | `SHIP_REPOSITORY_URL` | Base URL for commit links |
-| `show-latest` | `false` | `SHIP_SHOW_LATEST` | `changelog show --latest` |
-| `show-format` | `markdown` | `SHIP_SHOW_FORMAT` | `changelog show --format` (`markdown` or `json`) |
+| `changelog-types` | built-in mapping | `SHIP_CHANGELOG_TYPES` | Commit type to section header mapping. From the environment, a JSON object or comma-separated `type=Header` pairs |
+| `exclude-types` | none | `SHIP_EXCLUDE_TYPES` | Types left out of the changelog. List: commas and/or whitespace |
+| `bump-major-types` | none | `SHIP_BUMP_MAJOR_TYPES` | Types that trigger a major bump. List: commas and/or whitespace |
+| `bump-minor-types` | `feat`, `feature` | `SHIP_BUMP_MINOR_TYPES` | Types that trigger a minor bump. List: commas and/or whitespace |
+| `bump-patch-types` | `fix`, `bugfix`, `perf` | `SHIP_BUMP_PATCH_TYPES` | Types that trigger a patch bump. List: commas and/or whitespace |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
 | `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Only its characters are validated up front; whether the key exists is checked by git when it signs. An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
 | `git-commit-user-name` | the repository's git `user.name` (`Ship Bot` if unset) | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
 | `git-commit-user-email` | the repository's git `user.email` (`ship@localhost` if unset) | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
 | `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Message for `changelog --commit` and, if set, the empty commit made by `release --release-commit` (default `<tag> release`) |
 
-Use `ship env` to see the effective configuration and where each value comes from (it does not list `show-latest`/`show-format`).
+Use `ship env` to see the effective configuration and where each value comes from. Values are shown in full, never truncated. A value that cannot be parsed is marked ` (invalid)`.
 
 ## Changelog Types
 
@@ -101,7 +109,12 @@ Ship maps conventional commit types to changelog section headers. The built-in d
 
 ### Adding or overriding types
 
-Use `changelog-types` to map additional commit types or reassign existing ones. Multiple types can share the same header:
+Use `changelog-types` to map additional commit types or reassign existing ones. Multiple types can share the same header. From the environment, set a JSON object or comma-separated `type=Header` pairs:
+
+```bash
+export SHIP_CHANGELOG_TYPES='{"deps":"Dependencies","improvement":"New Features"}'
+export SHIP_CHANGELOG_TYPES="deps=Dependencies,improvement=New Features"
+```
 
 ```yaml
 changelog-types:
@@ -121,6 +134,8 @@ exclude-types:
   - style
   - other
 ```
+
+From the environment, `SHIP_EXCLUDE_TYPES="chore style"` and `SHIP_EXCLUDE_TYPES=chore,style` are equivalent.
 
 Exclusions are applied after merging defaults and overrides, so a type in both `changelog-types` and `exclude-types` will be excluded. Exclusion also applies to breaking commits: an excluded type stays out of the changelog even when the commit is breaking. Non-excluded breaking commits are listed under **Breaking Changes**.
 
@@ -214,4 +229,6 @@ bump-patch-types:
   - refactor
 ```
 
-Breaking changes (`!` suffix or `BREAKING CHANGE` footer) always trigger a major bump in addition to any types listed in `bump-major-types`.
+The environment variables `SHIP_BUMP_MAJOR_TYPES`, `SHIP_BUMP_MINOR_TYPES` and `SHIP_BUMP_PATCH_TYPES` take a list separated by commas and/or whitespace.
+
+Breaking changes (`!` suffix or `BREAKING CHANGE` footer) always trigger a major bump in addition to any types listed in `bump-major-types`. A `Note:` line in a commit body is prose, not a footer: only a trailer-style `BREAKING CHANGE: ...` or `BREAKING-CHANGE: ...` line in the last paragraph of the body, after a blank line, counts.
