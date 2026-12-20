@@ -56,3 +56,39 @@ func TestGetDefaultCommitConfig_IgnoresExportedGitDir(t *testing.T) {
 	assert.Equal(t, "Gerald", cfg.UserName)
 	assert.Equal(t, "gerald@example.com", cfg.UserEmail)
 }
+
+func TestResolveCommitConfigWith_UsesTheGivenGitIdentityWithoutRunningGit(t *testing.T) {
+	resetViper(t)
+	viper.Set("git-commit-user-email", "gerald@example.com")
+
+	cfg := ResolveCommitConfigWith("Rupert", "ignored@example.com")
+	assert.Equal(t, "Rupert", cfg.UserName)
+	assert.Equal(t, "gerald@example.com", cfg.UserEmail, "configured values win")
+	assert.Equal(t, DefaultCommitMessage, cfg.Message)
+
+	unset := ResolveCommitConfigWith("", "")
+	assert.Equal(t, "Ship Bot", unset.UserName)
+	assert.Equal(t, "gerald@example.com", unset.UserEmail)
+}
+
+func TestGitIdentity_ReturnsEmptyWhenUnset(t *testing.T) {
+	dir := t.TempDir()
+	out, err := exec.Command("git", "init", "-q", dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "none"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+	name, email := GitIdentity(dir)
+
+	assert.Empty(t, name)
+	assert.Empty(t, email)
+}
+
+func TestGetChangelogConfig_DoesNotNeedAGitRepository(t *testing.T) {
+	resetViper(t)
+	viper.Set("directory", filepath.Join(t.TempDir(), "absent"))
+
+	cfg := GetChangelogConfig()
+
+	assert.Contains(t, cfg.Directory, "absent")
+}

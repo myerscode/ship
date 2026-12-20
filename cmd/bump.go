@@ -71,15 +71,12 @@ func runBump(cmd *cobra.Command, args []string) error {
 
 	logger.Debug("Starting version bump analysis", "directory", cfg.Directory, "dry-run", cfg.DryRun)
 
-	commit := config.ResolveCommitConfig(cfg.Directory)
-	gitSvc := git.NewService(git.Config{
-		Path:       cfg.Directory,
-		SigningKey: cfg.SigningKey,
-		UserName:   commit.UserName,
-		UserEmail:  commit.UserEmail,
-
-		AllowShallow: cfg.AllowShallow,
-	})
+	gitCfg := git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey, AllowShallow: cfg.AllowShallow}
+	if !cfg.DryRun { // only tagging needs the identity
+		commit := config.ResolveCommitConfig(cfg.Directory)
+		gitCfg.UserName, gitCfg.UserEmail = commit.UserName, commit.UserEmail
+	}
+	gitSvc := git.NewService(gitCfg)
 	versionService := services.NewVersionService(gitSvc)
 
 	if cfg.Push {

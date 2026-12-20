@@ -40,27 +40,47 @@ func GetDefaultCommitConfig(dir string) DefaultCommitConfig {
 
 // ResolveCommitConfig returns the configured git commit identity and message,
 // using the defaults for dir (see GetDefaultCommitConfig) for anything unset.
-// git is only consulted when a value is missing.
+// git is only consulted when a value is missing, so call it when committing or tagging.
 func ResolveCommitConfig(dir string) DefaultCommitConfig {
-	cfg := DefaultCommitConfig{
-		UserName:  viper.GetString("git-commit-user-name"),
-		UserEmail: viper.GetString("git-commit-user-email"),
-		Message:   viper.GetString("git-commit-message"),
-	}
+	cfg := configuredCommitConfig()
 	if cfg.UserName != "" && cfg.UserEmail != "" && cfg.Message != "" {
 		return cfg
 	}
 	defaults := GetDefaultCommitConfig(dir)
-	if cfg.UserName == "" {
-		cfg.UserName = defaults.UserName
+	return fillCommitConfig(cfg, defaults.UserName, defaults.UserEmail)
+}
+
+// ResolveCommitConfigWith is ResolveCommitConfig for a caller that already read the
+// repository's git identity (see GitIdentity), so git is not run again.
+func ResolveCommitConfigWith(gitName, gitEmail string) DefaultCommitConfig {
+	return fillCommitConfig(configuredCommitConfig(), orDefault(gitName, "Ship Bot"), orDefault(gitEmail, "ship@localhost"))
+}
+
+// GitIdentity returns the user.name and user.email of the repository at dir, "" when unset.
+func GitIdentity(dir string) (name, email string) {
+	return GitConfigOrDefault(dir, "user.name", ""), GitConfigOrDefault(dir, "user.email", "")
+}
+
+func configuredCommitConfig() DefaultCommitConfig {
+	return DefaultCommitConfig{
+		UserName:  viper.GetString("git-commit-user-name"),
+		UserEmail: viper.GetString("git-commit-user-email"),
+		Message:   viper.GetString("git-commit-message"),
 	}
-	if cfg.UserEmail == "" {
-		cfg.UserEmail = defaults.UserEmail
-	}
-	if cfg.Message == "" {
-		cfg.Message = defaults.Message
-	}
+}
+
+func fillCommitConfig(cfg DefaultCommitConfig, name, email string) DefaultCommitConfig {
+	cfg.UserName = orDefault(cfg.UserName, name)
+	cfg.UserEmail = orDefault(cfg.UserEmail, email)
+	cfg.Message = orDefault(cfg.Message, DefaultCommitMessage)
 	return cfg
+}
+
+func orDefault(v, fallback string) string {
+	if v == "" {
+		return fallback
+	}
+	return v
 }
 
 // GitConfigOrDefault reads a git config value from the repository at dir,
@@ -123,12 +143,9 @@ type BumpConfig struct {
 // ChangelogConfig contains configuration specific to changelog operations
 type ChangelogConfig struct {
 	CommonConfig
-	Output           string
-	Commit           bool
-	Template         string
-	GitUserName      string
-	GitUserEmail     string
-	GitCommitMessage string
+	Output   string
+	Commit   bool
+	Template string
 }
 
 // GetCommonConfig extracts common configuration from viper
@@ -156,15 +173,10 @@ func GetBumpConfig() BumpConfig {
 
 // GetChangelogConfig extracts changelog-specific configuration from viper
 func GetChangelogConfig() ChangelogConfig {
-	common := GetCommonConfig()
-	commit := ResolveCommitConfig(common.Directory)
 	return ChangelogConfig{
-		CommonConfig:     common,
-		Output:           viper.GetString("output"),
-		Commit:           viper.GetBool("commit"),
-		Template:         viper.GetString("changelog-template"),
-		GitUserName:      commit.UserName,
-		GitUserEmail:     commit.UserEmail,
-		GitCommitMessage: commit.Message,
+		CommonConfig: GetCommonConfig(),
+		Output:       viper.GetString("output"),
+		Commit:       viper.GetBool("commit"),
+		Template:     viper.GetString("changelog-template"),
 	}
 }

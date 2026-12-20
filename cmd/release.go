@@ -154,9 +154,11 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	opts.Changelog.Template = tmpl
 
-	commit := config.ResolveCommitConfig(cleanedDir)
-	opts.Git.UserName = commit.UserName
-	opts.Git.UserEmail = commit.UserEmail
+	if !opts.DryRun { // only committing and tagging need the identity
+		commit := config.ResolveCommitConfig(cleanedDir)
+		opts.Git.UserName = commit.UserName
+		opts.Git.UserEmail = commit.UserEmail
+	}
 
 	deps := release.NewDeps(opts)
 
