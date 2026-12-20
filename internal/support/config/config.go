@@ -90,6 +90,8 @@ type CommonConfig struct {
 	DryRun      bool
 	AutoApprove bool
 	SigningKey  string
+	// AllowShallow permits running in a shallow clone (config key allow-shallow).
+	AllowShallow bool
 }
 
 // ValidateDirectory checks that the configured directory exists and is a git repository.
@@ -133,6 +135,8 @@ func GetCommonConfig() CommonConfig {
 		DryRun:      viper.GetBool("dry-run"),
 		AutoApprove: viper.GetBool("auto-approve"),
 		SigningKey:  viper.GetString("signing-key"),
+
+		AllowShallow: viper.GetBool("allow-shallow"),
 	}
 }
 

@@ -14,6 +14,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+const allowShallowUsage = "run in a shallow clone even though tags or commits may be missing (default: refuse)"
+
 var bumpCmd = &cobra.Command{
 	Use:   "bump",
 	Short: "Bump the version tag based on conventional commits",
@@ -37,6 +39,9 @@ func init() {
 	bumpCmd.Flags().StringP("type", "t", "", "specify bump type when using --force-bump (major, minor, patch)")
 	bumpCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
+	bumpCmd.Flags().Bool("allow-shallow", false, allowShallowUsage)
+
+	viper.SetDefault("allow-shallow", false)
 	viper.SetDefault("push", false)
 	viper.SetDefault("force-bump", false)
 	viper.SetDefault("type", shipversion.BumpPatch)
@@ -79,6 +84,8 @@ func runBump(cmd *cobra.Command, args []string) error {
 		SigningKey: cfg.SigningKey,
 		UserName:   commit.UserName,
 		UserEmail:  commit.UserEmail,
+
+		AllowShallow: cfg.AllowShallow,
 	})
 	versionService := services.NewVersionService(gitSvc)
 

@@ -10,7 +10,7 @@ import (
 
 // configKeys are the settings a user can put in .ship.yaml or SHIP_* env vars.
 var configKeys = []string{
-	"auto-approve", "bump-major-types", "bump-minor-types", "bump-patch-types",
+	"allow-shallow", "auto-approve", "bump-major-types", "bump-minor-types", "bump-patch-types",
 	"bump-version", "changelog-date-format", "changelog-header", "changelog-template",
 	"changelog-types", "commit", "debug", "directory", "dry-run", "exclude-types",
 	"force-bump", "git-commit-message", "git-commit-user-email", "git-commit-user-name",
@@ -36,7 +36,7 @@ func knownConfigKeys() map[string]bool {
 
 // boolConfigKeys are the config keys that hold a boolean.
 var boolConfigKeys = []string{
-	"auto-approve", "commit", "debug", "dry-run", "force-bump", "push",
+	"allow-shallow", "auto-approve", "commit", "debug", "dry-run", "force-bump", "push",
 	"regenerate", "release-commit", "silent", "verbose",
 }
 
