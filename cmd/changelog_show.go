@@ -9,7 +9,6 @@ import (
 	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 var changelogShowCmd = &cobra.Command{
@@ -38,8 +37,9 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
 
-	latest := viper.GetBool("show-latest")
-	format := viper.GetString("show-format")
+	// Mode flags are CLI-only: a config file or env var must not switch the query.
+	latest, _ := cmd.Flags().GetBool("latest")
+	format, _ := cmd.Flags().GetString("format")
 	outputPath, _, err := validate.OutputPath(cfg.Directory, cfg.Output)
 	if err != nil {
 		return err
