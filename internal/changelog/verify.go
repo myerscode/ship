@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -30,21 +31,6 @@ func normalise(text string) string {
 	text = colonScopeNormRegex.ReplaceAllString(text, "$1**$2**: ")
 	text = strings.TrimSpace(hashLinkRegex.ReplaceAllString(text, ""))
 	return spaceRunRegex.ReplaceAllString(text, " ")
-}
-
-// ContentLines returns the normalised non-blank, non-heading lines of a changelog.
-func ContentLines(content string) []string {
-	lines, _, _ := scanLines(content)
-	var out []string
-	for _, ln := range lines {
-		if ln.heading != nil || ln.underline {
-			continue
-		}
-		if text := normalise(ln.text); text != "" {
-			out = append(out, text)
-		}
-	}
-	return out
 }
 
 // entryBlocks holds the content lines of one entry, in file order, grouped by
@@ -90,8 +76,8 @@ func contentBlocks(content string) []entryBlocks {
 // the output (a closing code fence) are allowed.
 func verifyOrder(originalText, rendered string) error {
 	in, out := contentBlocks(originalText), contentBlocks(rendered)
-	if len(in) != len(out) {
-		return fmt.Errorf("reformat would lose data: input has %d entries, output has %d", len(in)-1, len(out)-1)
+	if len(in) != len(out) { // VerifyNoLoss has already compared entry counts on the parsed model
+		return errors.New("reformat would lose data: the entries of the output cannot be matched to the input")
 	}
 	for i := range in {
 		where := "the header"

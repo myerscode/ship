@@ -482,7 +482,11 @@ func TestExecuteOperation_UpdateWithoutVersionedEntryAddsEveryTag(t *testing.T) 
 
 	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
 	require.NoError(t, os.WriteFile(out, []byte("# Changelog\n\n## [Unreleased]\n\n- Gerald's notes\n"), 0o644))
-	assert.False(t, svc.HasVersionedEntry(out))
+	has, err := svc.HasVersionedEntry(out)
+	require.NoError(t, err)
+	assert.False(t, has)
+	_, err = svc.HasVersionedEntry(filepath.Join(t.TempDir(), "missing.md"))
+	require.Error(t, err)
 
 	op, err := svc.DetermineOperation(out, false)
 	require.NoError(t, err)

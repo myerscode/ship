@@ -319,3 +319,10 @@ func TestReformat_HeaderlessFileStaysHeaderless(t *testing.T) {
 	assert.True(t, strings.HasPrefix(got, "## [1.0.0] - 2024-01-01"), got)
 	assert.NotContains(t, got, "Keep a Changelog")
 }
+
+func TestInsert_BOMOnlyFileIsTreatedAsEmpty(t *testing.T) {
+	got, err := insertEntriesIntoChangelog("\uFEFF", []changelog.ChangelogEntry{{Version: version.New(1, 0, 0), Date: "2024-01-01"}}, nil)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(got, "\uFEFF# Changelog"), got)
+	assert.Contains(t, got, "## [1.0.0] - 2024-01-01")
+}
