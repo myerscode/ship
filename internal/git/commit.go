@@ -50,8 +50,9 @@ var (
 	// Conventional commit subject: <type>(<scope>)!: <description>
 	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)$`)
 
-	// A footer token per the Conventional Commits spec, e.g. "Refs: #1", "Closes #2", "BREAKING CHANGE: x".
-	footerLineRegex = regexp.MustCompile(`^(?:BREAKING[ -]CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #)`)
+	// A footer line per the Conventional Commits spec: "<token>: <value>" or "<token> #<value>",
+	// e.g. "Refs: #1", "Closes #2", "BREAKING CHANGE: x". Submatch 1 is the token.
+	footerLineRegex = regexp.MustCompile(`^(BREAKING[ -]CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #)`)
 
 	// A paragraph made only of dashes, as GitHub writes between squashed commits and trailers.
 	separatorRegex = regexp.MustCompile(`^-{3,}$`)
@@ -99,7 +100,7 @@ scan:
 	for len(paragraphs) > 0 && body != "" {
 		last := paragraphs[len(paragraphs)-1]
 		switch {
-		case footerLineRegex.MatchString(last):
+		case isFooterParagraph(last):
 			footer = append([]string{strings.TrimSpace(last)}, footer...)
 		case len(footer) > 0 && separatorRegex.MatchString(strings.TrimSpace(last)):
 			// GitHub squash bodies put "---------" before the trailers.
@@ -117,6 +118,49 @@ scan:
 	cc.Body = strings.TrimSpace(strings.Join(paragraphs, "\n\n"))
 
 	return cc
+}
+
+// knownFooterTokens are the plain single-word tokens accepted in "Token: value" form. Any other
+// plain word ("Note:", "Example:") starts prose, not a footer; hyphenated tokens such as
+// Co-authored-by and Signed-off-by are always trailers.
+var knownFooterTokens = map[string]bool{
+	"close": true, "closes": true, "cc": true, "fix": true, "fixes": true, "implements": true,
+	"issue": true, "issues": true, "ref": true, "refs": true, "related": true, "resolve": true,
+	"resolves": true, "see": true, "ticket": true,
+}
+
+// isFooterLine reports whether line is a footer trailer line.
+func isFooterLine(line string) bool {
+	m := footerLineRegex.FindStringSubmatch(line)
+	if m == nil {
+		return false
+	}
+	token := m[1]
+	if strings.HasPrefix(line, token+" #") || breakingLineRegex.MatchString(line) {
+		return true
+	}
+	return strings.Contains(token, "-") || knownFooterTokens[strings.ToLower(token)]
+}
+
+// isFooterParagraph reports whether every line of p is a trailer or an indented continuation
+// of one, as git interpret-trailers requires. A paragraph of prose that merely starts with
+// something token-like ("Note: ...") stays in the body.
+//
+// A BREAKING CHANGE line only counts inside such a trailing block: written straight after prose
+// without a blank line it is part of the prose (the specification's footer rule, kept strict
+// on purpose so ordinary sentences are not promoted to breaking changes).
+func isFooterParagraph(p string) bool {
+	trailer := false
+	for _, line := range strings.Split(p, "\n") {
+		switch {
+		case isFooterLine(line):
+			trailer = true
+		case trailer && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")):
+		default:
+			return false
+		}
+	}
+	return trailer
 }
 
 // DetermineBumpType determines the version bump type based on conventional commits
