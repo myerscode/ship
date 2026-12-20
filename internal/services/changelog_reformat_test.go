@@ -102,7 +102,7 @@ func TestInsertEntry_IgnoresHeadingsInsideCodeFences(t *testing.T) {
 	existing := "# Changelog\n\nExample of the format:\n\n```markdown\n## [9.9.9] - 2099-01-01\n```\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
 	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
 
-	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{entry}, nil)
 	require.NoError(t, err)
 
 	fenceAt := strings.Index(got, "## [9.9.9]")
@@ -136,7 +136,7 @@ func TestReformatAndInsert_PreserveBOMAndCRLF(t *testing.T) {
 	assertWindowsEndings(t, out)
 
 	entry := changelog.ChangelogEntry{Version: version.New(1, 2, 0), Date: "2024-04-01"}
-	got, err := insertEntryIntoChangelog(crlf, entry, nil)
+	got, err := insertEntriesIntoChangelog(crlf, []changelog.ChangelogEntry{entry}, nil)
 	require.NoError(t, err)
 	assertWindowsEndings(t, got)
 	assert.Contains(t, got, "## [1.2.0] - 2024-04-01\r\n")
@@ -144,7 +144,7 @@ func TestReformatAndInsert_PreserveBOMAndCRLF(t *testing.T) {
 
 func TestInsertEntry_LFFileStaysLF(t *testing.T) {
 	entry := changelog.ChangelogEntry{Version: version.New(1, 2, 0), Date: "2024-04-01"}
-	got, err := insertEntryIntoChangelog("# Changelog\n\n## [1.0.0] - 2024-01-01\n", entry, nil)
+	got, err := insertEntriesIntoChangelog("# Changelog\n\n## [1.0.0] - 2024-01-01\n", []changelog.ChangelogEntry{entry}, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, got, "\r")
 }
@@ -162,10 +162,10 @@ func TestInsertEntry_CustomTemplateStaysIdempotent(t *testing.T) {
 	tmpl := writeTemplate(t, "{{range .Entries}}## {{.Version}} ({{.Date}})\n\n{{end}}")
 	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
 
-	once, err := insertEntryIntoChangelog("# Changelog\n\n## 1.0.0 (2024-01-01)\n", entry, tmpl)
+	once, err := insertEntriesIntoChangelog("# Changelog\n\n## 1.0.0 (2024-01-01)\n", []changelog.ChangelogEntry{entry}, tmpl)
 	require.NoError(t, err)
 
-	_, err = insertEntryIntoChangelog(once, entry, tmpl)
+	_, err = insertEntriesIntoChangelog(once, []changelog.ChangelogEntry{entry}, tmpl)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
 }
@@ -174,7 +174,7 @@ func TestInsertEntry_RefusesTemplateWithUnrecognisedHeading(t *testing.T) {
 	tmpl := writeTemplate(t, "{{range .Entries}}Release {{.Version}}\n\n{{end}}")
 	entry := changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}
 
-	_, err := insertEntryIntoChangelog("# Changelog\n", entry, tmpl)
+	_, err := insertEntriesIntoChangelog("# Changelog\n", []changelog.ChangelogEntry{entry}, tmpl)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "recognise")
 }
@@ -183,7 +183,7 @@ func TestInsertEntry_OnlyUnreleasedGoesBeforeLinkFooter(t *testing.T) {
 	existing := "# Changelog\n\nIntro by Rupert.\n\n## [Unreleased]\n\n### Added\n\n- Gerald\n\n[Unreleased]: https://example.com/compare/v1.0.0...HEAD\n"
 	entry := changelog.ChangelogEntry{Version: version.New(1, 0, 0), Date: "2024-02-01"}
 
-	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{entry}, nil)
 	require.NoError(t, err)
 	assert.Less(t, strings.Index(got, "## [Unreleased]"), strings.Index(got, "## [1.0.0]"))
 	assert.Less(t, strings.Index(got, "## [1.0.0]"), strings.Index(got, "[Unreleased]:"))
@@ -227,7 +227,7 @@ func TestInsertEntry_UnclosedFenceInBodyKeepsOlderEntries(t *testing.T) {
 			"Added": {{Description: "Gerald", Body: "Example:\n```sh\nship x"}},
 		},
 	}
-	got, err := insertEntryIntoChangelog(existing, entry, nil)
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{entry}, nil)
 	require.NoError(t, err)
 	parsed, err := changelog.ParseQuiet(got)
 	require.NoError(t, err)
@@ -246,14 +246,14 @@ func TestVerifyMerged_RefusesWhenAnEntryDisappears(t *testing.T) {
 
 func TestInsertEntry_MixedMajorAndPatchHeadings(t *testing.T) {
 	existing := loadStandardVersion(t)
-	got, err := insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(2, 1, 0), Date: "2024-04-01"}, nil)
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{changelog.ChangelogEntry{Version: version.New(2, 1, 0), Date: "2024-04-01"}}, nil)
 	require.NoError(t, err)
 	assert.Less(t, strings.Index(got, "## [2.1.0]"), strings.Index(got, "## [2.0.0]"))
 	parsed, err := changelog.ParseQuiet(got)
 	require.NoError(t, err)
 	require.Len(t, parsed.Entries, 5)
 
-	_, err = insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(1, 1, 1)}, nil)
+	_, err = insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{changelog.ChangelogEntry{Version: version.New(1, 1, 1)}}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
 }
@@ -267,7 +267,7 @@ func loadStandardVersion(t *testing.T) string {
 
 func TestInsertEntry_AnchorsOnlyOnVersionLikeHeadings(t *testing.T) {
 	existing := "# Changelog\n\n## [Guidelines](CONTRIBUTING.md)\n\nRead first.\n\n## 2.0 Something\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
-	got, err := insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}, nil)
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}}, nil)
 	require.NoError(t, err)
 	assert.Less(t, strings.Index(got, "## 2.0 Something"), strings.Index(got, "## [1.1.0]"))
 	assert.Less(t, strings.Index(got, "## [1.1.0]"), strings.Index(got, "## [1.0.0]"))
