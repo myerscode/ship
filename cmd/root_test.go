@@ -130,3 +130,47 @@ func TestInitWritesNoActiveGitIdentity(t *testing.T) {
 		assert.NotContains(t, parsed, "git-commit-user-email", mode)
 	}
 }
+
+func TestInitRefusesASymlinkedConfig(t *testing.T) {
+	resetState(t)
+	isolateHome(t)
+	repo := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "Arthur.txt")
+	require.NoError(t, os.WriteFile(outside, []byte("precious\n"), 0o600))
+	if err := os.Symlink(outside, filepath.Join(repo, ".ship.yaml")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	for _, args := range [][]string{
+		{"init", "--minimal", "--auto-approve", "--directory", repo},
+		{"init", "--minimal", "--dry-run", "--directory", repo},
+	} {
+		_, err := runRoot(t, args...)
+
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "symlink", args)
+	}
+	got, err := os.ReadFile(outside)
+	require.NoError(t, err)
+	assert.Equal(t, "precious\n", string(got))
+}
+
+func TestInitOverwritesARegularConfigAtomically(t *testing.T) {
+	resetState(t)
+	isolateHome(t)
+	repo := t.TempDir()
+	target := filepath.Join(repo, ".ship.yaml")
+	require.NoError(t, os.WriteFile(target, []byte("push: true\n"), 0o600))
+
+	_, err := runRoot(t, "init", "--minimal", "--auto-approve", "--directory", repo)
+
+	require.NoError(t, err)
+	got, err := os.ReadFile(target)
+	require.NoError(t, err)
+	assert.Contains(t, string(got), "# Ship Configuration")
+	entries, err := os.ReadDir(repo)
+	require.NoError(t, err)
+	for _, e := range entries {
+		assert.NotContains(t, e.Name(), ".tmp-", "no temp file is left behind")
+	}
+}
