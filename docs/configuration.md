@@ -9,15 +9,16 @@ Configuration is applied in order of precedence (highest to lowest):
 
 1. Command line flags
 2. Environment variables (`SHIP_` prefix)
-3. Project `.ship.yaml` (current directory)
-4. Home `~/.ship.yaml`
-5. Default values
+3. Project `.ship.yaml` in the current directory
+4. Project `.ship.yaml` at the top level of the repository given by `--directory`
+5. Home `~/.ship.yaml`
+6. Default values
 
 ## Config File
 
-Ship reads `$HOME/.ship.yaml` and then merges `./.ship.yaml` (current directory) over it. Project settings override home settings, and keys set in only one file still apply. `--config <path>` reads only that file.
+Ship reads `$HOME/.ship.yaml`, then merges the project file over it. The project file is looked up in the current directory and, when `--directory` points at a different repository, in that repository's top-level directory too. When both exist, the current directory's file wins over the `--directory` one, and both win over the home file. Keys set in only one file still apply. `--config <path>` reads only that file.
 
-A config file that exists but cannot be read or parsed (invalid YAML, wrong value types) is an error and stops the command. A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
+A config file that exists but cannot be read or parsed is an error and stops the command. So is a value of the wrong type, such as `push: "sometimes"` or a list where a string belongs; the error names the key and the expected type. The same validation applies to `SHIP_` environment variables (see `ship env`, which reports bad values without failing). A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
 
 ```yaml
 # .ship.yaml
@@ -32,6 +33,8 @@ changelog-template: ""
 changelog-date-format: "January 2, 2006"
 repository-url: "https://github.com/user/repo"
 ```
+
+`--reformat` and `--validate` (see [changelog](commands/changelog.md)) are mode flags only. They are not configuration keys, so neither `.ship.yaml` nor `SHIP_REFORMAT` / `SHIP_VALIDATE` can turn them on.
 
 ## Environment Variables
 
@@ -72,7 +75,7 @@ export SHIP_SHOW_FORMAT=json
 | `show-latest` | `false` | `SHIP_SHOW_LATEST` | `changelog show --latest` |
 | `show-format` | `markdown` | `SHIP_SHOW_FORMAT` | `changelog show --format` (`markdown` or `json`) |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
-| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
+| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Validated before anything is changed. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
 | `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
 | `git-commit-user-email` | | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
 | `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Message for `changelog --commit` and, if set, the empty commit made by `release --release-commit` (default `<tag> release`) |
