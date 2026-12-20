@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/myerscode/ship/internal/support/config"
+	"github.com/myerscode/ship/internal/support/fsutil"
 	"github.com/myerscode/ship/internal/support/logger"
 	"github.com/myerscode/ship/internal/support/prompt"
 
@@ -48,7 +49,13 @@ func runInit(cmd *cobra.Command, args []string) error {
 		configPath = p
 	}
 
-	if _, err := os.Stat(configPath); err == nil && !dryRun {
+	existing, lstatErr := os.Lstat(configPath)
+	if lstatErr == nil && existing.Mode()&os.ModeSymlink != 0 {
+		// Writing would follow the link and could overwrite a file outside the repository.
+		return fmt.Errorf("refusing to write %s: it is a symlink; replace it with a regular file or remove it first", configPath)
+	}
+
+	if lstatErr == nil && !dryRun {
 		overwrite, err := prompt.Confirm("A .ship.yaml already exists. Overwrite it?", viper.GetBool("auto-approve"))
 		if err != nil {
 			return err
@@ -85,11 +92,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	if err := os.WriteFile(configPath, []byte(content), 0640); err != nil {
+	if err := fsutil.WriteFile(configPath, []byte(content)); err != nil {
 		return fmt.Errorf("failed to write %s: %w", configPath, err)
 	}
 
-	logger.Success("Created .ship.yaml", "file", configPath)
+	if lstatErr == nil {
+		logger.Success("Overwrote .ship.yaml", "file", configPath)
+	} else {
+		logger.Success("Created .ship.yaml", "file", configPath)
+	}
 	return nil
 }
 
