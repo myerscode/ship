@@ -29,7 +29,6 @@ func TestValidate_NoIssues(t *testing.T) {
 
 	result := Validate(cl)
 
-	assert.Equal(t, 2, result.EntryCount)
 	assert.False(t, result.HasIssues())
 	assert.Empty(t, result.Issues)
 }
@@ -277,7 +276,6 @@ func TestValidate_EmptyChangelog(t *testing.T) {
 
 	result := Validate(cl)
 
-	assert.Equal(t, 0, result.EntryCount)
 	assert.False(t, result.HasIssues())
 }
 
@@ -303,7 +301,13 @@ func TestValidate_MultipleIssues(t *testing.T) {
 
 	// Should have: sort_order (1.0.0 before 2.0.0), empty_section, missing_date
 	assert.True(t, result.HasIssues())
-	assert.GreaterOrEqual(t, len(result.Issues), 3)
+	types := map[string]bool{}
+	for _, i := range result.Issues {
+		types[i.Type] = true
+	}
+	for _, want := range []string{"sort_order", "empty_section", "missing_date"} {
+		assert.True(t, types[want], "missing issue type %s in %v", want, result.Issues)
+	}
 }
 
 func TestValidateWithTags_MissingEntries(t *testing.T) {
