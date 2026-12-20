@@ -1,8 +1,10 @@
 # Ship Configuration
 
 # Git Commit Configuration
-git-commit-user-name: {{yaml .UserName}}
-git-commit-user-email: {{yaml .UserEmail}}
+# Not set by default: commits and tags use each person's own git user.name and
+# user.email (then "Ship Bot" / "ship@localhost"). Uncomment to pin a shared identity.
+# git-commit-user-name: {{yaml .UserName}}
+# git-commit-user-email: {{yaml .UserEmail}}
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"

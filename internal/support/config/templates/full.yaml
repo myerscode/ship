@@ -43,9 +43,11 @@ changelog-date-format: "January 2, 2006"
 release-commit: false
 
 # Git Commit Configuration
-# The identity defaults to the repository's git user.name and user.email.
-git-commit-user-name: {{yaml .UserName}}
-git-commit-user-email: {{yaml .UserEmail}}
+# Not set by default: the identity is the git user.name and user.email of whoever runs
+# ship (then "Ship Bot" / "ship@localhost"), so teammates and CI use their own.
+# Uncomment to pin one shared identity for everyone.
+# git-commit-user-name: {{yaml .UserName}}
+# git-commit-user-email: {{yaml .UserEmail}}
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"

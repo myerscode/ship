@@ -1,0 +1,11 @@
+# Ship Configuration
+
+push: {{.Push}}
+auto-approve: {{.AutoApprove}}
+release-commit: {{.ReleaseCommit}}
+
+# Git Commit Configuration
+# Not set by default: commits and tags use each person's own git user.name and
+# user.email (then "Ship Bot" / "ship@localhost"). Uncomment to pin a shared identity.
+# git-commit-user-name: {{yaml .UserName}}
+# git-commit-user-email: {{yaml .UserEmail}}
