@@ -73,7 +73,7 @@ func contentBlocks(content string) []entryBlocks {
 		if text == "" {
 			continue
 		}
-		if len(blocks) > 1 && !ln.fence {
+		if len(blocks) > 1 && !ln.fence && !ln.comment {
 			if linkRefRegex.MatchString(ln.text) {
 				continue
 			}

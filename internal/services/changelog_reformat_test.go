@@ -301,3 +301,12 @@ func TestReformat_FixturesAreStableOrRefused(t *testing.T) {
 		})
 	}
 }
+
+func TestInsert_NeverLandsInsideHTMLComment(t *testing.T) {
+	existing := "# Changelog\n\n<!--\nTemplate:\n## [x.y.z] - date\n## [1.0.0] - example\n-->\n\n## [1.5.0] - 2024-01-01\n\n- Gerald\n"
+	got, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{{Version: version.New(2, 0, 0), Date: "2024-02-01"}}, nil)
+	require.NoError(t, err)
+	assert.Contains(t, got, "-->\n\n## [2.0.0]")
+	assert.Less(t, strings.Index(got, "-->"), strings.Index(got, "## [2.0.0]"))
+	assert.Less(t, strings.Index(got, "## [2.0.0]"), strings.Index(got, "## [1.5.0]"))
+}
