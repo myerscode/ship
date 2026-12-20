@@ -521,3 +521,16 @@ func TestRender_ClosesUnclosedFenceInBody(t *testing.T) {
 	require.Len(t, cl.Entries, 2)
 	assert.Equal(t, "0.9.0", cl.Entries[1].DisplayVersion())
 }
+
+func TestNewChangelogData_ConfiguredHeaderEndsWithBlankLine(t *testing.T) {
+	for _, header := range []string{"# My log", "# My log\n", "# My log\n\n\n"} {
+		viper.Set("changelog-header", header)
+		t.Cleanup(func() { viper.Set("changelog-header", "") })
+		out, err := Render(DefaultTemplate(), NewChangelogData("", []ChangelogEntry{{Version: version.New(1, 2, 0)}}))
+		require.NoError(t, err)
+		assert.Equal(t, "# My log\n\n## [1.2.0]\n", out)
+		cl, err := ParseQuiet(out)
+		require.NoError(t, err)
+		require.Len(t, cl.Entries, 1)
+	}
+}
