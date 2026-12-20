@@ -47,6 +47,7 @@ go build -o ship
 | `ship check` | Validate commits follow conventional format |
 | `ship history` | View release history |
 | `ship env` | Show current configuration |
+| `ship completion <bash\|zsh\|fish\|powershell>` | Generate a shell completion script |
 
 ## How It Works
 
@@ -73,7 +74,7 @@ export SHIP_AUTO_APPROVE=true
 export SHIP_PUSH=true
 ```
 
-To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed. SSH key paths work without setting `gpg.format` (this needs git 2.34 or newer). An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Only the key's characters are validated up front; whether it exists is checked by git when it signs.
+To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, or SSH key file path / `ssh-` literal (an email identity also works for GPG). An SSH key works without `gpg.format` set. Only its characters are validated up front; whether the key exists is checked by git when it signs. An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Windows key paths (such as `C:\Users\me\.ssh\id_ed25519`) are accepted. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed. This needs git 2.34 or newer for SSH keys.
 
 ## Documentation
 
