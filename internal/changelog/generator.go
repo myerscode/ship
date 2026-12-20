@@ -76,12 +76,12 @@ func (g *Generator) now() time.Time {
 	return time.Now()
 }
 
-// getTags returns all tags, caching the result for the lifetime of the generator.
+// getTags returns the tags reachable from HEAD, caching the result for the lifetime of the generator.
 func (g *Generator) getTags() ([]*version.Version, error) {
 	if g.tags != nil {
 		return g.tags, nil
 	}
-	tags, err := g.git.GetAllTags()
+	tags, err := g.git.GetReachableTags()
 	if err != nil {
 		return nil, err
 	}
