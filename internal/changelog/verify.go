@@ -207,6 +207,48 @@ var orderedItemRegex = regexp.MustCompile(`^\d{1,9}[.)](?:\s|$)`)
 // tabBulletRegex matches a bullet marker followed by a tab, which the parser does not read as a bullet.
 var tabBulletRegex = regexp.MustCompile(`^[-*+]\t`)
 
+// verifySectionsAndRefs refuses what the model would merge or move: two
+// sections of one entry with the same name (they would become one), and a
+// link-reference definition inside an entry that is followed by another entry
+// (the renderer collects references at the end of the file).
+func verifySectionsAndRefs(content string) error {
+	lines, _, _ := scanLines(content)
+	var (
+		entry   string
+		seen    map[string]bool
+		refLine int
+		refText string
+	)
+	for i, ln := range lines {
+		if ln.underline {
+			continue
+		}
+		if ln.heading != nil {
+			if refLine > 0 {
+				return fmt.Errorf("reformat would move content: line %d (%q) is a link reference inside %s and would be moved to the end of the file", refLine, refText, entry)
+			}
+			entry, seen = ln.heading.version, map[string]bool{}
+			continue
+		}
+		if ln.fence || ln.comment || seen == nil {
+			continue
+		}
+		if linkRefRegex.MatchString(ln.text) {
+			if refLine == 0 {
+				refLine, refText = i+1, strings.TrimSpace(ln.text)
+			}
+			continue
+		}
+		if name, ok := sectionName(ln.text); ok {
+			if seen[name] {
+				return fmt.Errorf("reformat would merge sections: %q appears more than once in %s (line %d)", name, entry, i+1)
+			}
+			seen[name] = true
+		}
+	}
+	return nil
+}
+
 // endsEntry reports whether only blank lines or the entry's end (a heading or
 // a link reference) follow, so a paragraph before it is the entry's closing text.
 func endsEntry(rest []line) bool {
@@ -275,6 +317,9 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 			return err
 		}
 		for name, commits := range in.Sections {
+			if _, ok := out.Sections[name]; !ok {
+				return fmt.Errorf("reformat would lose data: section %q in %s was dropped from the output (is the template skipping empty sections?)", name, in.DisplayVersion())
+			}
 			if got := len(out.Sections[name]); got != len(commits) {
 				return fmt.Errorf("reformat would lose data: section %q in %s has %d commits, output has %d", name, in.DisplayVersion(), len(commits), got)
 			}
@@ -293,6 +338,9 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 		return err
 	}
 	if err := verifyItemBlocks(originalText); err != nil {
+		return err
+	}
+	if err := verifySectionsAndRefs(originalText); err != nil {
 		return err
 	}
 	if err := verifyOrder(originalText, rendered); err != nil {

@@ -295,6 +295,9 @@ func parse(content string, warn bool) (*Changelog, error) {
 			if cl.FooterOffset < 0 {
 				cl.FooterOffset = ln.off
 			}
+			if len(footer) > 0 && pending > 0 {
+				footer = append(footer, "") // keep the blank line between footer groups
+			}
 			footer = append(footer, text)
 			pending = 0
 		case !ln.fence && !ln.comment && isSectionLine(text):
