@@ -40,7 +40,7 @@ type entryBlocks map[string][]contentLine
 // contentBlocks groups the content lines of a changelog the way the parser
 // assigns them: index 0 is the header, then one element per entry.
 func contentBlocks(content string) []entryBlocks {
-	lines, _, _ := scanLines(content)
+	lines := bodyLines(content)
 	blocks := []entryBlocks{{}}
 	section := ""
 	for i, ln := range lines {
@@ -127,7 +127,7 @@ func htmlBlockDepthChange(lower string) int {
 // HTML block (a comment or <details>) that spans a list item or a heading,
 // and text that follows the link-reference footer inside an entry.
 func verifyRawHTML(content string) error {
-	lines, _, _ := scanLines(content)
+	lines := bodyLines(content)
 	var (
 		openAt     int    // line number where the open HTML block started, 0 when none
 		openText   string // the opening line
@@ -198,7 +198,7 @@ var tabBulletRegex = regexp.MustCompile(`^[-*+]\t`)
 // link-reference definition inside an entry that is followed by another entry
 // (the renderer collects references at the end of the file).
 func verifySectionsAndRefs(content string) error {
-	lines, _, _ := scanLines(content)
+	lines := bodyLines(content)
 	var (
 		entry   string
 		seen    map[string]bool
@@ -252,7 +252,7 @@ func endsEntry(rest []line) bool {
 // paragraph after a blank line without the indent of the item's content.
 // Prose in the middle of an entry stays attached to the preceding item, as documented.
 func verifyItemBlocks(content string) error {
-	lines, _, _ := scanLines(content)
+	lines := bodyLines(content)
 	var (
 		inItem bool
 		blank  bool
@@ -315,6 +315,9 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 				}
 			}
 		}
+	}
+	if original.Trailer != reparsed.Trailer {
+		return fmt.Errorf("reformat would lose data: the closing comment block would change")
 	}
 	if original.Footer != reparsed.Footer {
 		return fmt.Errorf("reformat would lose data: link-reference footer would change (is the template dropping it?)")
