@@ -109,7 +109,7 @@ func TestGetCommitsSinceTag_ControlCharsInBody(t *testing.T) {
 
 	commits, err := NewService(Config{Path: dir}).GetCommitsSinceTag("1.0.0")
 	require.NoError(t, err)
-	require.Len(t, commits, 1)
+	require.Equal(t, []string{"fix: tiny"}, messages(commits))
 	assert.True(t, ParseConventionalCommit(commits[0]).Breaking)
 }
 
@@ -139,8 +139,7 @@ func TestGetTagHistory_TagNameSharedWithBranch(t *testing.T) {
 
 	infos, err := NewService(Config{Path: dir}).GetTagHistory()
 	require.NoError(t, err)
-	require.Len(t, infos, 1)
-	assert.Equal(t, "v1.0.0", infos[0].Tag)
+	assert.Equal(t, []string{"v1.0.0"}, tagNamesOf(infos))
 }
 
 func TestCreateTag_ErrorIncludesGitStderrOnce(t *testing.T) {
@@ -263,7 +262,7 @@ func TestTagListing_IgnoresColumnConfig(t *testing.T) {
 
 	all, err := svc.GetAllTags()
 	require.NoError(t, err)
-	assert.Len(t, all, 3)
+	assert.Equal(t, []string{"1.0.0", "1.1.0", "1.2.0"}, versionStrings(all))
 
 	_, err = svc.resolveVersionTag(version.New(1, 1, 0))
 	assert.NoError(t, err)
@@ -289,9 +288,8 @@ func TestLog_IgnoresShowSignatureAndLogEncoding(t *testing.T) {
 
 	commits, err := NewService(Config{Path: dir}).GetAllCommits()
 	require.NoError(t, err)
-	require.Len(t, commits, 2)
-	assert.Equal(t, "fix: Gerald café", commits[0].Message)
-	assert.Len(t, commits[0].Hash, 40)
+	assert.Equal(t, []string{"fix: Gerald café", "feat: first"}, messages(commits))
+	assert.Regexp(t, `^[0-9a-f]{40}$`, commits[0].Hash)
 	assert.Equal(t, "Rupert", commits[0].Author)
 }
 
@@ -323,8 +321,7 @@ func TestResolveVersionTag_PrefersReachableForm(t *testing.T) {
 
 	history, err := svc.GetTagHistory()
 	require.NoError(t, err)
-	require.Len(t, history, 1)
-	assert.Equal(t, "v1.0.0", history[0].Tag)
+	assert.Equal(t, []string{"v1.0.0"}, tagNamesOf(history))
 	assert.Equal(t, want, history[0].Hash)
 }
 
@@ -353,15 +350,11 @@ func TestTags_BuildMetadataTiesBreakByCreationDate(t *testing.T) {
 	svc := NewService(Config{Path: dir})
 	all, err := svc.GetAllTags()
 	require.NoError(t, err)
-	require.Len(t, all, 2)
-	assert.Equal(t, "1.0.0+b", all[0].String())
-	assert.Equal(t, "1.0.0+a", all[1].String())
+	assert.Equal(t, []string{"1.0.0+b", "1.0.0+a"}, versionStrings(all))
 
 	history, err := svc.GetTagHistory()
 	require.NoError(t, err)
-	require.Len(t, history, 2)
-	assert.Equal(t, "v1.0.0+a", history[0].Tag)
-	assert.Equal(t, "v1.0.0+b", history[1].Tag)
+	assert.Equal(t, []string{"v1.0.0+a", "v1.0.0+b"}, tagNamesOf(history))
 }
 
 func TestParseConventionalCommit_BreakingBeforeTrailers(t *testing.T) {
@@ -553,7 +546,7 @@ func TestCommit_IgnoredFileErrorHasOnePrefix(t *testing.T) {
 	assert.NotContains(t, err.Error(), "failed to add file to git")
 }
 
-func TestCommit_NotARepositoryIsNotMistakenForUnchanged(t *testing.T) {
+func TestCommit_NotARepositoryFails(t *testing.T) {
 	err := NewService(Config{Path: t.TempDir()}).Commit("Gerald.md", "Rupert", "rupert@example.com", "docs: Gerald")
 
 	assert.Error(t, err)
@@ -639,4 +632,16 @@ func TestPushTag_FailureNamesTheTag(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to push tag v1.0.0")
+}
+
+func TestRequireOrigin(t *testing.T) {
+	dir := newRepo(t)
+	svc := NewService(Config{Path: dir})
+
+	err := svc.RequireOrigin()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `no remote named "origin"`)
+
+	run(t, dir, "remote", "add", "origin", t.TempDir())
+	assert.NoError(t, svc.RequireOrigin())
 }

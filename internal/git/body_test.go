@@ -53,8 +53,7 @@ func TestBreakingChangeFooterBumpsMajor(t *testing.T) {
 	svc := NewService(Config{Path: "."})
 	commits, err := svc.GetCommitsSinceTag("1.0.0")
 	require.NoError(t, err)
-	require.Len(t, commits, 1)
-	assert.Equal(t, "fix: tiny", commits[0].Message)
+	require.Equal(t, []string{"fix: tiny"}, messages(commits))
 
 	parsed := ParseConventionalCommit(commits[0])
 	assert.True(t, parsed.Breaking)
@@ -116,9 +115,7 @@ func TestGetAllTags_DedupesPrefixedAndUnprefixed(t *testing.T) {
 
 	tags, err := NewService(Config{Path: "."}).GetAllTags()
 	require.NoError(t, err)
-	require.Len(t, tags, 2)
-	assert.Equal(t, "1.0.0", tags[0].String())
-	assert.Equal(t, "1.1.0", tags[1].String())
+	assert.Equal(t, []string{"1.0.0", "1.1.0"}, versionStrings(tags))
 }
 
 func TestGetCurrentVersion_ReturnsGitErrors(t *testing.T) {
@@ -158,7 +155,7 @@ func TestGetLatestTag_OnlyReachableFromHead(t *testing.T) {
 
 	all, err := svc.GetAllTags()
 	require.NoError(t, err)
-	assert.Len(t, all, 2, "listing all tags is not limited by ancestry")
+	assert.Equal(t, []string{"1.0.0", "2.0.0"}, versionStrings(all), "listing all tags is not limited by ancestry")
 }
 
 func TestGetLatestTag_EmptyRepoHasNoTags(t *testing.T) {
@@ -180,7 +177,7 @@ func TestGetTagHistory_AnnotatedAndLightweight(t *testing.T) {
 
 	infos, err := NewService(Config{Path: "."}).GetTagHistory()
 	require.NoError(t, err)
-	require.Len(t, infos, 2)
+	assert.Equal(t, []string{"2.0.0", "v1.0.0"}, tagNamesOf(infos))
 
 	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	require.NoError(t, err)
