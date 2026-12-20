@@ -85,6 +85,9 @@ var rootCmd = &cobra.Command{
 			return configErr
 		}
 		bindCommandFlags(cmd)
+		if cmd.Name() == "env" {
+			return nil // ship env is a diagnostic: it flags bad values instead of failing on them
+		}
 		if err := validateBoolKeys(); err != nil {
 			return err
 		}
