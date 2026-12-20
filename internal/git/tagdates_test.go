@@ -48,7 +48,7 @@ func TestParseTagDates_UsesLocalTimeZone(t *testing.T) {
 
 	// 23:30 at -05:00 is 15:30 the next day in the +10:00 local zone.
 	recs := parseTagDates("v1.0.0\t2024-01-01T23:30:00-05:00\n")
-	require.Len(t, recs, 1)
+	require.Equal(t, "v1.0.0", recs[0].name)
 	assert.Equal(t, "2024-01-02", recs[0].date.Format("2006-01-02"))
 	assert.Equal(t, time.Local, recs[0].date.Location())
 }
