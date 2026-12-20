@@ -26,7 +26,7 @@ Before changing anything, `release` checks that:
 - the working tree is clean (untracked files always count, whatever `status.showUntrackedFiles` says)
 - the new tag is free: neither `vX.Y.Z` nor `X.Y.Z` exists, on any branch
 - the `origin` remote exists, when `--push` is set
-- the signing key, if one is configured, is usable
+- the signing key, if one is configured, contains only allowed characters (whether the key exists is not checked until git signs)
 
 Each check also runs with `--dry-run`, so a preview fails where the real run would. A dry run with nothing to release exits non-zero with the same `no new commits found since <version>` error as the real run, like `bump --dry-run`.
 
@@ -34,7 +34,7 @@ New tags always use the `v` prefix and are created with the configured `git-comm
 
 ## Failures and recovery
 
-The changelog is written atomically. If committing the changelog fails, the file is restored to its previous content. If a step after the changelog commit fails (tagging, push), nothing is rolled back: the error says what was already done and gives the git command that finishes the release, for example `git tag v1.2.0` or `git push origin v1.2.0`.
+The changelog is written atomically. If committing the changelog fails, the file is restored to its previous content. If a step after the changelog commit fails (tagging, push), nothing is rolled back: the error says what was already done and gives the git command that finishes the release, for example `git tag -a v1.2.0 -m 'Release v1.2.0'` or `git push origin v1.2.0`.
 
 Ship warns when `HEAD` is detached, since the release commit and tag would not belong to a branch.
 
