@@ -368,7 +368,7 @@ func (s *Service) PushTag(tagName string) error {
 func (s *Service) ValidateClean() error {
 	clean, err := s.IsClean()
 	if err != nil {
-		return fmt.Errorf("failed to check repository status: %w", err)
+		return err // IsClean already says "failed to check repository status"
 	}
 	if !clean {
 		return fmt.Errorf("repository has uncommitted changes")
