@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,4 +24,16 @@ func TestInvalidSigningKeyRejectedBeforeAnyWrite(t *testing.T) {
 		}
 	}
 	assert.NoFileExists(t, "CHANGELOG.md")
+}
+
+func TestPushWithoutOriginFailsUpFront(t *testing.T) {
+	taggedRepo(t)
+	commitFile(t, "Gerald.txt", "feat: Gerald")
+	require.NoError(t, exec.Command("git", "remote", "remove", "origin").Run())
+
+	for _, cmd := range []string{"bump", "release"} {
+		_, err := runRoot(t, cmd, "--push", "--dry-run")
+		require.Error(t, err, cmd)
+		assert.Contains(t, err.Error(), `no remote named "origin"`, cmd)
+	}
 }

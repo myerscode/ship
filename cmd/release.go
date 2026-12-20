@@ -135,6 +135,12 @@ func runRelease(cmd *cobra.Command, args []string) error {
 
 	deps := release.NewDeps(opts)
 
+	if opts.Push {
+		if err := deps.Git.RequireOrigin(); err != nil {
+			return err
+		}
+	}
+
 	if opts.DryRun {
 		logger.Print("\n" + strings.Repeat("=", 60))
 		logger.Print("RELEASE PREVIEW")
