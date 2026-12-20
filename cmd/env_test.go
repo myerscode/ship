@@ -5,7 +5,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/spf13/viper"
@@ -70,15 +69,6 @@ func TestEmptyEnvVarIsTreatedAsUnset(t *testing.T) {
 	assert.False(t, config.IsExplicit("signing-key"))
 }
 
-func TestTruncateRunesDoesNotSplitCharacters(t *testing.T) {
-	resetState(t)
-	assert.Equal(t, "ab...", truncateRunes("abcdefgh", 5))
-	assert.Equal(t, "short", truncateRunes("short", 5))
-	got := truncateRunes("ééééééééé", 6)
-	assert.Equal(t, "ééé...", got)
-	assert.True(t, utf8.ValidString(got))
-}
-
 func TestEnvReportsGitDerivedIdentity(t *testing.T) {
 	resetState(t)
 	dir := t.TempDir()
@@ -118,4 +108,31 @@ func TestEnvMarksOnlyInvalidValues(t *testing.T) {
 	out = captureStdout(t, func() { runEnv(envCmd, nil) })
 	assert.Contains(t, lineWith(out, "│ push"), "(invalid)")
 	assert.NotContains(t, lineWith(out, "│ output"), "(invalid)")
+}
+
+func TestEnvPrintsLongValuesInFullAndKeepsTheInvalidMarker(t *testing.T) {
+	resetState(t)
+	isolateHome(t)
+	longURL := "https://github.com/example-org/some-very-long-repository-name-for-Rupert"
+	t.Setenv("SHIP_REPOSITORY_URL", longURL)
+	t.Setenv("SHIP_CHANGELOG_TYPES", `{"improvement":"New"} not json`)
+	initConfig()
+
+	out := captureStdout(t, func() { runEnv(envCmd, nil) })
+
+	assert.Contains(t, lineWith(out, "│ repository-url"), longURL)
+	types := lineWith(out, "│ changelog-types")
+	assert.Contains(t, types, `{"improvement":"New"} not json (invalid)`)
+	assert.NotContains(t, out, "...")
+}
+
+func TestEnvKeepsMultiLineValuesOnOneRow(t *testing.T) {
+	resetState(t)
+	_, project := isolateHome(t)
+	writeShipYaml(t, project, "changelog-header: \"# Title\\n\\nBody text\"\n")
+	initConfig()
+
+	out := captureStdout(t, func() { runEnv(envCmd, nil) })
+
+	assert.Contains(t, lineWith(out, "│ changelog-header"), `# Title\n\nBody text`)
 }
