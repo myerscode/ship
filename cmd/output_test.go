@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -337,4 +338,55 @@ func TestMeaninglessChangelogFlagCombinationsAreRejected(t *testing.T) {
 		assert.NotContains(t, err.Error(), "unknown flag", args)
 	}
 	assert.NoFileExists(t, "CHANGELOG.md")
+}
+
+func TestChangelogCommitRefusesAnIgnoredOutputBeforeWriting(t *testing.T) {
+	for _, args := range [][]string{
+		{"changelog", "--commit", "--auto-approve"},
+		{"changelog", "--regenerate", "--commit", "--auto-approve"},
+		{"changelog", "--reformat", "--commit", "--auto-approve"},
+	} {
+		resetState(t)
+		taggedRepo(t)
+		require.NoError(t, os.WriteFile(".gitignore", []byte("CHANGELOG.md\n"), 0o600))
+		require.NoError(t, os.WriteFile("CHANGELOG.md", []byte("# Rupert's notes\n"), 0o600))
+
+		_, err := runRoot(t, args...)
+
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "ignored by git", args)
+		got, err := os.ReadFile("CHANGELOG.md")
+		require.NoError(t, err)
+		assert.Equal(t, "# Rupert's notes\n", string(got), args)
+	}
+}
+
+func TestChangelogCommitRestoresTheFileWhenTheCommitFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell hooks are not portable to Windows")
+	}
+	for _, args := range [][]string{
+		{"changelog", "--regenerate", "--commit", "--auto-approve"},
+		{"changelog", "--reformat", "--commit", "--auto-approve"},
+	} {
+		resetState(t)
+		taggedRepo(t)
+		original := "# Changelog\n\n## [1.0.0] - January 2, 2025\n\n### Added\n\n* Gerald's entry\n"
+		require.NoError(t, os.WriteFile("CHANGELOG.md", []byte(original), 0o600))
+		require.NoError(t, exec.Command("git", "add", "CHANGELOG.md").Run())
+		gittest.Commit(t, "docs: Arthur changelog")
+		hook := filepath.Join(".git", "hooks", "pre-commit")
+		require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755)) //nolint:gosec // hooks must be executable
+
+		_, err := runRoot(t, args...)
+
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "restored", args)
+		got, err := os.ReadFile("CHANGELOG.md")
+		require.NoError(t, err)
+		assert.Equal(t, original, string(got), args)
+		status, err := exec.Command("git", "status", "--porcelain", "--untracked-files=no").Output()
+		require.NoError(t, err)
+		assert.Empty(t, strings.TrimSpace(string(status)), args)
+	}
 }
