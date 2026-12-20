@@ -27,6 +27,9 @@ func TestCollectOptions_DerivedFromFlags(t *testing.T) {
 	assert.NotContains(t, keys, "template")
 	assert.Contains(t, keys, "git-commit-message")
 	assert.NotContains(t, keys, "show-format")
+	for _, cliOnly := range []string{"regenerate", "show-latest", "latest", "format", "minimal", "full"} {
+		assert.NotContains(t, keys, cliOnly)
+	}
 	assert.NotContains(t, keys, "validate")
 	assert.NotContains(t, keys, "minimal")
 	assert.Contains(t, keys, "changelog-types")
@@ -49,11 +52,11 @@ func TestDetermineSource(t *testing.T) {
 
 	assert.Equal(t, "config", determineSource("output", "SHIP_OUTPUT", flags["output"]))
 	assert.Equal(t, "env", determineSource("push", "SHIP_PUSH", flags["push"]))
-	assert.Equal(t, "default", determineSource("regenerate", "SHIP_REGENERATE", flags["regenerate"]))
+	assert.Equal(t, "default", determineSource("force-bump", "SHIP_FORCE_BUMP", flags["force-bump"]))
 
-	parseAndBind(t, releaseCmd, "--regenerate")
+	parseAndBind(t, releaseCmd, "--force-bump")
 	_, flags = collectOptions()
-	assert.Equal(t, "flag", determineSource("regenerate", "SHIP_REGENERATE", flags["regenerate"]))
+	assert.Equal(t, "flag", determineSource("force-bump", "SHIP_FORCE_BUMP", flags["force-bump"]))
 }
 
 func TestEmptyEnvVarIsTreatedAsUnset(t *testing.T) {

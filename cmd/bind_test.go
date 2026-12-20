@@ -32,7 +32,10 @@ func TestBindCommandFlags_ReleaseFlagsWin(t *testing.T) {
 	assert.True(t, viper.GetBool("force-bump"))
 	assert.Equal(t, "minor", viper.GetString("type"))
 	assert.Equal(t, "REL.md", viper.GetString("output"))
-	assert.True(t, viper.GetBool("regenerate"))
+	regenerate, err := releaseCmd.Flags().GetBool("regenerate")
+	require.NoError(t, err)
+	assert.True(t, regenerate, "--regenerate stays a working flag")
+	assert.False(t, viper.GetBool("regenerate"), "but it is not a viper key")
 	assert.Equal(t, "2.0.0", viper.GetString("bump-version"))
 }
 

@@ -14,7 +14,7 @@ var configKeys = []string{
 	"bump-version", "changelog-date-format", "changelog-header", "changelog-template",
 	"changelog-types", "commit", "debug", "directory", "dry-run", "exclude-types",
 	"force-bump", "git-commit-message", "git-commit-user-email", "git-commit-user-name",
-	"output", "push", "regenerate", "release-commit", "repository-url", "signing-key",
+	"output", "push", "release-commit", "repository-url", "signing-key",
 	"silent", "type", "verbose",
 }
 
@@ -37,7 +37,7 @@ func knownConfigKeys() map[string]bool {
 // boolConfigKeys are the config keys that hold a boolean.
 var boolConfigKeys = []string{
 	"allow-shallow", "auto-approve", "commit", "debug", "dry-run", "force-bump", "push",
-	"regenerate", "release-commit", "silent", "verbose",
+	"release-commit", "silent", "verbose",
 }
 
 // invalidBool reports whether key is a boolean setting whose value (from config or env,

@@ -51,6 +51,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	// Mode flags are CLI-only: a config file or env var must not switch every run into a mode.
 	reformat, _ := cmd.Flags().GetBool("reformat")
 	validateOnly, _ := cmd.Flags().GetBool("validate")
+	regenerate, _ := cmd.Flags().GetBool("regenerate")
 
 	// Check flag combinations before touching the filesystem.
 	if reformat && validateOnly {
@@ -159,7 +160,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no tags found in repository — create some tags first using 'ship bump'")
 	}
 
-	operation, err := changelogService.DetermineOperation(outputPath, cfg.Regenerate)
+	operation, err := changelogService.DetermineOperation(outputPath, regenerate)
 	if err != nil {
 		return fmt.Errorf("failed to determine changelog operation: %w", err)
 	}

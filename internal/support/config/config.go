@@ -117,7 +117,6 @@ type BumpConfig struct {
 type ChangelogConfig struct {
 	CommonConfig
 	Output           string
-	Regenerate       bool
 	Commit           bool
 	Template         string
 	DateFormat       string
@@ -158,7 +157,6 @@ func GetChangelogConfig() ChangelogConfig {
 	return ChangelogConfig{
 		CommonConfig:     common,
 		Output:           viper.GetString("output"),
-		Regenerate:       viper.GetBool("regenerate"),
 		Commit:           viper.GetBool("commit"),
 		Template:         viper.GetString("changelog-template"),
 		DateFormat:       viper.GetString("changelog-date-format"),
