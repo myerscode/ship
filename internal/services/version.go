@@ -110,15 +110,6 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	return currentVersion.Bump(bumpType)
 }
 
-// HasChangesSinceTag checks if there are any commits since the given version.
-func (vs *VersionService) HasChangesSinceTag(currentVersion *version.Version) (bool, error) {
-	commits, err := vs.git.GetCommitsSinceVersion(currentVersion)
-	if err != nil {
-		return false, err
-	}
-	return len(commits) > 0, nil
-}
-
 // graduate returns the final release of a pre-release version.
 func graduate(v *version.Version) *version.Version {
 	return &version.Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch}
