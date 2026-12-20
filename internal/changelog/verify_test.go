@@ -136,3 +136,39 @@ func TestVerifyNoLoss_AllowsHTMLBlockInsideOneItem(t *testing.T) {
 	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n  <div align=\"center\">\n  Gerald\n  </div>\n- Arthur\n"
 	assert.NoError(t, verifyRendered(t, in))
 }
+
+func TestVerifyNoLoss_RefusesTemplateDroppingLinksRefsAndDescriptionText(t *testing.T) {
+	in := "## [1.0.0][release] - 2024-01-01\n\n### Added\n\n- Rupert bumps dep ([abc1234](https://github.com/o/r/commit/abc1234))\n- Gerald adds thing (abcdef12)\n\n[release]: https://example.test/r\n"
+	cases := map[string]struct{ tmpl, want string }{
+		"heading reference": {"{{range .Entries}}## [{{.Version}}] - {{.Date}}\n{{range .Sections}}### {{.Name}}\n{{range .Commits}}- {{.Description}} ({{.ShortHash}})\n{{end}}{{end}}{{end}}", "reference"},
+		"commit link":       {"{{range .Entries}}## [{{.Version}}]{{.Ref}} - {{.Date}}\n{{range .Sections}}### {{.Name}}\n{{range .Commits}}- {{.Description}} ({{.ShortHash}})\n{{end}}{{end}}{{end}}", "abc1234"},
+		"truncated text":    {"{{range .Entries}}## [{{.Version}}]{{.Ref}} - {{.Date}}\n{{range .Sections}}### {{.Name}}\n{{range .Commits}}- {{truncate 8 .Description}} ({{.ShortHash}})\n{{end}}{{end}}{{end}}", "description"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			parsed, err := Parse(in)
+			require.NoError(t, err)
+			tmpl, err := template.New("t").Funcs(templateFuncMap()).Parse(c.tmpl)
+			require.NoError(t, err)
+			out, err := Render(tmpl, NewChangelogData("", parsed.Entries).WithFooter(parsed.Footer))
+			require.NoError(t, err)
+			err = VerifyNoLoss(parsed, in, out)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.want)
+		})
+	}
+}
+
+func TestVerifyNoLoss_ReformattedDateSaysFormatDiffers(t *testing.T) {
+	in := "## [1.0.0] - December 20, 2026\n\n### Added\n\n- Rupert\n"
+	parsed, err := Parse(in)
+	require.NoError(t, err)
+	tmpl, err := template.New("t").Funcs(templateFuncMap()).Parse("{{range .Entries}}## [{{.Version}}] - {{dateFormat \"2006-01-02\" .Date}}\n{{range .Sections}}### {{.Name}}\n{{range .Commits}}- {{.Description}}\n{{end}}{{end}}{{end}}")
+	require.NoError(t, err)
+	out, err := Render(tmpl, NewChangelogData("", parsed.Entries))
+	require.NoError(t, err)
+	err = VerifyNoLoss(parsed, in, out)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "different format")
+	assert.NotContains(t, err.Error(), "dropping")
+}
