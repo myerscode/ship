@@ -132,7 +132,7 @@ func (cs *ChangelogService) ExecuteOperation(op *ChangelogOperation, upcomingVer
 // upcoming version that is the one new entry. Otherwise it is every tag newer
 // than the newest versioned entry in the file that the file does not have yet,
 // falling back to the latest tag (so "already exists" is still reported) when
-// there is nothing newer or the file has no versioned entry to compare with.
+// there is nothing newer. A file with no versioned entry gets every tag.
 func (cs *ChangelogService) updateEntries(path string, upcomingVersion *version.Version) ([]changelog.ChangelogEntry, error) {
 	if upcomingVersion != nil {
 		entry, err := cs.generator.GenerateForUpcomingVersion(upcomingVersion)
@@ -161,20 +161,34 @@ func (cs *ChangelogService) updateEntries(path string, upcomingVersion *version.
 			newest = e.Version
 		}
 	}
-	if newest != nil {
-		missing, err := cs.generator.GenerateForTagsAfter(newest, present)
-		if err != nil {
-			return nil, err
-		}
-		if len(missing) > 0 {
-			return missing, nil
-		}
+	// With no versioned entry (only Unreleased, or empty) every tag is missing.
+	missing, err := cs.generator.GenerateForTagsAfter(newest, present)
+	if err != nil {
+		return nil, err
+	}
+	if len(missing) > 0 {
+		return missing, nil
 	}
 	entry, err := cs.generator.GenerateForLatestTag()
 	if err != nil {
 		return nil, err
 	}
 	return []changelog.ChangelogEntry{*entry}, nil
+}
+
+// HasVersionedEntry reports whether the changelog at path has an entry with a
+// semantic version (an Unreleased-only or empty file has none).
+func (cs *ChangelogService) HasVersionedEntry(path string) bool {
+	parsed, err := cs.parseFile(path)
+	if err != nil {
+		return false
+	}
+	for _, e := range parsed.Entries {
+		if e.Version != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // entriesWithUpcoming prepends an entry for upcomingVersion (commits since the
