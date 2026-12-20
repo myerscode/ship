@@ -17,7 +17,7 @@ Or build from a checkout:
 go build -o ship
 ```
 
-Building requires Go 1.26 or newer (see `go.mod`). Ship runs inside a git repository and needs the `git` binary (version 2.15 or newer) on your `PATH`.
+Building requires Go 1.26 or newer (see `go.mod`). Ship runs inside a git repository and needs the `git` binary (version 2.15 or newer, 2.34 for SSH signing) on your `PATH`.
 
 ## Quick Start
 
