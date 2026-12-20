@@ -52,15 +52,15 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 
 	switch bumpType {
 	case "major":
-		return currentVersion.Bump(version.BumpMajor), nil
+		return currentVersion.Bump(version.BumpMajor)
 	case "minor":
-		return currentVersion.Bump(version.BumpMinor), nil
+		return currentVersion.Bump(version.BumpMinor)
 	case "patch":
 		// A patch step from a pre-release is its graduation (2.0.0-rc.1 -> 2.0.0), not 2.0.1.
 		if currentVersion.PreRelease != "" {
 			return graduate(currentVersion), nil
 		}
-		return currentVersion.Bump(version.BumpPatch), nil
+		return currentVersion.Bump(version.BumpPatch)
 	default:
 		return nil, fmt.Errorf("invalid bump type %q: must be one of major, minor, patch", bumpType)
 	}
@@ -108,7 +108,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 		return graduate(currentVersion), nil
 	}
 
-	return currentVersion.Bump(bumpType), nil
+	return currentVersion.Bump(bumpType)
 }
 
 // HasChangesSinceTag checks if there are any commits since the given version.

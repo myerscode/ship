@@ -142,7 +142,12 @@ func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, e
 	seen := make(map[string]bool)
 	for _, ref := range refs {
 		// v1.0.0 and 1.0.0 are the same version; keep one (resolveVersionTag prefers unprefixed).
-		if v, err := version.Parse(ref.name); err == nil && !seen[v.String()] {
+		v, err := version.Parse(ref.name)
+		if err != nil {
+			logger.Debug("Ignoring tag that is not a usable semantic version", "tag", ref.name, "error", err)
+			continue
+		}
+		if !seen[v.String()] {
 			seen[v.String()] = true
 			found = append(found, dated{v, ref.created, ref.name})
 		}
