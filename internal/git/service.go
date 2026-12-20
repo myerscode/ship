@@ -33,6 +33,9 @@ var (
 	ErrNoSemverTags = errors.New("no valid semantic version tags found")
 	ErrNoCommits    = errors.New("repository has no commits")
 
+	// errTagNotFound means no tag exists for a version; only this error may be read as the start of history.
+	errTagNotFound = errors.New("tag not found")
+
 	// ErrShallowClone and ErrUnreachableTags mean the latest version cannot be trusted, so
 	// falling back to 0.0.0 would release a wrong version.
 	ErrShallowClone    = errors.New("repository is a shallow clone, so version tags and commits may be missing: fetch full history and tags (git fetch --unshallow --tags) or set allow-shallow: true")
@@ -111,10 +114,22 @@ func (s *Service) listTagRefs(extraArgs ...string) ([]tagRefInfo, error) {
 		if name == "" {
 			continue
 		}
-		unix, _ := strconv.ParseInt(created, 10, 64)
+		unix, err := parseCreated(created)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get tags: unreadable date %q for tag %s: %w", created, name, err)
+		}
 		refs = append(refs, tagRefInfo{name: name, created: unix})
 	}
 	return refs, nil
+}
+
+// parseCreated parses a %(creatordate:unix) value; a tag without a date (it points at a
+// tree or blob) reads as 0.
+func parseCreated(s string) (int64, error) {
+	if s = strings.TrimSpace(s); s == "" {
+		return 0, nil
+	}
+	return strconv.ParseInt(s, 10, 64)
 }
 
 // listTagNames returns just the tag names.
@@ -239,7 +254,7 @@ func (s *Service) GetCommitsSinceVersion(v *version.Version) ([]Commit, error) {
 // untagged 0.0.0.
 func (s *Service) sinceTag(v *version.Version) (string, error) {
 	tag, err := s.resolveVersionTag(v)
-	if err != nil && v.Major == 0 && v.Minor == 0 && v.Patch == 0 && v.PreRelease == "" {
+	if errors.Is(err, errTagNotFound) && v.Major == 0 && v.Minor == 0 && v.Patch == 0 && v.PreRelease == "" {
 		return "", nil
 	}
 	return tag, err
@@ -489,7 +504,10 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		if f[2] != "" {
 			hash, author, email = f[2], f[5], f[6]
 		}
-		created, _ := strconv.ParseInt(strings.TrimSpace(f[8]), 10, 64)
+		created, err := parseCreated(f[8])
+		if err != nil {
+			return nil, fmt.Errorf("failed to get tags: unreadable date %q for tag %s: %w", f[8], f[0], err)
+		}
 		info := TagInfo{
 			Tag:         f[0],
 			Author:      author,
@@ -500,7 +518,9 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		// When v1.0.0 and 1.0.0 both exist keep the reachable one, else the unprefixed one.
 		if prev, ok := byVersion[v.String()]; ok {
 			if reachable == nil {
-				reachable = s.reachableTags()
+				if reachable, err = s.reachableTags(); err != nil {
+					return nil, err
+				}
 			}
 			if !preferTag(info.Tag, prev.info.Tag, v.String(), reachable) {
 				continue
@@ -588,7 +608,11 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	switch {
 	case s.tagNames[tag] && s.tagNames[vTag]:
 		// Both forms exist: prefer the one HEAD can reach, since the other may sit on an unmerged branch.
-		if reachable := s.reachableTags(); !reachable[tag] && reachable[vTag] {
+		reachable, err := s.reachableTags()
+		if err != nil {
+			return "", err
+		}
+		if !reachable[tag] && reachable[vTag] {
 			return vTag, nil
 		}
 		return tag, nil
@@ -597,17 +621,20 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 	case s.tagNames[vTag]:
 		return vTag, nil
 	}
-	return "", fmt.Errorf("tag not found for version %s (tried %s and %s)", tag, tag, vTag)
+	return "", fmt.Errorf("%w for version %s (tried %s and %s)", errTagNotFound, tag, tag, vTag)
 }
 
 // reachableTags returns the names of the tags that are ancestors of HEAD.
-func (s *Service) reachableTags() map[string]bool {
-	names, _ := s.listTagNames("--merged", "HEAD")
+func (s *Service) reachableTags() (map[string]bool, error) {
+	names, err := s.listTagNames("--merged", "HEAD")
+	if err != nil {
+		return nil, err
+	}
 	set := make(map[string]bool, len(names))
 	for _, n := range names {
 		set[n] = true
 	}
-	return set
+	return set, nil
 }
 
 // hasNoCommits reports whether the path is a repository whose HEAD does not exist yet.

@@ -429,3 +429,36 @@ func TestGitEnv_NarrowsLocale(t *testing.T) {
 	got := gitEnv([]string{"PATH=/bin", "LC_ALL=de_DE.UTF-8", "LANGUAGE=de", "LC_MESSAGES=de_DE", "LC_CTYPE=en_GB.UTF-8", "GIT_DIR=/x"})
 	assert.Equal(t, []string{"PATH=/bin", "LC_CTYPE=en_GB.UTF-8", "LC_MESSAGES=C"}, got)
 }
+
+func TestSinceTag_OnlyAMissingTagMeansStartOfHistory(t *testing.T) {
+	zero := version.New(0, 0, 0)
+
+	tag, err := NewService(Config{Path: newRepo(t)}).sinceTag(zero)
+	require.NoError(t, err)
+	assert.Empty(t, tag)
+
+	_, err = NewService(Config{Path: newRepo(t)}).sinceTag(version.New(1, 0, 0))
+	assert.ErrorIs(t, err, errTagNotFound)
+
+	_, err = NewService(Config{Path: t.TempDir()}).sinceTag(zero)
+	require.Error(t, err, "a git failure must not read as an unreleased repository")
+	assert.NotErrorIs(t, err, errTagNotFound)
+}
+
+func TestReachableTags_PropagatesGitErrors(t *testing.T) {
+	_, err := NewService(Config{Path: t.TempDir()}).reachableTags()
+	assert.Error(t, err)
+}
+
+func TestParseCreated(t *testing.T) {
+	got, err := parseCreated(" 1700000000 ")
+	require.NoError(t, err)
+	assert.Equal(t, int64(1700000000), got)
+
+	got, err = parseCreated("")
+	require.NoError(t, err)
+	assert.Zero(t, got)
+
+	_, err = parseCreated("yesterday")
+	assert.Error(t, err)
+}
