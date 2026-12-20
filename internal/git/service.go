@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/myerscode/ship/internal/support/logger"
 	"github.com/myerscode/ship/internal/version"
@@ -535,7 +536,17 @@ type TagInfo struct {
 
 // tagHistoryFormat lists, per tag, the name, own and dereferenced object ids, the tagged
 // commit's author, and the creation date. The *-prefixed fields are only set for annotated tags.
-const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)%00%(creatordate:unix)"
+const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:iso-strict)%00%(creatordate:unix)"
+
+// formatTagDate renders git's strict ISO date in the tagger's own zone with English month names,
+// whatever LC_TIME says. An unreadable date is returned as git gave it.
+func formatTagDate(iso string) string {
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(iso))
+	if err != nil {
+		return iso
+	}
+	return t.Format("02 January 2006 at 15:04:05")
+}
 
 // GetTagHistory retrieves tag information sorted by version (latest first),
 // using a single git invocation.
@@ -575,7 +586,7 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 			Author:      author,
 			AuthorEmail: strings.Trim(email, "<>"),
 			Hash:        Commit{Hash: hash}.ShortHash(),
-			Date:        f[7],
+			Date:        formatTagDate(f[7]),
 		}
 		// When v1.0.0 and 1.0.0 both exist keep the reachable one, else the unprefixed one.
 		if prev, ok := byVersion[v.String()]; ok {

@@ -551,3 +551,23 @@ func TestCommit_NotARepositoryIsNotMistakenForUnchanged(t *testing.T) {
 
 	assert.Error(t, err)
 }
+
+func TestGetTagHistory_DateIgnoresLocale(t *testing.T) {
+	t.Setenv("LC_TIME", "fr_FR.UTF-8")
+	dir := newRepo(t)
+	cmd := exec.Command("git", "-C", dir, "-c", "user.name=Rupert", "-c", "user.email=rupert@example.com", "-c", "tag.gpgsign=false", "tag", "-a", "v1.0.0", "-m", "Release")
+	cmd.Env = append(os.Environ(), "GIT_COMMITTER_DATE=2026-12-20T17:32:01+0000")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	infos, err := NewService(Config{Path: dir}).GetTagHistory()
+
+	require.NoError(t, err)
+	require.NotEmpty(t, infos)
+	assert.Equal(t, "20 December 2026 at 17:32:01", infos[0].Date)
+}
+
+func TestFormatTagDate(t *testing.T) {
+	assert.Equal(t, "01 January 2024 at 09:05:00", formatTagDate("2024-01-01T09:05:00+05:30"))
+	assert.Equal(t, "garbage", formatTagDate("garbage"))
+}
