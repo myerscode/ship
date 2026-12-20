@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"text/template"
 
@@ -322,4 +323,38 @@ func TestExecuteRelease_DryRunFailsOnUntrackedFiles(t *testing.T) {
 	_, err := executeWithDefaults(opts)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "uncommitted changes")
+}
+
+// A tag on a branch not merged into HEAD is invisible to GetLatestTag, so it must be caught up front.
+func TestExecuteRelease_TagOnOtherBranchIsRejected(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Arthur initial")
+	gittest.Tag(t, "v1.0.0")
+	main := currentBranch(t)
+
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-b", "Rupert").Run())
+	gittest.WriteFile(t, "b.txt", "b", 0644)
+	gittest.StageFile(t, "b.txt")
+	gittest.Commit(t, "fix: Gerald")
+	gittest.Tag(t, "v1.0.1")
+	require.NoError(t, exec.Command("git", "checkout", "-q", main).Run())
+
+	for _, dry := range []bool{true, false} {
+		opts := defaultOpts(".")
+		opts.DryRun = dry
+		_, err := executeWithDefaults(opts)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "v1.0.1 already exists")
+		assert.Contains(t, err.Error(), "another branch")
+	}
+	assert.NoFileExists(t, "CHANGELOG.md")
+}
+
+func currentBranch(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD").Output()
+	require.NoError(t, err)
+	return strings.TrimSpace(string(out))
 }
