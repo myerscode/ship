@@ -35,8 +35,8 @@ func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResu
 
 		parsed.Type = strings.ToLower(parsed.Type)
 
-		if !parsed.Valid && strings.HasPrefix(commit.Message, `Revert "`) {
-			// git's own revert subject is not a convention violation.
+		if !parsed.Valid && (strings.HasPrefix(commit.Message, `Revert "`) || strings.HasPrefix(commit.Message, `Reapply "`)) {
+			// git's own revert and reapply subjects are not convention violations.
 			result.Ignored = append(result.Ignored, CheckedCommit{
 				Hash:    hash,
 				Message: commit.Message,
