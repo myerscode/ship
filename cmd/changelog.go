@@ -126,7 +126,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("failed to parse changelog: %w", err)
 		}
 
-		gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
+		gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey, AllowShallow: cfg.AllowShallow})
 		// Generation only covers tags reachable from HEAD, so validate the same set.
 		tags, err := gitSvc.GetReachableTags()
 		if err != nil {
@@ -151,6 +151,8 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	gitSvc := git.NewService(git.Config{
 		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
+
+		AllowShallow: cfg.AllowShallow,
 	})
 	changelogService := services.NewChangelogService(gitSvc, config.ChangelogTypes())
 

@@ -38,6 +38,8 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	gitSvc := git.NewService(git.Config{
 		Path:       cfg.Directory,
 		SigningKey: cfg.SigningKey,
+
+		AllowShallow: cfg.AllowShallow,
 	})
 
 	currentVersion, err := gitSvc.GetCurrentVersion()

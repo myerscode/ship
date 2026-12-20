@@ -35,7 +35,7 @@ var (
 
 	// ErrShallowClone and ErrUnreachableTags mean the latest version cannot be trusted, so
 	// falling back to 0.0.0 would release a wrong version.
-	ErrShallowClone    = errors.New("repository is a shallow clone, so the latest version tag may be missing: fetch full history and tags (git fetch --unshallow --tags)")
+	ErrShallowClone    = errors.New("repository is a shallow clone, so version tags and commits may be missing: fetch full history and tags (git fetch --unshallow --tags) or set allow-shallow: true")
 	ErrUnreachableTags = errors.New("version tags exist but none are reachable from HEAD: fetch the history that contains them (git fetch --tags --unshallow) or check out the right branch")
 )
 
@@ -48,6 +48,9 @@ type Config struct {
 	SigningKey string
 	UserName   string // tagger identity for annotated tags; empty uses git's own config
 	UserEmail  string
+	// AllowShallow lets ship run in a shallow clone, where a missing tag or commit range may be
+	// an artefact of the truncated history. Off by default: ship refuses instead.
+	AllowShallow bool
 }
 
 // Service provides all git operations.
@@ -197,6 +200,9 @@ func (s *Service) GetLatestTag() (*version.Version, error) {
 
 // GetAllTags returns all semantic version tags sorted in ascending order.
 func (s *Service) GetAllTags() ([]*version.Version, error) {
+	if err := s.checkNotShallow(); err != nil {
+		return nil, err
+	}
 	versions, _, err := s.listVersions()
 	return versions, err
 }
@@ -379,6 +385,9 @@ func (s *Service) ValidateClean() error {
 // GetCurrentVersion returns the current version from the latest tag, or 0.0.0 when the
 // repository has no semver tags. Any other failure is returned.
 func (s *Service) GetCurrentVersion() (*version.Version, error) {
+	if err := s.checkNotShallow(); err != nil {
+		return nil, err
+	}
 	v, err := s.GetLatestTag()
 	if errors.Is(err, ErrNoTags) || errors.Is(err, ErrNoSemverTags) {
 		if err := s.checkNoHiddenVersions(); err != nil {
@@ -392,14 +401,22 @@ func (s *Service) GetCurrentVersion() (*version.Version, error) {
 	return v, nil
 }
 
-// checkNoHiddenVersions errors when a missing reachable version tag could be an artefact of
-// a shallow clone or an unrelated branch rather than a repository that was never released.
-func (s *Service) checkNoHiddenVersions() error {
-	if out, err := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository")); err == nil {
-		if err := shallowError(string(out)); err != nil {
-			return err
-		}
+// checkNotShallow errors in a shallow clone unless Config.AllowShallow is set: even when some
+// tag is reachable, a higher one may lie beyond the fetched depth and the planned version
+// would already exist upstream.
+func (s *Service) checkNotShallow() error {
+	if s.config.AllowShallow {
+		return nil
 	}
+	if out, err := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository")); err == nil {
+		return shallowError(string(out))
+	}
+	return nil
+}
+
+// checkNoHiddenVersions errors when a missing reachable version tag could be an artefact of
+// an unrelated branch rather than a repository that was never released.
+func (s *Service) checkNoHiddenVersions() error {
 	if all, _, err := s.listVersions(); err == nil && len(all) > 0 {
 		return ErrUnreachableTags
 	}

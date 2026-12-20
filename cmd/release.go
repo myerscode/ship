@@ -45,6 +45,7 @@ func init() {
 	releaseCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 
 	// Release-specific flags
+	releaseCmd.Flags().Bool("allow-shallow", false, allowShallowUsage)
 	releaseCmd.Flags().Bool("release-commit", false, "create a separate empty release commit and tag it (default: tag the changelog commit)")
 
 }
@@ -88,6 +89,7 @@ func runRelease(cmd *cobra.Command, args []string) error {
 		Push:          viper.GetBool("push"),
 		AutoApprove:   viper.GetBool("auto-approve"),
 		DryRun:        viper.GetBool("dry-run"),
+		AllowShallow:  viper.GetBool("allow-shallow"),
 		ReleaseCommit: viper.GetBool("release-commit"),
 		Git: release.GitIdentity{
 			SigningKey: viper.GetString("signing-key"),
