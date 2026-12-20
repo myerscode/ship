@@ -153,3 +153,29 @@ func TestCalculateNewVersion_PreReleaseGraduation(t *testing.T) {
 		})
 	}
 }
+
+func TestCalculateNewVersion_ForcedBumpFromPreRelease(t *testing.T) {
+	tests := []struct {
+		current, bumpType, want string
+	}{
+		{"1.2.0-rc.1", "patch", "1.2.0"},
+		{"1.2.0-rc.1", "minor", "1.2.0"},
+		{"1.2.0-rc.1", "major", "2.0.0"},
+		{"2.0.0-rc.1", "major", "2.0.0"},
+		{"2.0.0-rc.1", "minor", "2.0.0"},
+		{"1.2.3-beta.2", "patch", "1.2.3"},
+		{"1.2.3-beta.2", "minor", "1.3.0"},
+		{"1.2.3-beta.2", "major", "2.0.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.current+" "+tt.bumpType, func(t *testing.T) {
+			current, err := version.Parse(tt.current)
+			require.NoError(t, err)
+
+			got, err := NewVersionService(nil).CalculateNewVersion(current, true, tt.bumpType, "")
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.String())
+		})
+	}
+}

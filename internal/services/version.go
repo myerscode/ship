@@ -50,20 +50,19 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 	// Otherwise use bump type
 	logger.Info("Forced version bump", "type", bumpType)
 
+	var level string
 	switch bumpType {
-	case "major":
-		return currentVersion.Bump(version.BumpMajor)
-	case "minor":
-		return currentVersion.Bump(version.BumpMinor)
-	case "patch":
-		// A patch step from a pre-release is its graduation (2.0.0-rc.1 -> 2.0.0), not 2.0.1.
-		if currentVersion.PreRelease != "" {
-			return graduate(currentVersion), nil
-		}
-		return currentVersion.Bump(version.BumpPatch)
+	case "major", "minor", "patch":
+		level = bumpType
 	default:
 		return nil, fmt.Errorf("invalid bump type %q: must be one of major, minor, patch", bumpType)
 	}
+	// A step no bigger than what the pre-release already carries is its graduation
+	// (2.0.0-rc.1 -> 2.0.0, 1.2.0-rc.1 -> 1.2.0), as in the automatic path.
+	if currentVersion.PreRelease != "" && bumpRank(level) <= impliedRank(currentVersion) {
+		return graduate(currentVersion), nil
+	}
+	return currentVersion.Bump(level)
 }
 
 // calculateAutomaticBump analyzes commits to determine the appropriate bump type
