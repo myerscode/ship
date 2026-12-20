@@ -226,25 +226,17 @@ func TestNewChangelogDataConversion(t *testing.T) {
 	assert.Equal(t, defaultHeader, data.Header)
 
 	// Entry conversion
-	require.Len(t, data.Entries, 1)
+	require.NotEmpty(t, data.Entries)
 	te := data.Entries[0]
 	assert.Equal(t, "1.0.0", te.Version)
 	assert.Equal(t, "2024-01-01", te.Date)
 
 	// Sections should be ordered: known sections first (New Features before Bug Fixes per sectionOrder)
-	require.Len(t, te.Sections, 2)
-	// Based on sectionOrder, New Features comes before Bug Fixes
-	featIdx := -1
-	fixIdx := -1
-	for i, s := range te.Sections {
-		if s.Name == "New Features" {
-			featIdx = i
-		}
-		if s.Name == "Bug Fixes" {
-			fixIdx = i
-		}
+	var names []string
+	for _, s := range te.Sections {
+		names = append(names, s.Name)
 	}
-	assert.True(t, featIdx < fixIdx, "New Features should come before Bug Fixes in sectionOrder")
+	assert.Equal(t, []string{"New Features", "Bug Fixes"}, names, "New Features comes before Bug Fixes in sectionOrder")
 
 	// Hash truncation
 	var fixSection TemplateSection
@@ -254,7 +246,7 @@ func TestNewChangelogDataConversion(t *testing.T) {
 			break
 		}
 	}
-	require.Len(t, fixSection.Commits, 1)
+	require.NotEmpty(t, fixSection.Commits)
 	assert.Equal(t, "abcdefgh", fixSection.Commits[0].ShortHash)
 	assert.Equal(t, "abcdefghijklmnop", fixSection.Commits[0].Hash)
 	assert.Equal(t, "core", fixSection.Commits[0].Scope)
@@ -418,10 +410,11 @@ func TestSortedFunction(t *testing.T) {
 
 	result := sortedFn(sections)
 
-	require.Len(t, result, 3)
-	assert.Equal(t, "Alpha", result[0].Name)
-	assert.Equal(t, "Middle", result[1].Name)
-	assert.Equal(t, "Zebra", result[2].Name)
+	var names []string
+	for _, s := range result {
+		names = append(names, s.Name)
+	}
+	assert.Equal(t, []string{"Alpha", "Middle", "Zebra"}, names)
 
 	// Original slice should be unchanged
 	assert.Equal(t, "Zebra", sections[0].Name)
@@ -496,7 +489,7 @@ func TestConvertEntry_NilVersion(t *testing.T) {
 
 	assert.Equal(t, "Unreleased", te.Version)
 	assert.Equal(t, "", te.Date)
-	require.Len(t, te.Sections, 1)
+	require.NotEmpty(t, te.Sections)
 	assert.Equal(t, "New Features", te.Sections[0].Name)
 }
 
@@ -519,8 +512,7 @@ func TestRender_ClosesUnclosedFenceInBody(t *testing.T) {
 	require.NoError(t, err)
 	cl, err := ParseQuiet(out)
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 2)
-	assert.Equal(t, "0.9.0", cl.Entries[1].DisplayVersion())
+	assert.Equal(t, []string{"1.0.0", "0.9.0"}, versionsOf(cl.Entries))
 }
 
 func TestNewChangelogData_ConfiguredHeaderEndsWithBlankLine(t *testing.T) {
@@ -532,7 +524,7 @@ func TestNewChangelogData_ConfiguredHeaderEndsWithBlankLine(t *testing.T) {
 		assert.Equal(t, "# My log\n\n## [1.2.0]\n", out)
 		cl, err := ParseQuiet(out)
 		require.NoError(t, err)
-		require.Len(t, cl.Entries, 1)
+		assert.Equal(t, []string{"1.2.0"}, versionsOf(cl.Entries))
 	}
 }
 

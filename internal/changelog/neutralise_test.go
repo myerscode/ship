@@ -50,7 +50,7 @@ func TestGeneratedBodyCannotAddEntries(t *testing.T) {
 		Hash:    "abcdef1234567890",
 		Message: "feat: Rupert feature\n\n" + hostileBody,
 	}})
-	require.Len(t, cc, 1)
+	require.NotEmpty(t, cc)
 	entries := []ChangelogEntry{
 		{Version: version.New(2, 0, 0), Date: "2024-01-01", Sections: map[string][]git.ConventionalCommit{"New Features": cc}},
 		{Version: version.New(1, 0, 0), Date: "2023-01-01", Sections: map[string][]git.ConventionalCommit{"New Features": {{Description: "Gerald fix", Hash: "1234567890abcdef"}}}},

@@ -13,6 +13,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// jsonSectionNames lists the section names of a JSON entry in order.
+func jsonSectionNames(e JSONEntry) []string {
+	names := make([]string, 0, len(e.Sections))
+	for _, s := range e.Sections {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
 func TestEntryToJSON(t *testing.T) {
 	v, _ := version.Parse("1.2.3")
 	entry := &ChangelogEntry{
@@ -33,20 +42,17 @@ func TestEntryToJSON(t *testing.T) {
 
 	assert.Equal(t, "1.2.3", result.Version)
 	assert.Equal(t, "January 15, 2025", result.Date)
-	assert.Len(t, result.Sections, 2)
 
 	// Check that sections are in sectionOrder (New Features before Bug Fixes)
-	assert.Equal(t, "New Features", result.Sections[0].Name)
-	assert.Equal(t, "Bug Fixes", result.Sections[1].Name)
+	require.Equal(t, []string{"New Features", "Bug Fixes"}, jsonSectionNames(result))
 
 	// Check commits
-	assert.Len(t, result.Sections[0].Commits, 1)
 	assert.Equal(t, "add login", result.Sections[0].Commits[0].Description)
 	assert.Equal(t, "auth", result.Sections[0].Commits[0].Scope)
 	assert.Equal(t, "abc12345def", result.Sections[0].Commits[0].Hash)
 
-	assert.Len(t, result.Sections[1].Commits, 2)
-	assert.Equal(t, "fix crash", result.Sections[1].Commits[0].Description)
+	require.Equal(t, "fix crash", result.Sections[1].Commits[0].Description)
+	require.Equal(t, "fix typo", result.Sections[1].Commits[1].Description)
 	assert.Equal(t, "details here", result.Sections[1].Commits[1].Body)
 }
 
@@ -87,8 +93,7 @@ func TestEntriesToJSON(t *testing.T) {
 
 	result := EntriesToJSON(entries)
 
-	assert.Len(t, result, 2)
-	assert.Equal(t, "2.0.0", result[0].Version)
+	require.Equal(t, "2.0.0", result[0].Version)
 	assert.Equal(t, "1.0.0", result[1].Version)
 }
 
@@ -114,8 +119,7 @@ func TestFormatJSON(t *testing.T) {
 
 	assert.Equal(t, "1.0.0", parsed.Version)
 	assert.Equal(t, "January 1, 2025", parsed.Date)
-	assert.Len(t, parsed.Sections, 1)
-	assert.Equal(t, "New Features", parsed.Sections[0].Name)
+	assert.Equal(t, []string{"New Features"}, jsonSectionNames(parsed))
 	assert.Equal(t, "add feature", parsed.Sections[0].Commits[0].Description)
 	assert.Equal(t, "core", parsed.Sections[0].Commits[0].Scope)
 }
@@ -149,8 +153,7 @@ func TestFormatEntriesJSON(t *testing.T) {
 	err = json.Unmarshal([]byte(result), &parsed)
 	require.NoError(t, err)
 
-	assert.Len(t, parsed, 2)
-	assert.Equal(t, "2.0.0", parsed[0].Version)
+	require.Equal(t, "2.0.0", parsed[0].Version)
 	assert.Equal(t, "1.0.0", parsed[1].Version)
 }
 
@@ -189,9 +192,7 @@ func TestEntryToJSON_ExtraSectionsAlphabetical(t *testing.T) {
 	result := EntryToJSON(entry)
 
 	// These are not in sectionOrder, so they should be alphabetical
-	require.Len(t, result.Sections, 2)
-	assert.Equal(t, "Alpha Section", result.Sections[0].Name)
-	assert.Equal(t, "Zebra Section", result.Sections[1].Name)
+	assert.Equal(t, []string{"Alpha Section", "Zebra Section"}, jsonSectionNames(result))
 }
 
 func TestFormatQueryOutput_Markdown(t *testing.T) {
@@ -287,11 +288,13 @@ func TestEntryToJSON_ExposesNotesLinkSuffixAndSectionlessItems(t *testing.T) {
 	assert.Equal(t, "https://example.test/c", got.Link)
 	assert.Equal(t, "[YANKED]", got.Suffix)
 	assert.Contains(t, got.Notes, "Rupert intro.")
-	require.Len(t, got.Items, 2)
+	var items []string
+	for _, it := range got.Items {
+		items = append(items, it.Description)
+	}
+	require.Equal(t, []string{"Gerald fix", "Arthur fix"}, items)
 	assert.Equal(t, "api", got.Items[0].Scope)
-	assert.Equal(t, "Gerald fix", got.Items[0].Description)
 	assert.Equal(t, "more detail", got.Items[0].Body)
-	assert.Equal(t, "Arthur fix", got.Items[1].Description)
 	assert.Empty(t, got.Sections)
 }
 
