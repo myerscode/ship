@@ -12,7 +12,8 @@ import (
 // ErrNotInteractive is returned when a confirmation is needed but stdin is not a terminal.
 var ErrNotInteractive = errors.New("confirmation required but no interactive terminal is available; pass --auto-approve to proceed without prompting")
 
-// isInteractive reports whether prompts can be answered. Replaceable in tests.
+// isInteractive reports whether prompts can be answered: only stdin matters, because the
+// prompt is drawn on stderr. Replaceable in tests.
 var isInteractive = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
 // Confirm prompts the user for confirmation unless auto-approve is enabled.

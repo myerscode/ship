@@ -1,6 +1,8 @@
 package prompt
 
 import (
+	"io"
+	"os"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
@@ -158,9 +160,21 @@ func BubblesConfirmWithDetails(title string, details []string) (bool, error) {
 	return runConfirm(newConfirmModel(title, details))
 }
 
+// confirmOutput is where the prompt is drawn. It is stderr so command output on stdout
+// (`ship release > out.txt`) stays clean and the prompt stays visible. confirmInput nil
+// means the terminal on stdin. Both are replaceable in tests.
+var (
+	confirmOutput io.Writer = os.Stderr
+	confirmInput  io.Reader
+)
+
 // runConfirm runs the prompt and reports whether the user confirmed.
 func runConfirm(model confirmModel) (bool, error) {
-	finalModel, err := tea.NewProgram(model).Run()
+	opts := []tea.ProgramOption{tea.WithOutput(confirmOutput)}
+	if confirmInput != nil {
+		opts = append(opts, tea.WithInput(confirmInput))
+	}
+	finalModel, err := tea.NewProgram(model, opts...).Run()
 	if err != nil {
 		return false, err
 	}
