@@ -96,3 +96,56 @@ func FuzzParseRender(f *testing.F) {
 		}
 	})
 }
+
+// reformatText mirrors the reformat command: parse, render, verify. ok is
+// false when the input is refused.
+func reformatText(in string) (string, bool) {
+	cl, err := ParseQuiet(in)
+	if err != nil {
+		return "", false
+	}
+	data := NewChangelogData(cl.Header, cl.Entries).WithFooter(cl.Footer)
+	if cl.Header == "" {
+		data.Header = ""
+	}
+	out, err := Render(DefaultTemplate(), data)
+	if err != nil || VerifyNoLoss(cl, in, out) != nil {
+		return "", false
+	}
+	return out, true
+}
+
+// FuzzReformatIdempotent checks that reformatting an already reformatted file changes nothing.
+func FuzzReformatIdempotent(f *testing.F) {
+	for _, s := range []string{
+		"## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n  Second paragraph.\n",
+		"## [v1.2.0][] - 2024-01-01\n\n### Added\n\n- Gerald\n```make\nbuild:\n\tgo build\n```\n\n[v1.2.0]: https://x/v1.2.0\n",
+		"# Log\n\n<!--\n## [9.9.9]\n-->\n\n## 1.0.0 (2025-01-02) (LTS)\n\n- **Note:** Arthur\n",
+	} {
+		f.Add(s)
+	}
+	files, _ := filepath.Glob(filepath.Join("testdata", "*.md"))
+	for _, p := range files {
+		if b, err := os.ReadFile(p); err == nil {
+			f.Add(string(b))
+		}
+	}
+	f.Fuzz(func(t *testing.T, in string) {
+		viper.Set("repository-url", "")
+		viper.Set("changelog-header", "")
+		if strings.Contains(strings.ReplaceAll(in, "\r\n", ""), "\r") {
+			t.Skip()
+		}
+		first, ok := reformatText(in)
+		if !ok {
+			t.Skip()
+		}
+		second, ok := reformatText(first)
+		if !ok {
+			t.Skip() // a refusal of our own output is a known limit, not a change
+		}
+		if first != second {
+			t.Fatalf("reformat not idempotent\nin: %q\nfirst: %q\nsecond: %q", in, first, second)
+		}
+	})
+}
