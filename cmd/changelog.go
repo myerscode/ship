@@ -57,6 +57,16 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	if reformat && validateOnly {
 		return fmt.Errorf("--reformat and --validate are mutually exclusive")
 	}
+	if regenerate && (reformat || validateOnly) {
+		mode := "--reformat"
+		if validateOnly {
+			mode = "--validate"
+		}
+		return fmt.Errorf("%s and --regenerate cannot be combined: %s does not rebuild the changelog", mode, mode)
+	}
+	if validateOnly && cfg.Commit {
+		return fmt.Errorf("--validate and --commit cannot be combined: validation writes nothing to commit")
+	}
 
 	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
@@ -73,7 +83,16 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load template: %w", err)
 	}
 
-	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", outputRel, "dry-run", cfg.DryRun, "commit", cfg.Commit)
+	mode := "Generating changelog"
+	switch {
+	case reformat:
+		mode = "Reformatting changelog"
+	case validateOnly:
+		mode = "Validating changelog"
+	case regenerate:
+		mode = "Regenerating changelog"
+	}
+	logger.Info(mode, "directory", cfg.Directory, "output", outputRel, "dry-run", cfg.DryRun, "commit", cfg.Commit)
 
 	if reformat {
 		changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
