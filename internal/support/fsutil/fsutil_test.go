@@ -69,3 +69,21 @@ func TestExists(t *testing.T) {
 		assert.True(t, Exists(tmpDir))
 	})
 }
+
+func TestWriteFile_KeepsExistingModeAndLeavesNoTempFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Gerald.md")
+	require.NoError(t, os.WriteFile(path, []byte("x"), 0o664))
+	require.NoError(t, os.Chmod(path, 0o664))
+
+	require.NoError(t, WriteFile(path, []byte("y")))
+
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o664), info.Mode().Perm())
+	}
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Len(t, entries, 1)
+}
