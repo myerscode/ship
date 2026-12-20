@@ -1,6 +1,7 @@
 package git
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -439,10 +440,23 @@ func (s *Service) checkTagFree(tagName string) error {
 	return nil
 }
 
+// pushTimeout bounds `git push`; it is a variable so tests can shorten it.
+var (
+	pushTimeout   = 10 * time.Minute
+	pushKillGrace = 5 * time.Second
+)
+
 // PushTag pushes a tag to the remote repository
 func (s *Service) PushTag(tagName string) error {
-	cmd := gitCmd("-C", s.config.Path, "push", "origin", tagRef(tagName))
+	// A stalled network or credential helper must not hang a CI job until the runner gives up.
+	ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
+	defer cancel()
+	cmd := gitCmdContext(ctx, "-C", s.config.Path, "push", "origin", tagRef(tagName))
+	cmd.WaitDelay = pushKillGrace // helpers that outlive git must not keep the call open
 	if _, err := runGit(cmd); err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("failed to push tag %s: timed out after %s: %w", tagName, pushTimeout, err)
+		}
 		return fmt.Errorf("failed to push tag %s: %w", tagName, err)
 	}
 	return nil
