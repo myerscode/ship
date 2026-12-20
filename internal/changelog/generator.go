@@ -3,6 +3,7 @@ package changelog
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/viper"
@@ -101,24 +102,59 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 		return []ChangelogEntry{}, nil
 	}
 
-	var entries []ChangelogEntry
-
+	// Tags with no changelog-relevant commits are kept, because validation
+	// reports a tag without an entry as missing from a regenerated file.
+	idx := make([]int, 0, len(tags))
 	for i := len(tags) - 1; i >= 0; i-- {
-		tag := tags[i]
-		previousTag := previousTagFor(tags, i)
-
-		entry, err := g.generateEntryForTag(tag, previousTag)
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
-		}
-
-		// Tags with no changelog-relevant commits are kept, because validation
-		// reports a tag without an entry as missing from a regenerated file.
-		entries = append(entries, entry)
+		idx = append(idx, i)
 	}
+	return g.entriesFor(tags, idx)
+}
 
+// entriesFor generates the entry for tags[i] for each i in idx and returns them
+// in that order. The first runs alone to fill the git service's lazy caches;
+// the rest run on a few workers, because each one is a separate git log.
+func (g *Generator) entriesFor(tags []*version.Version, idx []int) ([]ChangelogEntry, error) {
+	entries := make([]ChangelogEntry, len(idx))
+	errs := make([]error, len(idx))
+	gen := func(n int) {
+		i := idx[n]
+		entries[n], errs[n] = g.generateEntryForTag(tags[i], previousTagFor(tags, i))
+	}
+	if len(idx) > 0 {
+		gen(0)
+	}
+	var (
+		wg   sync.WaitGroup
+		next = make(chan int)
+	)
+	for w := 0; w < min(maxWorkers, len(idx)-1); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for n := range next {
+				gen(n)
+			}
+		}()
+	}
+	for n := 1; n < len(idx); n++ {
+		if errs[0] != nil {
+			break
+		}
+		next <- n
+	}
+	close(next)
+	wg.Wait()
+	for n, err := range errs {
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tags[idx[n]].String(), err)
+		}
+	}
 	return entries, nil
 }
+
+// maxWorkers bounds the git processes a full changelog run starts at once.
+const maxWorkers = 8
 
 // previousTagFor returns the tag a changelog entry for tags[i] is measured from:
 // the previous tag of any kind for a pre-release, the previous stable tag for a
@@ -141,20 +177,14 @@ func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
 
-	var entries []ChangelogEntry
+	var idx []int
 	for i := len(tags) - 1; i >= 0; i-- {
-		tag := tags[i]
-		if (floor != nil && !tag.IsGreaterThan(floor)) || skip[tag.String()] {
+		if (floor != nil && !tags[i].IsGreaterThan(floor)) || skip[tags[i].String()] {
 			continue
 		}
-		previousTag := previousTagFor(tags, i)
-		entry, err := g.generateEntryForTag(tag, previousTag)
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
-		}
-		entries = append(entries, entry)
+		idx = append(idx, i)
 	}
-	return entries, nil
+	return g.entriesFor(tags, idx)
 }
 
 // GenerateForLatestTag generates changelog entry for the latest tag
