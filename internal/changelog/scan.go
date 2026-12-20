@@ -76,10 +76,17 @@ func fenceStep(open, text string) (delim bool, now string) {
 	if mark == "" {
 		return false, open
 	}
+	info := strings.TrimLeft(text, " \t")[len(mark):]
 	if open == "" {
+		// An info string after a backtick fence cannot itself contain a backtick.
+		if mark[0] == '`' && strings.Contains(info, "`") {
+			return false, open
+		}
 		return true, mark
 	}
-	if mark[0] == open[0] && len(mark) >= len(open) {
+	// Only a marker of the same character, at least as long and followed by
+	// nothing but spaces closes the fence; "```go" inside a block is content.
+	if mark[0] == open[0] && len(mark) >= len(open) && strings.TrimSpace(info) == "" {
 		return true, ""
 	}
 	return false, open

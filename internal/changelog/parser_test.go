@@ -623,3 +623,18 @@ func TestParse_ColonInsideBoldScope(t *testing.T) {
 	assert.Contains(t, out, "- **core**: add Rupert (")
 	assert.NotContains(t, out, "**core:**")
 }
+
+func TestParse_FenceClosesOnlyWithBareMarker(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n  ```md\n  ```go\n  ## [9.9.9] - 2099-01-01\n  ````\n\n## [0.9.0] - 2023-01-01\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 2)
+	assert.Equal(t, "0.9.0", cl.Entries[1].DisplayVersion())
+	assert.Contains(t, cl.Entries[0].Sections["Added"][0].Body, "```go")
+}
+
+func TestParse_InlineCodeLineIsNotAFence(t *testing.T) {
+	cl, err := Parse("## [1.0.0]\n\n- Rupert\n  ```inline``` text\n\n## [0.9.0]\n")
+	require.NoError(t, err)
+	assert.Len(t, cl.Entries, 2)
+}
