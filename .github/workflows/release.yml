@@ -33,8 +33,14 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
+      - name: Vet
+        run: go vet ./...
+
       - name: Run tests
-        run: go test ./...
+        run: go test -race ./...
+
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   release:
     name: Release
@@ -55,6 +61,14 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: 'go.mod'
+
+      - name: Warn when post-release cannot run
+        env:
+          NIGHTLY_UPDATE_TOKEN: ${{ secrets.NIGHTLY_UPDATE_TOKEN }}
+        run: |
+          if [ -z "$NIGHTLY_UPDATE_TOKEN" ]; then
+            echo "::warning::NIGHTLY_UPDATE_TOKEN is empty: the release is created with GITHUB_TOKEN, so post-release.yml will not run"
+          fi
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
