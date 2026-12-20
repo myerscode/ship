@@ -17,7 +17,6 @@
 
 # # Changelog Settings
 # output: "CHANGELOG.md"    # Output file for the changelog
-# regenerate: false         # Regenerate the entire changelog from all tags
 # commit: false             # Automatically commit the changelog file to git (changelog command only)
 
 # # Release Settings
