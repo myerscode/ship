@@ -15,7 +15,7 @@ ship init [flags]
 
 By default, runs an interactive wizard that asks about common workflow preferences and generates a config file. Use `--minimal` or `--full` to skip interaction.
 
-The git commit identity keys (`git-commit-user-name`, `git-commit-user-email`) are written commented out, with your git config values as examples, so they never override the repository's git identity unless you uncomment them. Without them, ship uses the repository's git `user.name` and `user.email`.
+The git commit identity keys (`git-commit-user-name`, `git-commit-user-email`) are written commented out, with your git config values as examples, so they never override anyone's own git identity unless you uncomment them. Without them, ship uses the git `user.name` and `user.email` of whoever runs it, then `Ship Bot` / `ship@localhost`.
 
 Ship later finds this file when you run it from the same directory, or with `--directory` pointing at this repository. See [Configuration](../configuration.md#config-file) for discovery and precedence.
 
@@ -53,6 +53,8 @@ ship init --full
 # Ship Configuration
 
 # Git Commit Configuration
+# Not set by default: commits and tags use each person's own git user.name and
+# user.email (then "Ship Bot" / "ship@localhost"). Uncomment to pin a shared identity.
 # git-commit-user-name: "Rupert"
 # git-commit-user-email: "rupert@example.com"
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
@@ -109,14 +111,16 @@ changelog-date-format: "January 2, 2006"
 release-commit: false
 
 # Git Commit Configuration
-# The identity defaults to the repository's git user.name and user.email.
+# Not set by default: the identity is the git user.name and user.email of whoever runs
+# ship (then "Ship Bot" / "ship@localhost"), so teammates and CI use their own.
+# Uncomment to pin one shared identity for everyone.
 # git-commit-user-name: "Rupert"
 # git-commit-user-email: "rupert@example.com"
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
 
-# GPG Signing
+# Signing
 signing-key: ""
 
 # Changelog Type Mapping
