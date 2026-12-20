@@ -189,30 +189,7 @@ func convertEntry(entry ChangelogEntry) TemplateEntry {
 		Notes:   closeFences(entry.Notes),
 	}
 
-	// Render known sections in sectionOrder first
-	rendered := make(map[string]bool)
-	for _, name := range sectionOrder {
-		commits, ok := entry.Sections[name]
-		if !ok {
-			continue
-		}
-		te.Sections = append(te.Sections, TemplateSection{
-			Name:    name,
-			Commits: convertCommits(commits),
-		})
-		rendered[name] = true
-	}
-
-	// Remaining sections alphabetically
-	var extra []string
-	for name := range entry.Sections {
-		if !rendered[name] {
-			extra = append(extra, name)
-		}
-	}
-	sort.Strings(extra)
-
-	for _, name := range extra {
+	for _, name := range orderedSectionNames(entry.Sections) {
 		te.Sections = append(te.Sections, TemplateSection{
 			Name:    name,
 			Commits: convertCommits(entry.Sections[name]),

@@ -73,3 +73,15 @@ func (s *Service) GetTagDates() (map[string]time.Time, error) {
 	}
 	return dates, nil
 }
+
+// LoadTagCache reads the tag names the service caches for resolving versions to
+// tags. Call it before using the service from several goroutines: the cache is
+// filled on first use without a lock.
+func (s *Service) LoadTagCache() error {
+	// The zero version names no real tag; only the cache fill matters here.
+	_, err := s.resolveVersionTag(&version.Version{})
+	if s.tagNames == nil {
+		return err
+	}
+	return nil
+}
