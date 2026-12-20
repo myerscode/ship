@@ -11,7 +11,7 @@ permissions:
 jobs:
   automerge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    uses: myerscode/workflows/.github/workflows/dependabot-auto-merge.yml@v1
+    uses: myerscode/workflows/.github/workflows/dependabot-auto-merge.yml@bb64dd5f47fc2f217d5b04800c06010a41923bf6 # v1
     with:
       merge-method: squash
       highest-auto-merge: minor
