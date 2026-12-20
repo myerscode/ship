@@ -3,6 +3,8 @@ package release
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"text/template"
 
 	"github.com/myerscode/ship/internal/git"
@@ -186,7 +188,8 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		logger.Info("Creating release commit", "message", releaseCommitMessage)
 		if err := gitSvc.CommitEmpty(opts.Git.UserName, opts.Git.UserEmail, releaseCommitMessage); err != nil {
 			return nil, fmt.Errorf("changelog was committed but the release commit failed: %w\n"+
-				"to finish by hand, run: git commit --allow-empty -m %q && git tag %s", err, releaseCommitMessage, tagName)
+				"to finish by hand, run these commands:\n  %s\n  %s", err,
+				commitHint(releaseCommitMessage, opts.Git.SigningKey), tagHint(tagName, opts.Git.SigningKey))
 		}
 
 		logger.Info("Creating tag", "tag", tagName)
@@ -195,7 +198,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 	if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 		return nil, fmt.Errorf("changelog was committed but tag %s was not created: %w\n"+
-			"to finish by hand, run: git tag %s", tagName, err, tagName)
+			"to finish by hand, run:\n  %s", tagName, err, tagHint(tagName, opts.Git.SigningKey))
 	}
 	result.TagCreated = true
 
@@ -203,9 +206,36 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		logger.Info("Pushing tag only (the branch is not pushed)", "tag", tagName)
 		if err := gitSvc.PushVersionTag(newVersion); err != nil {
 			return nil, fmt.Errorf("tag %s was created locally but pushing it failed: %w\n"+
-				"to finish by hand, run: git push origin %s", tagName, err, tagName)
+				"to finish by hand, run:\n  git push origin %s", tagName, err, shellQuote(tagName))
 		}
 	}
 
 	return result, nil
+}
+
+// tagHint is the command that creates the same annotated (and, with a key, signed) tag ship creates.
+func tagHint(tagName, signingKey string) string {
+	cmd := "git tag -a " + shellQuote(tagName) + " -m " + shellQuote("Release "+tagName)
+	if signingKey != "" {
+		cmd += " -u " + shellQuote(signingKey)
+	}
+	return cmd
+}
+
+// commitHint is the command that creates the empty release commit.
+func commitHint(message, signingKey string) string {
+	if signingKey != "" {
+		return "git -c user.signingkey=" + shellQuote(signingKey) + " commit --allow-empty -S -m " + shellQuote(message)
+	}
+	return "git commit --allow-empty -m " + shellQuote(message)
+}
+
+var shellSafe = regexp.MustCompile(`^[A-Za-z0-9._/@:+=%-]+$`)
+
+// shellQuote quotes s for a POSIX shell, leaving plain words as they are.
+func shellQuote(s string) string {
+	if shellSafe.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
