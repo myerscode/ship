@@ -12,25 +12,31 @@ type tagDate struct {
 	date time.Time
 }
 
-// forEachTagRef lists "<tag name>\t<creator date>" for the refs under pattern.
+// forEachTagRef lists "<tag name>\t<creator date>\t<target commit date>" for the refs under pattern.
 // creatordate is the tagger date for an annotated tag and the commit date for a lightweight one.
+// An annotated tag without a tagger line (legacy or imported) has no creator date, so the
+// date of the commit it points at is listed too.
 func forEachTagRef(path, pattern string) (string, error) {
-	cmd := exec.Command("git", "-C", path, "for-each-ref", "--format=%(refname:strip=2)%09%(creatordate:iso-strict)", pattern)
+	cmd := exec.Command("git", "-C", path, "for-each-ref", "--format=%(refname:strip=2)%09%(creatordate:iso-strict)%09%(*committerdate:iso-strict)", pattern)
 	cmd.Env = cleanGitEnv(os.Environ())
 	out, err := cmd.Output()
 	return string(out), err
 }
 
-// parseTagDates parses forEachTagRef output, skipping lines whose date does not parse.
+// parseTagDates parses forEachTagRef output, skipping lines with no usable date.
 // Dates are returned in the local time zone so entries read the same as an upcoming one.
 func parseTagDates(out string) []tagDate {
 	var res []tagDate
 	for _, l := range strings.Split(out, "\n") {
-		name, date, ok := strings.Cut(strings.TrimSpace(l), "\t")
-		if !ok {
+		fields := strings.Split(strings.TrimSpace(l), "\t")
+		if len(fields) < 2 {
 			continue
 		}
-		t, err := time.Parse(time.RFC3339, date)
+		name := fields[0]
+		t, err := time.Parse(time.RFC3339, fields[1])
+		if err != nil && len(fields) > 2 {
+			t, err = time.Parse(time.RFC3339, fields[2])
+		}
 		if err != nil {
 			continue
 		}

@@ -2,6 +2,7 @@ package git
 
 import (
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,4 +55,32 @@ func TestParseTagDates_UsesLocalTimeZone(t *testing.T) {
 	require.Len(t, recs, 1)
 	assert.Equal(t, "2024-01-02", recs[0].date.Format("2006-01-02"))
 	assert.Equal(t, time.Local, recs[0].date.Location())
+}
+
+func TestTagDates_TaggerlessAnnotatedTagFallsBackToTargetCommitDate(t *testing.T) {
+	gittest.InitRepository(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2020-02-03T04:05:06Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2020-02-03T04:05:06Z")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+
+	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	obj := "object " + strings.TrimSpace(string(head)) + "\ntype commit\ntag v1.0.0\n\nArthur legacy tag\n"
+	hash := exec.Command("git", "hash-object", "-t", "tag", "--literally", "-w", "--stdin")
+	hash.Stdin = strings.NewReader(obj)
+	tagObj, err := hash.Output()
+	require.NoError(t, err)
+	require.NoError(t, exec.Command("git", "update-ref", "refs/tags/v1.0.0", strings.TrimSpace(string(tagObj))).Run())
+
+	want := time.Date(2020, 2, 3, 4, 5, 6, 0, time.UTC)
+	svc := NewService(Config{Path: "."})
+	dates, err := svc.GetTagDates()
+	require.NoError(t, err)
+	assert.True(t, dates["1.0.0"].Equal(want), "got %s", dates["1.0.0"])
+
+	single, err := svc.GetVersionTagDate(version.New(1, 0, 0))
+	require.NoError(t, err)
+	assert.True(t, single.Equal(want), "got %s", single)
 }
