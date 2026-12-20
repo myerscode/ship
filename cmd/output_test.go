@@ -321,3 +321,20 @@ func TestReleaseAcceptsTemplateFlag(t *testing.T) {
 	assert.NotContains(t, err.Error(), "unknown flag")
 	assert.Contains(t, err.Error(), "Nope", "the template was used, so its render error surfaces")
 }
+
+func TestMeaninglessChangelogFlagCombinationsAreRejected(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+
+	for _, args := range [][]string{
+		{"changelog", "--reformat", "--regenerate"},
+		{"changelog", "--validate", "--regenerate"},
+		{"changelog", "--validate", "--commit"},
+		{"changelog", "--reformat", "--validate"},
+	} {
+		_, err := runRoot(t, args...)
+		require.Error(t, err, args)
+		assert.NotContains(t, err.Error(), "unknown flag", args)
+	}
+	assert.NoFileExists(t, "CHANGELOG.md")
+}
