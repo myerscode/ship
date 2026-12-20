@@ -39,6 +39,9 @@ var (
 	ErrUnreachableTags = errors.New("version tags exist but none are reachable from HEAD: fetch the history that contains them (git fetch --tags --unshallow) or check out the right branch")
 )
 
+// MinGitVersion is the oldest git ship supports (rev-parse --is-shallow-repository, for-each-ref --merged).
+const MinGitVersion = "2.15"
+
 // Config holds all git-related configuration in one place.
 type Config struct {
 	Path       string
@@ -392,13 +395,27 @@ func (s *Service) GetCurrentVersion() (*version.Version, error) {
 // checkNoHiddenVersions errors when a missing reachable version tag could be an artefact of
 // a shallow clone or an unrelated branch rather than a repository that was never released.
 func (s *Service) checkNoHiddenVersions() error {
-	if out, err := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository")); err == nil && strings.TrimSpace(string(out)) == "true" {
-		return ErrShallowClone
+	if out, err := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--is-shallow-repository")); err == nil {
+		if err := shallowError(string(out)); err != nil {
+			return err
+		}
 	}
 	if all, _, err := s.listVersions(); err == nil && len(all) > 0 {
 		return ErrUnreachableTags
 	}
 	return nil
+}
+
+// shallowError interprets `git rev-parse --is-shallow-repository` output. Git older than 2.15
+// echoes the unknown flag and exits 0, which would silently disable shallow detection.
+func shallowError(out string) error {
+	switch out = strings.TrimSpace(out); out {
+	case "true":
+		return ErrShallowClone
+	case "false":
+		return nil
+	}
+	return fmt.Errorf("git rev-parse --is-shallow-repository gave unexpected output %q: ship requires git %s or newer", out, MinGitVersion)
 }
 
 // CreateVersionTag creates a version tag with a release message.
