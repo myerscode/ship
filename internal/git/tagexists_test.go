@@ -1,6 +1,7 @@
 package git
 
 import (
+	"os/exec"
 	"testing"
 
 	"github.com/myerscode/ship/internal/version"
@@ -25,4 +26,17 @@ func TestTagExists(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want, got, v.String())
 	}
+}
+
+func TestIsDetachedHead(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.WriteFile(t, "Rupert.txt", "r", 0644)
+	gittest.StageFile(t, "Rupert.txt")
+	gittest.Commit(t, "feat: Rupert")
+	svc := NewService(Config{Path: "."})
+	assert.False(t, svc.IsDetachedHead())
+
+	require.NoError(t, exec.Command("git", "checkout", "-q", "--detach").Run())
+
+	assert.True(t, svc.IsDetachedHead())
 }
