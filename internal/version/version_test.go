@@ -313,3 +313,10 @@ func TestParse_CoreBeyondIntIsRejected(t *testing.T) {
 	_, err := Parse("99999999999999999999.0.0")
 	assert.Error(t, err)
 }
+
+func TestBump_UnknownTypeIsAnError(t *testing.T) {
+	got, err := New(1, 2, 3).Bump("mnior")
+
+	assert.Nil(t, got)
+	assert.Error(t, err)
+}
