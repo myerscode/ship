@@ -264,6 +264,9 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 	}
 
 	data := changelog.NewChangelogData(parsed.Header, parsed.Entries).WithFooter(parsed.Footer)
+	if parsed.Header == "" {
+		data.Header = "" // a file without a preamble stays without one
+	}
 	result, err := changelog.Render(tmpl, data)
 	if err != nil {
 		return "", fmt.Errorf("failed to render changelog: %w", err)
