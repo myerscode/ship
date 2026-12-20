@@ -109,6 +109,11 @@ func TestBuildVersionKeepsLdflagsValue(t *testing.T) {
 	assert.Equal(t, "1.2.3", buildVersion("1.2.3"))
 }
 
+func TestBuildVersionHasNoLeadingV(t *testing.T) {
+	assert.Equal(t, "1.2.3", buildVersion("v1.2.3"), "a tag-derived ldflags value")
+	assert.Equal(t, "dev", buildVersion("dev"))
+}
+
 func TestInitWritesNoActiveGitIdentity(t *testing.T) {
 	resetState(t)
 	isolateHome(t)
