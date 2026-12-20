@@ -25,6 +25,7 @@ func parseAndBind(t *testing.T, c *cobra.Command, args ...string) {
 }
 
 func TestBindCommandFlags_ReleaseFlagsWin(t *testing.T) {
+	resetState(t)
 	parseAndBind(t, releaseCmd, "--push", "--force-bump", "--type", "minor", "-o", "REL.md", "--regenerate", "--bump-version", "2.0.0")
 
 	assert.True(t, viper.GetBool("push"))
@@ -36,6 +37,7 @@ func TestBindCommandFlags_ReleaseFlagsWin(t *testing.T) {
 }
 
 func TestBindCommandFlags_BumpAndChangelogStillBind(t *testing.T) {
+	resetState(t)
 	parseAndBind(t, bumpCmd, "--push", "--type", "major")
 	assert.True(t, viper.GetBool("push"))
 	assert.Equal(t, "major", viper.GetString("type"))
@@ -46,6 +48,7 @@ func TestBindCommandFlags_BumpAndChangelogStillBind(t *testing.T) {
 }
 
 func TestBindCommandFlags_UnsetFlagKeepsDefault(t *testing.T) {
+	resetState(t)
 	parseAndBind(t, releaseCmd)
 
 	assert.False(t, viper.GetBool("push"))

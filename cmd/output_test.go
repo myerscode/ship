@@ -23,6 +23,7 @@ func taggedRepo(t *testing.T) {
 }
 
 func TestOutputPathEscapingRepoIsRejected(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	for _, args := range [][]string{
@@ -38,6 +39,7 @@ func TestOutputPathEscapingRepoIsRejected(t *testing.T) {
 }
 
 func TestChangelogShowAcceptsOutputFlag(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	out := "HISTORY.md"
 
@@ -49,6 +51,7 @@ func TestChangelogShowAcceptsOutputFlag(t *testing.T) {
 }
 
 func TestChangelogAcceptsAbsoluteOutputInsideRepo(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	abs, err := filepath.Abs("ABS.md")
 	require.NoError(t, err)
@@ -60,6 +63,7 @@ func TestChangelogAcceptsAbsoluteOutputInsideRepo(t *testing.T) {
 }
 
 func TestBumpDryRunFailsOnUntrackedFiles(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	commitFile(t, "c.txt", "feat: Arthur more")
 	gittest.WriteFile(t, "untracked.txt", "x", 0644)
@@ -89,6 +93,7 @@ func captureStdout(t *testing.T, fn func()) string {
 }
 
 func TestSilentKeepsBumpPreview(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	commitFile(t, "c.txt", "feat: Arthur more")
 
@@ -100,6 +105,7 @@ func TestSilentKeepsBumpPreview(t *testing.T) {
 }
 
 func TestSilentKeepsValidationOutput(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
@@ -112,6 +118,7 @@ func TestSilentKeepsValidationOutput(t *testing.T) {
 }
 
 func TestTypeWithoutForceBumpIsRejected(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	for _, args := range [][]string{
@@ -129,6 +136,7 @@ func TestTypeWithoutForceBumpIsRejected(t *testing.T) {
 }
 
 func TestHistoryWithoutTTYPrintsPlainTable(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	out := captureStdout(t, func() {
@@ -141,6 +149,7 @@ func TestHistoryWithoutTTYPrintsPlainTable(t *testing.T) {
 }
 
 func TestMutuallyExclusiveFlagsReportedBeforeTemplateLoad(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	_, err := runRoot(t, "changelog", "--reformat", "--validate", "--template", "missing.tmpl")
@@ -150,6 +159,7 @@ func TestMutuallyExclusiveFlagsReportedBeforeTemplateLoad(t *testing.T) {
 }
 
 func TestTemplateResolvedRelativeToDirectory(t *testing.T) {
+	resetState(t)
 	repo := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "Gerald.tmpl"), []byte("x"), 0o600))
 	t.Chdir(t.TempDir())
@@ -162,6 +172,7 @@ func TestTemplateResolvedRelativeToDirectory(t *testing.T) {
 }
 
 func TestChangelogUpToDateIsNotAnError(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
 	require.NoError(t, err)
@@ -176,6 +187,7 @@ func TestChangelogUpToDateIsNotAnError(t *testing.T) {
 }
 
 func TestValidateIgnoresTagsOnUnmergedBranches(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
 	require.NoError(t, err)

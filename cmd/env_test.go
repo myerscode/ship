@@ -14,6 +14,7 @@ import (
 )
 
 func TestCollectOptions_DerivedFromFlags(t *testing.T) {
+	resetState(t)
 	options, _ := collectOptions()
 
 	keys := map[string]ConfigOption{}
@@ -35,6 +36,7 @@ func TestCollectOptions_DerivedFromFlags(t *testing.T) {
 }
 
 func TestDetermineSource(t *testing.T) {
+	resetState(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 	project := t.TempDir()
@@ -55,6 +57,7 @@ func TestDetermineSource(t *testing.T) {
 }
 
 func TestEmptyEnvVarIsTreatedAsUnset(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	t.Setenv("SHIP_SIGNING_KEY", "")
 	initConfig()
@@ -65,6 +68,7 @@ func TestEmptyEnvVarIsTreatedAsUnset(t *testing.T) {
 }
 
 func TestTruncateRunesDoesNotSplitCharacters(t *testing.T) {
+	resetState(t)
 	assert.Equal(t, "ab...", truncateRunes("abcdefgh", 5))
 	assert.Equal(t, "short", truncateRunes("short", 5))
 	got := truncateRunes("ééééééééé", 6)
@@ -73,6 +77,7 @@ func TestTruncateRunesDoesNotSplitCharacters(t *testing.T) {
 }
 
 func TestEnvReportsGitDerivedIdentity(t *testing.T) {
+	resetState(t)
 	dir := t.TempDir()
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Rupert"}} {
 		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
@@ -99,9 +104,8 @@ func lineWith(out, key string) string {
 }
 
 func TestEnvMarksOnlyInvalidValues(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
-	viper.Reset()
-	t.Cleanup(viper.Reset)
 	initConfig()
 	out := captureStdout(t, func() { runEnv(envCmd, nil) })
 	assert.NotContains(t, out, "(invalid)")
