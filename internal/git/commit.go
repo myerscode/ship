@@ -40,6 +40,7 @@ type ConventionalCommit struct {
 	Breaking    bool
 	Valid       bool // true when the subject matched the conventional commit format
 	Hash        string
+	Link        string // link target of the commit reference in a parsed changelog; empty for generated commits
 	Author      string
 	AuthorEmail string
 	Date        string
