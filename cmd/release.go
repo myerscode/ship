@@ -142,39 +142,32 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 
 	if opts.DryRun {
-		logger.Print("\n" + strings.Repeat("=", 60))
-		logger.Print("RELEASE PREVIEW")
-		logger.Print(strings.Repeat("=", 60))
-
 		result, err := release.ExecuteRelease(opts, deps)
 		if err != nil {
 			return fmt.Errorf("failed to preview release: %w", err)
 		}
 
+		logger.Print("\n" + strings.Repeat("=", 60))
+		logger.Print("RELEASE PREVIEW")
+		logger.Print(strings.Repeat("=", 60))
+
 		logger.Print(fmt.Sprintf("Current version: %s", result.CurrentVersion.StringWithPrefix()))
 
-		// Check if there are any changes to release
-		if result.NewVersion == nil {
-			logger.Print("New version:     (no changes)")
-			logger.Print("\nNo changes found since last tag.")
-			logger.Print("Use --force-bump to create a release anyway.")
-		} else {
-			logger.Print(fmt.Sprintf("New version:     %s", result.NewVersion.StringWithPrefix()))
-			logger.Print("\nActions that would be performed:")
-			logger.Print(fmt.Sprintf("1. Update changelog: %s", result.ChangelogPath))
-			logger.Print("2. Commit changelog to git")
+		logger.Print(fmt.Sprintf("New version:     %s", result.NewVersion.StringWithPrefix()))
+		logger.Print("\nActions that would be performed:")
+		logger.Print(fmt.Sprintf("1. Update changelog: %s", result.ChangelogPath))
+		logger.Print("2. Commit changelog to git")
 
-			if opts.ReleaseCommit {
-				logger.Print("3. Create empty release commit")
-				logger.Print(fmt.Sprintf("4. Tag release commit: %s", result.NewVersion.StringWithPrefix()))
-				if opts.Push {
-					logger.Print("5. Push tag to remote (the branch is not pushed)")
-				}
-			} else {
-				logger.Print(fmt.Sprintf("3. Tag changelog commit: %s", result.NewVersion.StringWithPrefix()))
-				if opts.Push {
-					logger.Print("4. Push tag to remote (the branch is not pushed)")
-				}
+		if opts.ReleaseCommit {
+			logger.Print("3. Create empty release commit")
+			logger.Print(fmt.Sprintf("4. Tag release commit: %s", result.NewVersion.StringWithPrefix()))
+			if opts.Push {
+				logger.Print("5. Push tag to remote (the branch is not pushed)")
+			}
+		} else {
+			logger.Print(fmt.Sprintf("3. Tag changelog commit: %s", result.NewVersion.StringWithPrefix()))
+			if opts.Push {
+				logger.Print("4. Push tag to remote (the branch is not pushed)")
 			}
 		}
 

@@ -99,16 +99,13 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		ChangelogPath:  opts.Changelog.Output,
 	}
 
-	// A dry run previews even when there is nothing to release, but still
-	// reports real failures (e.g. an invalid --type).
+	// A dry run fails the way the real release would, including "no new commits".
 	if opts.DryRun {
-		if versionErr != nil && (opts.Bump.Force || !noNewCommits(versionService, currentVersion)) {
+		if versionErr != nil {
 			return nil, versionErr
 		}
-		if newVersion != nil {
-			if err := gitSvc.EnsureTagFree(newVersion); err != nil {
-				return nil, err
-			}
+		if err := gitSvc.EnsureTagFree(newVersion); err != nil {
+			return nil, err
 		}
 		// Same check as a real release so CI previews fail the way the release would.
 		if err := gitSvc.ValidateClean(); err != nil {
@@ -211,10 +208,4 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 
 	return result, nil
-}
-
-// noNewCommits reports whether the automatic bump failed only because nothing was committed since the current version.
-func noNewCommits(vs *services.VersionService, current *version.Version) bool {
-	changed, err := vs.HasChangesSinceTag(current)
-	return err == nil && !changed
 }

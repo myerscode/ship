@@ -300,7 +300,7 @@ func TestExecuteRelease_DryRunReportsInvalidBumpType(t *testing.T) {
 	assert.Contains(t, err.Error(), "invalid bump type")
 }
 
-func TestExecuteRelease_DryRunWithNoNewCommitsStillPreviews(t *testing.T) {
+func TestExecuteRelease_DryRunWithNoNewCommitsFailsLikeRealRun(t *testing.T) {
 	gittest.InitRepository(t)
 	gittest.Tag(t, "v1.0.0")
 
@@ -308,9 +308,9 @@ func TestExecuteRelease_DryRunWithNoNewCommitsStillPreviews(t *testing.T) {
 	opts.DryRun = true
 	opts.Bump.Force = false
 
-	result, err := executeWithDefaults(opts)
-	require.NoError(t, err)
-	assert.Nil(t, result.NewVersion)
+	_, err := executeWithDefaults(opts)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no new commits found since 1.0.0")
 }
 
 func TestExecuteRelease_DryRunFailsOnUntrackedFiles(t *testing.T) {
