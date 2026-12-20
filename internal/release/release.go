@@ -93,6 +93,13 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		return nil, err
 	}
 
+	// git add refuses an ignored file, so the release could never commit it: stop before writing.
+	if ignored, err := gitSvc.IsIgnored(opts.Changelog.Output); err != nil {
+		return nil, err
+	} else if ignored {
+		return nil, fmt.Errorf("%s is ignored by git, so ship cannot commit it: choose another --output or remove it from your ignore rules", opts.Changelog.Output)
+	}
+
 	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.Bump.Force, opts.Bump.Type, opts.Bump.CustomVersion)
 
 	if gitSvc.IsDetachedHead() {
@@ -161,6 +168,11 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		changelogPath = filepath.Join(opts.Directory, changelogPath)
 	}
 
+	snapshot, err := gitSvc.SnapshotFile(opts.Changelog.Output)
+	if err != nil {
+		return nil, err
+	}
+
 	operation, err := changelogService.DetermineOperation(changelogPath, opts.Changelog.Regenerate)
 	if err != nil {
 		return nil, err
@@ -175,7 +187,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	logger.Info("Committing changelog", "file", opts.Changelog.Output)
 	if err := gitSvc.Commit(opts.Changelog.Output, opts.Git.UserName, opts.Git.UserEmail, changelogCommitMessage); err != nil {
 		// Leave the tree as it was, otherwise the dirty-tree check blocks the next run.
-		if rerr := gitSvc.RestoreFile(opts.Changelog.Output); rerr != nil {
+		if rerr := snapshot.Restore(); rerr != nil {
 			return nil, fmt.Errorf("%w\n%s was written but could not be restored (%v); restore it by hand before retrying", err, opts.Changelog.Output, rerr)
 		}
 		return nil, fmt.Errorf("%w\n%s was restored to its pre-release state; fix the problem and run the release again", err, opts.Changelog.Output)
