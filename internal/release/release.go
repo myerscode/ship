@@ -220,7 +220,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		if err := gitSvc.CommitEmpty(opts.Git.UserName, opts.Git.UserEmail, releaseCommitMessage); err != nil {
 			return nil, fmt.Errorf("changelog was committed but the release commit failed: %w\n"+
 				"to finish by hand, run these commands:\n  %s\n  %s", err,
-				commitHint(releaseCommitMessage, opts.Git.SigningKey), tagHint(tagName, opts.Git.SigningKey))
+				commitHint(releaseCommitMessage, opts.Git), tagHint(tagName, opts.Git))
 		}
 
 		logger.Info("Creating tag", "tag", tagName)
@@ -229,7 +229,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	}
 	if err := gitSvc.CreateVersionTag(newVersion); err != nil {
 		return nil, fmt.Errorf("changelog was committed but tag %s was not created: %w\n"+
-			"to finish by hand, run:\n  %s", tagName, err, tagHint(tagName, opts.Git.SigningKey))
+			"to finish by hand, run:\n  %s", tagName, err, tagHint(tagName, opts.Git))
 	}
 	result.TagCreated = true
 
@@ -244,21 +244,51 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	return result, nil
 }
 
-// tagHint is the command that creates the same annotated (and, with a key, signed) tag ship creates.
-func tagHint(tagName, signingKey string) string {
-	cmd := "git tag -a " + shellQuote(tagName) + " -m " + shellQuote("Release "+tagName)
-	if signingKey != "" {
-		cmd += " -u " + shellQuote(signingKey)
+// identityArgs are the -c overrides ship passes to git so the hint commits and tags as ship does.
+func identityArgs(id GitIdentity) []string {
+	var args []string
+	if id.UserName != "" {
+		args = append(args, "-c", "user.name="+id.UserName)
 	}
-	return cmd
+	if id.UserEmail != "" {
+		args = append(args, "-c", "user.email="+id.UserEmail)
+	}
+	return args
 }
 
-// commitHint is the command that creates the empty release commit.
-func commitHint(message, signingKey string) string {
-	if signingKey != "" {
-		return "git -c user.signingkey=" + shellQuote(signingKey) + " commit --allow-empty -S -m " + shellQuote(message)
+// gitHint renders a git command line with every argument shell-quoted.
+func gitHint(args ...string) string {
+	quoted := []string{"git"}
+	for _, a := range args {
+		quoted = append(quoted, shellQuote(a))
 	}
-	return "git commit --allow-empty -m " + shellQuote(message)
+	return strings.Join(quoted, " ")
+}
+
+// tagHint is the command that creates the same annotated (and, with a key, signed) tag ship
+// creates, with the same identity and signature-format overrides (see git.Service.CreateTag).
+func tagHint(tagName string, id GitIdentity) string {
+	args := append(git.SigningFormatArgs(id.SigningKey), identityArgs(id)...)
+	args = append(args, "tag", "-a", tagName, "-m", "Release "+tagName)
+	if id.SigningKey != "" {
+		args = append(args, "-u", id.SigningKey)
+	}
+	return gitHint(args...)
+}
+
+// commitHint is the command that creates the empty release commit, with the same overrides
+// ship passes (see git.Service.commitWithUser).
+func commitHint(message string, id GitIdentity) string {
+	args := identityArgs(id)
+	if id.SigningKey != "" {
+		args = append(args, git.SigningFormatArgs(id.SigningKey)...)
+		args = append(args, "-c", "user.signingkey="+id.SigningKey)
+	}
+	args = append(args, "commit", "-m", message, "--allow-empty")
+	if id.SigningKey != "" {
+		args = append(args, "-S")
+	}
+	return gitHint(args...)
 }
 
 var shellSafe = regexp.MustCompile(`^[A-Za-z0-9._/@:+=%-]+$`)

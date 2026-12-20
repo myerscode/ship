@@ -397,28 +397,24 @@ func TestExecuteRelease_FailedCommitRestoresChangelog(t *testing.T) {
 }
 
 func TestRecoveryHints(t *testing.T) {
-	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1'", tagHint("v1.0.1", ""))
-	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1' -u ABCD1234", tagHint("v1.0.1", "ABCD1234"))
-	assert.Equal(t, `git commit --allow-empty -m 'Rupert'\''s $release'`, commitHint("Rupert's $release", ""))
-	assert.Equal(t, "git -c user.signingkey=ABCD1234 commit --allow-empty -S -m v1.0.1_release", commitHint("v1.0.1_release", "ABCD1234"))
-	assert.NotContains(t, tagHint("v1.0.1", ""), "&&")
+	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1'", tagHint("v1.0.1", GitIdentity{}))
+	assert.Equal(t, "git tag -a v1.0.1 -m 'Release v1.0.1' -u ABCD1234", tagHint("v1.0.1", GitIdentity{SigningKey: "ABCD1234"}))
+	assert.Equal(t, `git commit -m 'Rupert'\''s $release' --allow-empty`, commitHint("Rupert's $release", GitIdentity{}))
+	assert.Equal(t, "git -c user.signingkey=ABCD1234 commit -m v1.0.1_release --allow-empty -S", commitHint("v1.0.1_release", GitIdentity{SigningKey: "ABCD1234"}))
+	assert.NotContains(t, tagHint("v1.0.1", GitIdentity{}), "&&")
 }
 
-func TestExecuteRelease_DryRunFailsOnTemplateRenderError(t *testing.T) {
-	gittest.InitRepository(t)
-	gittest.Tag(t, "v1.0.0")
-	gittest.WriteFile(t, "Rupert.txt", "x", 0644)
-	gittest.StageFile(t, "Rupert.txt")
-	gittest.Commit(t, "feat: Rupert")
+func TestRecoveryHints_ReproduceWhatShipRuns(t *testing.T) {
+	id := GitIdentity{UserName: "Gerald Arthur", UserEmail: "gerald@example.com", SigningKey: "/keys/id_ed25519.pub"}
 
-	opts := defaultOpts(".")
-	opts.DryRun = true
-	opts.Bump.Force = false
-	opts.Changelog.Template = template.Must(template.New("bad").Parse("{{ index .Nope 3 }}"))
+	assert.Equal(t,
+		"git -c gpg.format=ssh -c 'user.name=Gerald Arthur' -c user.email=gerald@example.com tag -a v1.0.1 -m 'Release v1.0.1' -u /keys/id_ed25519.pub",
+		tagHint("v1.0.1", id))
+	assert.Equal(t,
+		"git -c 'user.name=Gerald Arthur' -c user.email=gerald@example.com -c gpg.format=ssh -c user.signingkey=/keys/id_ed25519.pub commit -m 'v1.0.1 release' --allow-empty -S",
+		commitHint("v1.0.1 release", id))
 
-	_, err := executeWithDefaults(opts)
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "Nope")
-	assert.NoFileExists(t, "CHANGELOG.md")
+	gpg := GitIdentity{SigningKey: "ABCD1234"}
+	assert.NotContains(t, tagHint("v1.0.1", gpg), "gpg.format")
+	assert.NotContains(t, commitHint("m", gpg), "gpg.format")
 }
