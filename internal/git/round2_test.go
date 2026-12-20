@@ -325,3 +325,22 @@ func TestTags_BuildMetadataTiesBreakByCreationDate(t *testing.T) {
 	assert.Equal(t, "v1.0.0+a", history[0].Tag)
 	assert.Equal(t, "v1.0.0+b", history[1].Tag)
 }
+
+func TestParseConventionalCommit_BreakingBeforeTrailers(t *testing.T) {
+	tests := map[string]string{
+		"trailer after":    "BREAKING CHANGE: gone\n\nCo-authored-by: Arthur <a@example.com>",
+		"squash separator": "* feat: Rupert\n\nBREAKING CHANGE: gone\n\n---------\n\nCo-authored-by: Arthur <a@example.com>",
+		"two trailers":     "Prose.\n\nBREAKING CHANGE: gone\n\nReviewed-by: Gerald\n\nCo-authored-by: Arthur <a@example.com>",
+	}
+	for name, body := range tests {
+		t.Run(name, func(t *testing.T) {
+			cc := ParseConventionalCommit(Commit{Message: "fix: tiny", Body: body})
+			assert.True(t, cc.Breaking)
+			assert.Contains(t, cc.Footer, "Co-authored-by")
+			assert.NotContains(t, cc.Body, "BREAKING")
+		})
+	}
+
+	prose := Commit{Message: "fix: tiny", Body: "BREAKING CHANGE: in prose\n\nSome closing words.\n\nCo-authored-by: Arthur <a@example.com>"}
+	assert.False(t, ParseConventionalCommit(prose).Breaking)
+}
