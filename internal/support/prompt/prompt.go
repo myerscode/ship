@@ -28,7 +28,7 @@ func Confirm(message string, autoApprove bool) (bool, error) {
 		return false, ErrNotInteractive
 	}
 
-	return BubblesConfirm(message)
+	return runConfirm(newConfirmModel(message, nil))
 }
 
 // ConfirmWithDetails prompts the user with detailed information before confirmation
@@ -41,5 +41,5 @@ func ConfirmWithDetails(title string, details []string, autoApprove bool) (bool,
 		return false, ErrNotInteractive
 	}
 
-	return BubblesConfirmWithDetails(title, details)
+	return runConfirm(newConfirmModel(title, details))
 }

@@ -2,21 +2,71 @@ package logger
 
 import (
 	"bytes"
+	"io"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestLoggerAvailableWithoutInitialize(t *testing.T) {
-	// The package-level init() sets up a no-op logger.
-	// Calling log functions before Initialize should not panic.
-	assert.NotPanics(t, func() {
-		Debug("test debug")
-		Info("test info")
-		Warn("test warn")
-		Print("test print")
-		Success("test success")
-	})
+// captureStderr runs fn and returns what it wrote to os.Stderr (where Initialize points the logger).
+func captureStderr(t *testing.T, fn func()) string {
+	t.Helper()
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	orig := os.Stderr
+	os.Stderr = w
+	t.Cleanup(func() { os.Stderr = orig })
+	fn()
+	os.Stderr = orig
+	require.NoError(t, w.Close())
+	out, err := io.ReadAll(r)
+	require.NoError(t, err)
+	return string(out)
+}
+
+func logAtEveryLevel() {
+	Debug("debug-line")
+	Info("info-line")
+	Warn("warn-line")
+	Success("success-line")
+}
+
+func TestLevelsDecideWhatIsLogged(t *testing.T) {
+	t.Cleanup(func() { Initialize(SilentLevel) })
+
+	var got string
+
+	got = captureStderr(t, func() { Initialize(DebugLevel); logAtEveryLevel() })
+	for _, line := range []string{"debug-line", "info-line", "warn-line", "success-line"} {
+		assert.Contains(t, got, line)
+	}
+
+	got = captureStderr(t, func() { Initialize(InfoLevel); logAtEveryLevel() })
+	assert.NotContains(t, got, "debug-line")
+	for _, line := range []string{"info-line", "warn-line", "success-line"} {
+		assert.Contains(t, got, line)
+	}
+
+	got = captureStderr(t, func() { Initialize(SilentLevel); logAtEveryLevel() })
+	assert.Empty(t, got)
+}
+
+func TestLogsGoToStderrNotStdout(t *testing.T) {
+	t.Cleanup(func() { Initialize(SilentLevel) })
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	origStdout := os.Stdout
+	os.Stdout = w
+	stderr := captureStderr(t, func() { Initialize(InfoLevel); Info("to-stderr") })
+	os.Stdout = origStdout
+	require.NoError(t, w.Close())
+	onStdout, err := io.ReadAll(r)
+	require.NoError(t, err)
+
+	assert.Contains(t, stderr, "to-stderr")
+	assert.Empty(t, onStdout)
 }
 
 func TestPrintIsPlainAndIgnoresSilent(t *testing.T) {
@@ -29,19 +79,4 @@ func TestPrintIsPlainAndIgnoresSilent(t *testing.T) {
 	Print("Hello Gerald")
 
 	assert.Equal(t, "Hello Gerald\n", buf.String())
-}
-
-func TestGetLoggerNeverNil(t *testing.T) {
-	assert.NotNil(t, GetLogger())
-}
-
-func TestInitializeReplacesDefaultLogger(t *testing.T) {
-	Initialize(DebugLevel)
-	assert.NotNil(t, GetLogger())
-
-	// After initialization, logging still works without panic
-	assert.NotPanics(t, func() {
-		Debug("after init")
-		Info("after init")
-	})
 }

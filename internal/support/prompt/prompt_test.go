@@ -71,7 +71,10 @@ func TestRunConfirm_DrawsOnTheConfiguredOutputNotStdout(t *testing.T) {
 	require.NoError(t, err)
 	origStdout := os.Stdout
 	os.Stdout = w
-	ok, runErr := BubblesConfirmWithDetails("Ready to create release", []string{"tag v1.0.0"})
+	origInteractive := isInteractive
+	isInteractive = func() bool { return true }
+	t.Cleanup(func() { isInteractive = origInteractive })
+	ok, runErr := ConfirmWithDetails("Ready to create release", []string{"tag v1.0.0"}, false)
 	os.Stdout = origStdout
 	require.NoError(t, w.Close())
 	onStdout, err := io.ReadAll(r)
