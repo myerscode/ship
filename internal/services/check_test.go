@@ -7,8 +7,16 @@ import (
 	"github.com/myerscode/ship/internal/support/config"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
+
+// subjects returns the subject of each classified commit, in order.
+func subjects(cs []CheckedCommit) []string {
+	out := make([]string, len(cs))
+	for i, c := range cs {
+		out[i] = c.Message
+	}
+	return out
+}
 
 func TestClassifyCommits_AllWanted(t *testing.T) {
 	mapping := config.TypeMapping{"feat": "New Features", "fix": "Bug Fixes"}
@@ -19,7 +27,7 @@ func TestClassifyCommits_AllWanted(t *testing.T) {
 
 	result := ClassifyCommits(commits, mapping)
 
-	assert.Len(t, result.Wanted, 2)
+	assert.Equal(t, []string{"feat: add login", "fix: resolve crash"}, subjects(result.Wanted))
 	assert.Empty(t, result.Ignored)
 	assert.Empty(t, result.Violations)
 }
@@ -35,7 +43,7 @@ func TestClassifyCommits_Violations(t *testing.T) {
 
 	assert.Empty(t, result.Wanted)
 	assert.Empty(t, result.Ignored)
-	assert.Len(t, result.Violations, 2)
+	assert.Equal(t, []string{"Update README", "WIP"}, subjects(result.Violations))
 	assert.Equal(t, "not a conventional commit", result.Violations[0].Reason)
 }
 
@@ -48,7 +56,7 @@ func TestClassifyCommits_Ignored(t *testing.T) {
 	result := ClassifyCommits(commits, mapping)
 
 	assert.Empty(t, result.Wanted)
-	assert.Len(t, result.Ignored, 1)
+	assert.Equal(t, []string{"chore: update deps"}, subjects(result.Ignored))
 	assert.Equal(t, "chore", result.Ignored[0].Type)
 	assert.Contains(t, result.Ignored[0].Reason, "not in changelog mapping")
 	assert.Empty(t, result.Violations)
@@ -64,9 +72,9 @@ func TestClassifyCommits_MixedCategories(t *testing.T) {
 
 	result := ClassifyCommits(commits, mapping)
 
-	assert.Len(t, result.Wanted, 1)
-	assert.Len(t, result.Ignored, 1)
-	assert.Len(t, result.Violations, 1)
+	assert.Equal(t, []string{"feat: new feature"}, subjects(result.Wanted))
+	assert.Equal(t, []string{"chore: tidy up"}, subjects(result.Ignored))
+	assert.Equal(t, []string{"random message"}, subjects(result.Violations))
 }
 
 func TestClassifyCommits_TruncatesLongHashes(t *testing.T) {
@@ -100,10 +108,9 @@ func TestClassifyCommits_ExplicitOtherTypeIsNotViolation(t *testing.T) {
 
 	result := ClassifyCommits(commits, mapping)
 
-	assert.Len(t, result.Wanted, 1)
+	assert.Equal(t, []string{"other: tweak by Rupert"}, subjects(result.Wanted))
 	assert.Equal(t, "other", result.Wanted[0].Type)
-	assert.Len(t, result.Violations, 1)
-	assert.Equal(t, "Update README", result.Violations[0].Message)
+	assert.Equal(t, []string{"Update README"}, subjects(result.Violations))
 }
 
 // gitRevertBody is the line git writes into the body of every revert commit.
@@ -118,8 +125,7 @@ func TestClassifyCommits_FabricatedRevertIsAViolation(t *testing.T) {
 	result := ClassifyCommits(commits, config.TypeMapping{"feat": "New Features"})
 
 	assert.Empty(t, result.Ignored)
-	require.Len(t, result.Violations, 2)
-	assert.Equal(t, `Revert "fabricated by Gerald"`, result.Violations[0].Message)
+	assert.Equal(t, []string{`Revert "fabricated by Gerald"`, `Reapply "fabricated by Rupert"`}, subjects(result.Violations))
 }
 
 func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
@@ -132,8 +138,8 @@ func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
 	result := ClassifyCommits(commits, mapping)
 
 	assert.Empty(t, result.Violations)
-	assert.Len(t, result.Wanted, 1)
-	assert.Len(t, result.Ignored, 1)
+	assert.Equal(t, []string{"Feat: add login"}, subjects(result.Wanted))
+	assert.Equal(t, []string{`Revert "feat: Rupert's login"`}, subjects(result.Ignored))
 }
 
 func TestClassifyCommits_ReapplyIsIgnoredLikeRevert(t *testing.T) {
@@ -142,6 +148,6 @@ func TestClassifyCommits_ReapplyIsIgnoredLikeRevert(t *testing.T) {
 	result := ClassifyCommits(commits, config.TypeMapping{"feat": "New Features"})
 
 	assert.Empty(t, result.Violations)
-	require.Len(t, result.Ignored, 1)
+	assert.Equal(t, []string{`Reapply "feat: Gerald's login"`}, subjects(result.Ignored))
 	assert.Equal(t, "revert", result.Ignored[0].Type)
 }
