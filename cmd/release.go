@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"text/template"
 
 	"github.com/myerscode/ship/internal/changelog"
 	"github.com/myerscode/ship/internal/git"
@@ -44,6 +45,8 @@ func init() {
 	releaseCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
 	releaseCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 
+	releaseCmd.Flags().String("template", "", "path to custom Go template file for changelog rendering")
+
 	// Release-specific flags
 	releaseCmd.Flags().Bool("allow-shallow", false, allowShallowUsage)
 	releaseCmd.Flags().Bool("release-commit", false, "create a separate empty release commit and tag it (default: tag the changelog commit)")
@@ -63,6 +66,24 @@ func resolveTemplatePath(dir, path string) string {
 		return alt
 	}
 	return path
+}
+
+// loadChangelogTemplate loads the changelog template at path ("" means the default). A path
+// typed with --template is trusted; one that comes from config or SHIP_CHANGELOG_TEMPLATE
+// must resolve inside dir, so a repository's .ship.yaml cannot pull in files from elsewhere.
+func loadChangelogTemplate(cmd *cobra.Command, dir, path string) (*template.Template, error) {
+	resolved := resolveTemplatePath(dir, path)
+	if resolved != "" && !cmd.Flags().Changed("template") {
+		if _, _, err := validate.ContainedPath(dir, resolved, "template path"); err != nil {
+			return nil, fmt.Errorf("%w (a template set in config or the environment must be inside the repository; use --template for another location)", err)
+		}
+	}
+	if resolved == "" {
+		logger.Debug("Using the built-in changelog template")
+	} else {
+		logger.Debug("Using changelog template", "path", resolved)
+	}
+	return changelog.LoadTemplate(resolved)
 }
 
 func fileExists(p string) bool {
@@ -127,7 +148,7 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	opts.Changelog.Output = outRel
 
-	tmpl, err := changelog.LoadTemplate(resolveTemplatePath(cleanedDir, viper.GetString("changelog-template")))
+	tmpl, err := loadChangelogTemplate(cmd, cleanedDir, viper.GetString("changelog-template"))
 	if err != nil {
 		return fmt.Errorf("failed to load template: %w", err)
 	}

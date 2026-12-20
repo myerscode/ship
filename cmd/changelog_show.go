@@ -46,7 +46,7 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	tmpl, err := changelog.LoadTemplate(resolveTemplatePath(cfg.Directory, cfg.Template))
+	tmpl, err := loadChangelogTemplate(cmd, cfg.Directory, cfg.Template)
 	if err != nil {
 		return fmt.Errorf("failed to load template: %w", err)
 	}

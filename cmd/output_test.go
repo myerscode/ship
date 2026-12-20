@@ -259,3 +259,65 @@ func TestOutputPathErrorNamesTheDirectory(t *testing.T) {
 	require.NoError(t, werr)
 	assert.Contains(t, err.Error(), strconv.Quote(cwd))
 }
+
+func TestTemplateFromConfigOrEnvMustBeInsideTheRepository(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	outside := filepath.Join(t.TempDir(), "Arthur.tmpl")
+	require.NoError(t, os.WriteFile(outside, []byte("TOP-SECRET\n"), 0o600))
+
+	t.Run("config file", func(t *testing.T) {
+		writeShipYaml(t, ".", "changelog-template: "+strconv.Quote(filepath.ToSlash(outside))+"\n")
+		_, err := runRoot(t, "changelog", "--regenerate", "--dry-run")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "inside the repository")
+		require.NoError(t, os.Remove(".ship.yaml"))
+	})
+	t.Run("environment", func(t *testing.T) {
+		t.Setenv("SHIP_CHANGELOG_TEMPLATE", outside)
+		for _, args := range [][]string{
+			{"changelog", "--regenerate", "--dry-run"},
+			{"release", "--dry-run", "--force-bump"},
+			{"changelog", "show", "--latest"},
+		} {
+			_, err := runRoot(t, args...)
+			require.Error(t, err, args)
+			assert.Contains(t, err.Error(), "inside the repository", args)
+		}
+	})
+	t.Run("explicit --template is trusted", func(t *testing.T) {
+		out := captureStdout(t, func() {
+			_, err := runRoot(t, "changelog", "--regenerate", "--dry-run", "--template", outside)
+			require.NoError(t, err)
+		})
+		assert.Contains(t, out, "TOP-SECRET")
+	})
+}
+
+func TestTemplateInsideTheRepositoryFromConfigIsAccepted(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	require.NoError(t, os.WriteFile("Gerald.tmpl", []byte("FROM-REPO\n"), 0o600))
+	writeShipYaml(t, ".", "changelog-template: Gerald.tmpl\n")
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "changelog", "--regenerate", "--dry-run")
+		require.NoError(t, err)
+	})
+
+	assert.Contains(t, out, "FROM-REPO")
+}
+
+func TestReleaseAcceptsTemplateFlag(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	commitFile(t, "c.txt", "feat: Rupert more")
+	tmpl := filepath.Join(t.TempDir(), "Rupert.tmpl")
+	require.NoError(t, os.WriteFile(tmpl, []byte("{{ index .Nope 3 }}"), 0o600))
+
+	_, err := runRoot(t, "release", "--dry-run", "--template", tmpl)
+
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "unknown flag")
+	assert.Contains(t, err.Error(), "Nope", "the template was used, so its render error surfaces")
+}
