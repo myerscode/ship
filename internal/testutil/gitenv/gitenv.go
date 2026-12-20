@@ -3,6 +3,7 @@ package gitenv
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -16,6 +17,12 @@ func Run(m *testing.M) int {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	SetHome(dir)
+	// CI runners have no identity git can guess, so give the empty home one. Tests that need
+	// "no identity" set user.useConfigOnly and blank the values in the repository config.
+	cfg := "[user]\n\tname = Rupert\n\temail = rupert@example.com\n"
+	if err := os.WriteFile(filepath.Join(dir, ".gitconfig"), []byte(cfg), 0o600); err != nil {
+		panic(err)
+	}
 	return m.Run()
 }
 
