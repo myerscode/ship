@@ -17,6 +17,8 @@ By default, runs an interactive wizard that asks about common workflow preferenc
 
 Git commit identity (`git-commit-user-name`, `git-commit-user-email`) is automatically read from your git config. If git config isn't set, falls back to generic defaults.
 
+Ship later finds this file when you run it from the same directory, or with `--directory` pointing at this repository. See [Configuration](../configuration.md#config-file) for discovery and precedence.
+
 ## Flags
 
 | Flag | Default | Description |
