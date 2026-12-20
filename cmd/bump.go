@@ -63,6 +63,10 @@ func runBump(cmd *cobra.Command, args []string) error {
 	}
 	cfg := config.GetBumpConfig()
 
+	if err := git.ValidateSigningKey(cfg.SigningKey); err != nil {
+		return err
+	}
+
 	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}

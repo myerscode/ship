@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/myerscode/ship/internal/changelog"
+	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/release"
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
@@ -101,6 +102,11 @@ func runRelease(cmd *cobra.Command, args []string) error {
 			Regenerate: viper.GetBool("regenerate"),
 			GitMessage: getCustomGitMessage(),
 		},
+	}
+
+	// Validate before anything is written or staged.
+	if err := git.ValidateSigningKey(opts.Git.SigningKey); err != nil {
+		return err
 	}
 
 	logger.Info("Starting release process")
