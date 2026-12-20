@@ -9,6 +9,7 @@ import (
 )
 
 func TestInvalidSigningKeyRejectedBeforeAnyWrite(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	commitFile(t, "Rupert.txt", "feat: Rupert")
 
@@ -27,6 +28,7 @@ func TestInvalidSigningKeyRejectedBeforeAnyWrite(t *testing.T) {
 }
 
 func TestPushWithoutOriginFailsUpFront(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	commitFile(t, "Gerald.txt", "feat: Gerald")
 	require.NoError(t, exec.Command("git", "remote", "remove", "origin").Run())
@@ -39,6 +41,7 @@ func TestPushWithoutOriginFailsUpFront(t *testing.T) {
 }
 
 func TestReleaseDryRunWithNoNewCommitsFailsWithoutBanner(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 
 	out := captureStdout(t, func() {
@@ -50,6 +53,7 @@ func TestReleaseDryRunWithNoNewCommitsFailsWithoutBanner(t *testing.T) {
 }
 
 func TestModeFlagsAreNotReadFromConfigOrEnv(t *testing.T) {
+	resetState(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 	taggedRepo(t)
@@ -65,6 +69,7 @@ func TestModeFlagsAreNotReadFromConfigOrEnv(t *testing.T) {
 }
 
 func TestCheckPrintsUsageOnlyForUsageErrors(t *testing.T) {
+	resetState(t)
 	taggedRepo(t)
 	commitFile(t, "Gerald.txt", "not conventional")
 

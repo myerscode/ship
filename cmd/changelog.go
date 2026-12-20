@@ -15,7 +15,6 @@ import (
 	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
 var changelogCmd = &cobra.Command{
@@ -45,15 +44,6 @@ func init() {
 	changelogCmd.PersistentFlags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
 	changelogCmd.PersistentFlags().String("template", "", "path to custom Go template file for changelog rendering")
-
-	viper.SetDefault("regenerate", false)
-	viper.SetDefault("output", "CHANGELOG.md")
-	viper.SetDefault("commit", false)
-	viper.SetDefault("changelog-template", "")
-
-	viper.SetDefault("changelog-date-format", "January 2, 2006")
-	viper.SetDefault("changelog-header", "")
-	viper.SetDefault("repository-url", "")
 }
 
 func runChangelog(cmd *cobra.Command, args []string) error {

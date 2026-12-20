@@ -32,6 +32,7 @@ func runRoot(t *testing.T, args ...string) (string, error) {
 }
 
 func TestRuntimeErrorDoesNotPrintUsage(t *testing.T) {
+	resetState(t)
 	out, err := runRoot(t, "bump", "--directory", t.TempDir())
 
 	assert.Error(t, err)
@@ -39,6 +40,7 @@ func TestRuntimeErrorDoesNotPrintUsage(t *testing.T) {
 }
 
 func TestUsageErrorPrintsUsage(t *testing.T) {
+	resetState(t)
 	out, err := runRoot(t, "bump", "--no-such-flag")
 
 	assert.Error(t, err)
@@ -46,6 +48,7 @@ func TestUsageErrorPrintsUsage(t *testing.T) {
 }
 
 func TestVersionFlag(t *testing.T) {
+	resetState(t)
 	out, err := runRoot(t, "--version")
 
 	assert.NoError(t, err)
@@ -53,6 +56,7 @@ func TestVersionFlag(t *testing.T) {
 }
 
 func TestInitWritesToDirectory(t *testing.T) {
+	resetState(t)
 	t.Chdir(t.TempDir())
 	target := t.TempDir()
 
@@ -64,6 +68,7 @@ func TestInitWritesToDirectory(t *testing.T) {
 }
 
 func TestInitDryRunWritesNothing(t *testing.T) {
+	resetState(t)
 	t.Chdir(t.TempDir())
 	target := t.TempDir()
 
@@ -74,6 +79,7 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 }
 
 func TestInitRejectsMissingDirectory(t *testing.T) {
+	resetState(t)
 	t.Chdir(t.TempDir())
 	missing := filepath.Join(t.TempDir(), "Arthur")
 
@@ -84,6 +90,7 @@ func TestInitRejectsMissingDirectory(t *testing.T) {
 }
 
 func TestInitWizardWithoutTTYGivesWizardSpecificError(t *testing.T) {
+	resetState(t)
 	t.Chdir(t.TempDir())
 
 	_, err := runRoot(t, "init", "--directory", t.TempDir())
@@ -94,5 +101,6 @@ func TestInitWizardWithoutTTYGivesWizardSpecificError(t *testing.T) {
 }
 
 func TestBuildVersionKeepsLdflagsValue(t *testing.T) {
+	resetState(t)
 	assert.Equal(t, "1.2.3", buildVersion("1.2.3"))
 }
