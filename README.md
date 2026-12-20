@@ -22,7 +22,7 @@ go install github.com/myerscode/ship@latest
 
 Or build from a checkout with `go build -o ship`.
 
-Requires the `git` binary on your `PATH`, version 2.15 or newer.
+Requires the `git` binary on your `PATH`, version 2.15 or newer (2.34 or newer for SSH signing).
 
 ## Quick Start
 
@@ -73,7 +73,7 @@ export SHIP_AUTO_APPROVE=true
 export SHIP_PUSH=true
 ```
 
-To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed. SSH key paths work without setting `gpg.format`.
+To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed. SSH key paths work without setting `gpg.format` (this needs git 2.34 or newer). An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Only the key's characters are validated up front; whether it exists is checked by git when it signs.
 
 ## Documentation
 
