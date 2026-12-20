@@ -21,7 +21,7 @@ Analyzes commits since the last tag to determine the appropriate version bump:
 | `feat:`, `feature:` | Minor | 1.0.0 → 1.1.0 |
 | `fix:`, `bugfix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
 
-Breaking-change footers are read in git trailer style only: the footer block is the last paragraph of the commit body, after a blank line. A prose line such as `Note: ...` is not a footer.
+Breaking-change footers are read in git trailer style only: the footer block is the trailing paragraph(s) made only of trailers, after a blank line. A prose line such as `Note: ...` is not a footer.
 
 The highest priority bump wins. Commits that are not conventional commits, or whose type is not mapped to a bump level (for example `docs:` or `chore:`), count as a patch bump, not an error.
 
