@@ -391,6 +391,9 @@ func (s *Service) CreateTag(tagName, message string) error {
 	if err := ValidateSigningKey(s.config.SigningKey); err != nil {
 		return err
 	}
+	if strings.HasPrefix(tagName, "-") {
+		return fmt.Errorf("invalid tag name %q: must not start with '-'", tagName)
+	}
 
 	if err := s.checkTagFree(tagName); err != nil {
 		return err
@@ -736,10 +739,13 @@ func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty
 		return err
 	}
 
-	args := []string{
-		"-C", s.config.Path,
-		"-c", fmt.Sprintf("user.name=%s", userName),
-		"-c", fmt.Sprintf("user.email=%s", userEmail),
+	args := []string{"-C", s.config.Path}
+	// An empty identity would override git's own config with nothing; leave it to git instead.
+	if userName != "" {
+		args = append(args, "-c", "user.name="+userName)
+	}
+	if userEmail != "" {
+		args = append(args, "-c", "user.email="+userEmail)
 	}
 
 	if s.config.SigningKey != "" {

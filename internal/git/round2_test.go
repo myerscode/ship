@@ -571,3 +571,22 @@ func TestFormatTagDate(t *testing.T) {
 	assert.Equal(t, "01 January 2024 at 09:05:00", formatTagDate("2024-01-01T09:05:00+05:30"))
 	assert.Equal(t, "garbage", formatTagDate("garbage"))
 }
+
+func TestCreateTag_RejectsOptionLikeName(t *testing.T) {
+	dir := newRepo(t)
+
+	err := NewService(Config{Path: dir}).CreateTag("--delete", "x")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "must not start with '-'")
+}
+
+func TestCommitEmpty_EmptyIdentityKeepsGitConfig(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "config", "user.name", "Arthur")
+	run(t, dir, "config", "user.email", "arthur@example.com")
+
+	require.NoError(t, NewService(Config{Path: dir}).CommitEmpty("", "", "chore: Gerald"))
+
+	assert.Equal(t, "Arthur\n", run(t, dir, "log", "-1", "--format=%an"))
+}
