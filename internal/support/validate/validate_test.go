@@ -55,12 +55,16 @@ func TestGitDirectory_ReturnsAnAbsolutePath(t *testing.T) {
 }
 
 func TestGitDirectory_CleansPath(t *testing.T) {
-	gittest.InitRepository(t)
+	repo := t.TempDir()
+	out, err := exec.Command("git", "init", "-q", repo).CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.NoError(t, os.Mkdir(filepath.Join(repo, "sub"), 0o750))
 
-	// Use a path with redundant components
-	result, err := GitDirectory("./.")
+	// A path with redundant components resolves to the plain absolute directory.
+	result, err := GitDirectory(filepath.Join(repo, "sub", "..", ".", "sub", ".."))
+
 	require.NoError(t, err)
-	assert.NotContains(t, result, "/./")
+	assert.Equal(t, filepath.Clean(repo), result)
 }
 
 func TestDiffRange(t *testing.T) {
@@ -118,6 +122,27 @@ func TestOutputPath(t *testing.T) {
 			_, _, err := OutputPath(dir, out)
 			assert.Error(t, err, out)
 		}
+	})
+
+	t.Run("a symlink pointing out of the repository is rejected", func(t *testing.T) {
+		outside := t.TempDir()
+		if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		_, _, err := OutputPath(dir, filepath.Join("linked", "CHANGELOG.md"))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "inside the repository")
+	})
+
+	t.Run("a symlink inside the repository is accepted and resolves to the real path", func(t *testing.T) {
+		real := filepath.Join(dir, "real")
+		require.NoError(t, os.Mkdir(real, 0o750))
+		if err := os.Symlink(real, filepath.Join(dir, "alias")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		_, rel, err := OutputPath(dir, filepath.Join("alias", "x.md"))
+		require.NoError(t, err)
+		assert.Equal(t, filepath.Join("real", "x.md"), rel)
 	})
 
 	t.Run("the error names the absolute directory, quoted", func(t *testing.T) {
