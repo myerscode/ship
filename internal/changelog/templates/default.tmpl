@@ -5,7 +5,7 @@
 {{end}}{{range .Sections}}
 ### {{.Name}}
 {{if .Commits}}
-{{end}}{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{.Description}}{{if .Hash}} ({{if commitURL .Hash}}[{{.ShortHash}}]({{commitURL .Hash}}){{else}}{{.ShortHash}}{{end}}){{end}}
+{{end}}{{range .Commits}}- {{if .Scope}}**{{.Scope}}**: {{end}}{{.Description}}{{if .Hash}} ({{if .Link}}[{{.ShortHash}}]({{.Link}}){{else if commitURL .Hash}}[{{.ShortHash}}]({{commitURL .Hash}}){{else}}{{.ShortHash}}{{end}}){{end}}
 {{if .Body}}{{range $line := splitLines .Body}}{{if $line}}  {{$line}}
 {{else}}
 {{end}}{{end}}{{end}}{{end}}{{end}}{{end}}

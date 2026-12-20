@@ -534,3 +534,25 @@ func TestNewChangelogData_ConfiguredHeaderEndsWithBlankLine(t *testing.T) {
 		require.Len(t, cl.Entries, 1)
 	}
 }
+
+func TestRender_KeepsParsedCommitLinks(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert ([abcdef12](https://other.test/gerald/commit/abcdef1234567890abcdef1234567890abcdef12))\n"
+	for _, repoURL := range []string{"", "https://example.test/arthur"} {
+		viper.Set("repository-url", repoURL)
+		t.Cleanup(func() { viper.Set("repository-url", "") })
+		cl, err := Parse(in)
+		require.NoError(t, err)
+		out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries))
+		require.NoError(t, err)
+		assert.Contains(t, out, "([abcdef12](https://other.test/gerald/commit/abcdef1234567890abcdef1234567890abcdef12))")
+	}
+}
+
+func TestRender_GeneratedCommitsStillUseRepositoryURL(t *testing.T) {
+	viper.Set("repository-url", "https://example.test/arthur")
+	t.Cleanup(func() { viper.Set("repository-url", "") })
+	e := ChangelogEntry{Version: version.New(1, 0, 0), Sections: map[string][]git.ConventionalCommit{"Added": {{Description: "Rupert", Hash: "abcdef1234567890"}}}}
+	out, err := Render(DefaultTemplate(), NewChangelogData("", []ChangelogEntry{e}))
+	require.NoError(t, err)
+	assert.Contains(t, out, "([abcdef12](https://example.test/arthur/commit/abcdef1234567890))")
+}
