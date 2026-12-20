@@ -55,6 +55,31 @@ func TestGetCurrentVersion_ShallowCloneError(t *testing.T) {
 	assert.ErrorIs(t, err, ErrShallowClone)
 }
 
+// shallowClone returns a depth-limited clone of src.
+func shallowClone(t *testing.T, src string, depth string) string {
+	t.Helper()
+	dst := filepath.Join(t.TempDir(), "clone")
+	out, err := exec.Command("git", "clone", "-q", "--depth", depth, "file://"+filepath.ToSlash(src), dst).CombinedOutput()
+	require.NoError(t, err, string(out))
+	return dst
+}
+
+func TestGetCurrentVersion_ShallowCloneWithReachableLowerTag(t *testing.T) {
+	src := newRepo(t)
+	run(t, src, "tag", "v1.1.0") // lies beyond the shallow depth
+	run(t, src, "commit", "-q", "--allow-empty", "-m", "fix: Rupert")
+	run(t, src, "tag", "v1.0.5")
+	dst := shallowClone(t, src, "1")
+
+	_, err := NewService(Config{Path: dst}).GetCurrentVersion()
+	assert.ErrorIs(t, err, ErrShallowClone)
+	assert.Contains(t, err.Error(), "git fetch --unshallow --tags")
+
+	v, err := NewService(Config{Path: dst, AllowShallow: true}).GetCurrentVersion()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.5", v.String())
+}
+
 func TestGitCmd_IgnoresRepositoryEnvironment(t *testing.T) {
 	released := newRepo(t)
 	run(t, released, "tag", "v1.0.0")

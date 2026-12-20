@@ -43,6 +43,7 @@ type ReleaseOptions struct {
 	Push          bool
 	AutoApprove   bool
 	DryRun        bool
+	AllowShallow  bool
 	ReleaseCommit bool
 	Git           GitIdentity
 	Bump          BumpOpts
@@ -74,6 +75,8 @@ func NewDeps(opts ReleaseOptions) *Deps {
 		SigningKey: opts.Git.SigningKey,
 		UserName:   opts.Git.UserName,
 		UserEmail:  opts.Git.UserEmail,
+
+		AllowShallow: opts.AllowShallow,
 	})
 	return &Deps{
 		Git:              gitSvc,
