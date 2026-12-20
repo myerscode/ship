@@ -37,13 +37,13 @@ Tags are created with the configured identity (`git-commit-user-name` and `git-c
 
 ### Pre-releases
 
-A pre-release version such as `2.0.0-rc.1` graduates to its plain core instead of bumping past it, as long as the commits do not call for a bigger bump than the pre-release already implies. The core implies a level: `X.0.0` implies major, `X.Y.0` minor, `X.Y.Z` patch.
+A pre-release version such as `2.0.0-rc.1` graduates to its plain core instead of bumping past it, unless a commit is breaking, and as long as the other commits do not call for a bigger bump than the pre-release already implies. The core implies a level: `X.0.0` implies major, `X.Y.0` minor, `X.Y.Z` patch.
 
 | Current | Commits | Next |
 |---------|---------|------|
 | `2.0.0-rc.1` | `fix:` or `feat:` | `2.0.0` |
 | `2.0.0-rc.1` | no new commits | `2.0.0` (the rc is promoted) |
-| `2.0.0-rc.1` | breaking change | `2.0.0` (major is already implied) |
+| `2.0.0-rc.1` | breaking change | `3.0.0` (a breaking change always bumps major) |
 | `2.1.0-rc.1` | breaking change | `3.0.0` |
 | `2.0.0-rc.1` | `--force-bump --type patch` | `2.0.0` |
 
@@ -80,3 +80,5 @@ ship bump --force-bump --type minor
 # Force exact version
 ship bump --force-bump --bump-version 2.0.0
 ```
+
+Without a terminal (CI), pass `--auto-approve`; otherwise `bump` fails with `confirmation required but no interactive terminal is available`.
