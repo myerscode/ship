@@ -12,9 +12,18 @@ import (
 )
 
 // JSONEntry is a JSON-serializable representation of a changelog entry.
+//
+// notes is the free text between the heading and the first section; link and
+// suffix are the heading's link target and trailing metadata such as "[YANKED]".
+// items lists bullets that sit directly under the entry with no "###" section
+// (a hand-written "## [1.0.0]" followed by "- fix"); the same text stays in notes.
 type JSONEntry struct {
 	Version  string        `json:"version"`
 	Date     string        `json:"date"`
+	Link     string        `json:"link,omitempty"`
+	Suffix   string        `json:"suffix,omitempty"`
+	Notes    string        `json:"notes,omitempty"`
+	Items    []JSONCommit  `json:"items,omitempty"`
 	Sections []JSONSection `json:"sections"`
 }
 
@@ -37,7 +46,13 @@ func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 	je := JSONEntry{
 		Version:  entry.DisplayVersion(),
 		Date:     entry.Date,
+		Link:     entry.Link,
+		Suffix:   entry.Suffix,
+		Notes:    entry.Notes,
 		Sections: []JSONSection{},
+	}
+	for _, c := range notesItems(entry.Notes) {
+		je.Items = append(je.Items, JSONCommit{Description: c.Description, Scope: c.Scope, Hash: c.Hash, Body: c.Body})
 	}
 
 	// Use sectionOrder for consistent output
@@ -144,4 +159,34 @@ func formatEntriesMarkdown(entries []ChangelogEntry, tmpl *template.Template) (s
 		return "", err
 	}
 	return strings.TrimRight(out, "\n") + "\n", nil
+}
+
+// notesItems extracts the top-level bullets from an entry's notes, with their
+// indented continuation lines as the body. Bullets inside a code fence are text.
+func notesItems(notes string) []git.ConventionalCommit {
+	var (
+		items []git.ConventionalCommit
+		body  []string
+		open  string
+	)
+	flush := func() {
+		if len(items) > 0 {
+			items[len(items)-1].Body = strings.TrimSpace(strings.Join(body, "\n"))
+		}
+		body = nil
+	}
+	for _, l := range strings.Split(notes, "\n") {
+		delim, now := fenceStep(open, l)
+		inFence := delim || open != ""
+		open = now
+		switch {
+		case !inFence && bulletRegex.MatchString(l):
+			flush()
+			items = append(items, parseListItem(l[2:]))
+		case len(items) > 0:
+			body = append(body, stripIndent(l))
+		}
+	}
+	flush()
+	return items
 }
