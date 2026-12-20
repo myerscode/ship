@@ -577,3 +577,21 @@ func TestRender_FooterIsNotMistakenForTrailingTextOfTheSameEnding(t *testing.T) 
 	require.NoError(t, err)
 	assert.True(t, strings.HasSuffix(out, "\n\n[0]:0\n"), out)
 }
+
+func TestRender_FooterMidTemplateIsNotAppendedAgain(t *testing.T) {
+	tmpl, err := template.New("t").Parse("{{range .Entries}}## [{{.Version}}]\n{{end}}{{.Footer}}\n\nGerald closing words\n")
+	require.NoError(t, err)
+	out, err := Render(tmpl, NewChangelogData("", []ChangelogEntry{{Version: version.New(1, 0, 0)}}).WithFooter("[1.0.0]: https://example.test/1"))
+	require.NoError(t, err)
+	assert.Equal(t, "## [1.0.0]\n[1.0.0]: https://example.test/1\n\nGerald closing words\n", out)
+}
+
+func TestRender_BodyWithCRLFWritesNoCarriageReturns(t *testing.T) {
+	e := ChangelogEntry{Version: version.New(1, 0, 0), Sections: map[string][]git.ConventionalCommit{
+		"Added": {{Description: "Rupert", Body: "line one\r\nline two"}},
+	}}
+	out, err := Render(DefaultTemplate(), NewChangelogData("", []ChangelogEntry{e}))
+	require.NoError(t, err)
+	assert.NotContains(t, out, "\r")
+	assert.Contains(t, out, "\n  line one\n  line two\n")
+}

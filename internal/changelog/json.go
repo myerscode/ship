@@ -63,7 +63,7 @@ func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 	rendered := make(map[string]bool)
 	for _, name := range sectionOrder {
 		commits, ok := entry.Sections[name]
-		if !ok || len(commits) == 0 {
+		if !ok {
 			continue
 		}
 		je.Sections = append(je.Sections, convertSectionToJSON(name, commits))
@@ -73,7 +73,7 @@ func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 	// Remaining sections alphabetically
 	var extra []string
 	for name := range entry.Sections {
-		if !rendered[name] && len(entry.Sections[name]) > 0 {
+		if !rendered[name] {
 			extra = append(extra, name)
 		}
 	}
@@ -105,6 +105,7 @@ func FormatEntriesJSON(entries []ChangelogEntry) (string, error) {
 }
 
 // marshalJSON indents v and leaves <, > and & unescaped so descriptions stay readable.
+// The result ends with one newline, like markdown output, so callers print it as is.
 func marshalJSON(v any) (string, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -113,12 +114,12 @@ func marshalJSON(v any) (string, error) {
 	if err := enc.Encode(v); err != nil {
 		return "", err
 	}
-	return strings.TrimSuffix(buf.String(), "\n"), nil
+	return buf.String(), nil
 }
 
 // convertSectionToJSON converts a section name and its commits to a JSONSection.
 func convertSectionToJSON(name string, commits []git.ConventionalCommit) JSONSection {
-	js := JSONSection{Name: name}
+	js := JSONSection{Name: name, Commits: []JSONCommit{}}
 	for _, c := range commits {
 		js.Commits = append(js.Commits, JSONCommit{
 			Description: c.Description,
