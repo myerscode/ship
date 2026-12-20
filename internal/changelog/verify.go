@@ -121,6 +121,25 @@ func verifyOrder(originalText, rendered string) error {
 	return nil
 }
 
+// htmlBlockTagRegex matches an opening or closing tag of an element that starts
+// a CommonMark HTML block (types 1 and 6: div, table, details, pre, ...). Group 1
+// is "/" for a closing tag and group 2 is "/" for a self-closing one.
+var htmlBlockTagRegex = regexp.MustCompile(`</?(?:div|table|thead|tbody|tr|td|th|details|section|blockquote|center|figure|aside|article|header|footer|nav|fieldset|form|pre|script|style|textarea)\b[^>]*>`)
+
+// htmlBlockDepthChange is the net number of block elements text opens.
+func htmlBlockDepthChange(lower string) int {
+	n := 0
+	for _, tag := range htmlBlockTagRegex.FindAllString(lower, -1) {
+		switch {
+		case strings.HasPrefix(tag, "</"):
+			n--
+		case !strings.HasSuffix(tag, "/>"):
+			n++
+		}
+	}
+	return n
+}
+
 // verifyRawHTML refuses content the renderer cannot reproduce in place: a raw
 // HTML block (a comment or <details>) that spans a list item or a heading,
 // and text that follows the link-reference footer inside an entry.
@@ -172,7 +191,7 @@ func verifyRawHTML(content string) error {
 				openAt, openText = no, strings.TrimSpace(text)
 			}
 		}
-		details += strings.Count(lower, "<details") - strings.Count(lower, "</details>")
+		details += htmlBlockDepthChange(lower)
 		if details < 0 {
 			details = 0
 		}
