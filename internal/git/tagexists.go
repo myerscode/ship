@@ -2,7 +2,6 @@ package git
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/myerscode/ship/internal/version"
 )
@@ -10,16 +9,13 @@ import (
 // existingTag returns the name of a tag for v, with or without the v prefix, searching
 // every tag in the repository (not only those merged into HEAD). It returns "" when none exists.
 func (s *Service) existingTag(v *version.Version) (string, error) {
-	for _, name := range []string{v.String(), "v" + v.String()} {
-		out, err := runGit(gitCmd("-C", s.config.Path, "for-each-ref", "--format=%(refname)", tagRef(name)))
-		if err != nil {
-			return "", fmt.Errorf("failed to look up tag %s: %w", name, err)
-		}
-		// for-each-ref matches by prefix, so compare the full ref name.
-		for _, line := range strings.Fields(string(out)) {
-			if line == tagRef(name) {
-				return name, nil
-			}
+	names, err := s.tagNameSet()
+	if err != nil {
+		return "", err
+	}
+	for _, name := range []string{v.String(), v.StringWithPrefix()} {
+		if names[name] {
+			return name, nil
 		}
 	}
 	return "", nil

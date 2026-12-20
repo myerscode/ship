@@ -9,7 +9,7 @@ import "github.com/myerscode/ship/internal/version"
 func (s *Service) GetReachableTags() ([]*version.Version, error) {
 	versions, _, err := s.listVersions("--merged", "HEAD")
 	if err != nil {
-		if _, headErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD")); headErr != nil {
+		if s.hasNoCommits() {
 			return []*version.Version{}, nil
 		}
 		return nil, err

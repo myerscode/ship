@@ -1,12 +1,14 @@
 package git
 
 import (
-	"github.com/myerscode/ship/internal/version"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/myerscode/ship/internal/version"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -457,4 +459,44 @@ func TestParseCreated(t *testing.T) {
 
 	_, err = parseCreated("yesterday")
 	assert.Error(t, err)
+}
+
+func TestResolveVersionTag_SafeForConcurrentUse(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "tag", "1.0.0")
+	run(t, dir, "tag", "v1.1.0")
+	svc := NewService(Config{Path: dir})
+
+	var wg sync.WaitGroup
+	got := make([]string, 8)
+	for i := range got {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got[i], _ = svc.resolveVersionTag(version.New(1, i%2, 0))
+		}()
+	}
+	wg.Wait()
+
+	for i, name := range got {
+		want := "1.0.0"
+		if i%2 == 1 {
+			want = "v1.1.0"
+		}
+		assert.Equal(t, want, name)
+	}
+}
+
+func TestCreateTag_RefreshesTagCaches(t *testing.T) {
+	dir := newRepo(t)
+	svc := NewService(Config{Path: dir})
+	_, err := svc.resolveVersionTag(version.New(1, 0, 0))
+	require.ErrorIs(t, err, errTagNotFound)
+
+	require.NoError(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
+
+	name, err := svc.resolveVersionTag(version.New(1, 0, 0))
+	require.NoError(t, err)
+	assert.Equal(t, "v1.0.0", name)
 }
