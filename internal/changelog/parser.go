@@ -54,6 +54,9 @@ var (
 	// colonScopeRegex matches the release-please / conventional-changelog style: **scope:** rest
 	colonScopeRegex = regexp.MustCompile(`^\*\*([^*:]+):\*\*\s*(.+)$`)
 
+	// scopeWordRegex is what a "**scope:**" word may look like.
+	scopeWordRegex = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
 	// hashLinkRegex matches the trailing commit reference the template generates:
 	// ([abc12345](url)) when a repository URL is set, or a bare (abc12345).
 	// A bare hash must be exactly 8 hex digits so a description legitimately
@@ -63,6 +66,9 @@ var (
 	// commitURLHashRegex extracts the full hash from a ".../commit/<hash>" link target.
 	commitURLHashRegex = regexp.MustCompile(`/commit/([a-f0-9]{7,40})$`)
 )
+
+// proseLeads are bold lead-in words that are prose, never a commit scope.
+var proseLeads = map[string]bool{"note": true, "warning": true, "important": true, "example": true, "tip": true}
 
 // heading is the result of recognising an entry heading line.
 type heading struct {
@@ -421,6 +427,10 @@ func parseListItem(text string) git.ConventionalCommit {
 	matches := scopeRegex.FindStringSubmatch(text)
 	if matches == nil {
 		matches = colonScopeRegex.FindStringSubmatch(text)
+		// "**Note:** text" is prose, not a scope: only identifier-like words qualify.
+		if matches != nil && (!scopeWordRegex.MatchString(matches[1]) || proseLeads[strings.ToLower(matches[1])]) {
+			matches = nil
+		}
 	}
 	if matches != nil {
 		commit.Scope = matches[1]

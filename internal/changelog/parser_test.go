@@ -695,3 +695,22 @@ func TestParse_HeadingWithTwoParenGroupsRoundTrips(t *testing.T) {
 	assert.Equal(t, cl.Entries[0].Date, again.Entries[0].Date)
 	assert.Equal(t, cl.Entries[0].Suffix, again.Entries[0].Suffix)
 }
+
+func TestParse_BoldLeadInIsOnlyAScopeWhenItLooksLikeOne(t *testing.T) {
+	cases := map[string]struct{ in, scope, desc string }{
+		"identifier": {"**core:** Rupert added", "core", "Rupert added"},
+		"path scope": {"**api/v2:** Gerald added", "api/v2", "Gerald added"},
+		"note":       {"**Note:** Rupert was here", "", "**Note:** Rupert was here"},
+		"spaces":     {"**Read this first:** Arthur", "", "**Read this first:** Arthur"},
+		"warning":    {"**Warning:** Gerald", "", "**Warning:** Gerald"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			cl, err := Parse("## [1.0.0] - 2024-01-01\n\n### Added\n\n- " + c.in + "\n")
+			require.NoError(t, err)
+			got := cl.Entries[0].Sections["Added"][0]
+			assert.Equal(t, c.scope, got.Scope)
+			assert.Equal(t, c.desc, got.Description)
+		})
+	}
+}
