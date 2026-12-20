@@ -1,6 +1,11 @@
 package config
 
 import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode"
+
 	"github.com/spf13/viper"
 )
 
@@ -41,7 +46,8 @@ func ChangelogTypes() TypeMapping {
 	}
 
 	// Apply config overrides
-	for k, v := range viper.GetStringMapString("changelog-types") {
+	overrides, _ := changelogTypeOverrides() // an invalid value is rejected by the command's config validation
+	for k, v := range overrides {
 		if k == "" || v == "" {
 			continue
 		}
@@ -49,7 +55,7 @@ func ChangelogTypes() TypeMapping {
 	}
 
 	// Apply exclusions last
-	for _, t := range viper.GetStringSlice("exclude-types") {
+	for _, t := range StringList("exclude-types") {
 		delete(merged, t)
 	}
 
@@ -88,7 +94,54 @@ func BumpTypes() BumpMapping {
 // explicitly empty list is honoured so a default type can be switched off.
 func bumpList(key string, def []string) []string {
 	if viper.IsSet(key) {
-		return viper.GetStringSlice(key)
+		return StringList(key)
 	}
 	return def
+}
+
+// StringList reads a list-valued setting. A list in a config file is a YAML list; from the
+// environment (or a YAML string) it is one string whose items are separated by commas
+// and/or whitespace, e.g. SHIP_EXCLUDE_TYPES="chore,style" or "chore style".
+func StringList(key string) []string {
+	if s, ok := viper.Get(key).(string); ok {
+		return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+	}
+	return viper.GetStringSlice(key)
+}
+
+// changelogTypeOverrides reads changelog-types: a map in a config file, or from the
+// environment a JSON object or comma-separated type=Header pairs.
+func changelogTypeOverrides() (map[string]string, error) {
+	if s, ok := viper.Get("changelog-types").(string); ok {
+		return ParseChangelogTypes(s)
+	}
+	return viper.GetStringMapString("changelog-types"), nil
+}
+
+// ParseChangelogTypes parses the environment form of changelog-types: a JSON object
+// ({"deps":"Dependencies"}) or comma-separated type=Header pairs (deps=Dependencies,ui=UI Changes).
+func ParseChangelogTypes(s string) (map[string]string, error) {
+	s = strings.TrimSpace(s)
+	out := map[string]string{}
+	if s == "" {
+		return out, nil
+	}
+	if strings.HasPrefix(s, "{") {
+		if err := json.Unmarshal([]byte(s), &out); err != nil {
+			return nil, fmt.Errorf("expected a JSON object of commit type to header strings: %w", err)
+		}
+		return out, nil
+	}
+	for _, pair := range strings.Split(s, ",") {
+		if strings.TrimSpace(pair) == "" {
+			continue
+		}
+		typ, header, ok := strings.Cut(pair, "=")
+		typ, header = strings.TrimSpace(typ), strings.TrimSpace(header)
+		if !ok || typ == "" || header == "" {
+			return nil, fmt.Errorf("expected type=Header pairs separated by commas (or a JSON object), got %q", strings.TrimSpace(pair))
+		}
+		out[typ] = header
+	}
+	return out, nil
 }

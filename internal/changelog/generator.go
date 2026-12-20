@@ -345,7 +345,7 @@ func (g *Generator) categoriseCommits(v *version.Version, commits []git.Conventi
 	}
 
 	excluded := make(map[string]bool)
-	for _, t := range viper.GetStringSlice("exclude-types") {
+	for _, t := range config.StringList("exclude-types") {
 		excluded[t] = true
 	}
 

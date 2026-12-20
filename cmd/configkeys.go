@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/myerscode/ship/internal/support/config"
+
 	"github.com/spf13/viper"
 )
 
@@ -124,6 +126,12 @@ func checkKeyType(key string) error {
 			}
 		}
 	case key == "changelog-types":
+		if s, isString := v.(string); isString { // from the environment: a JSON object or type=Header pairs
+			if _, err := config.ParseChangelogTypes(s); err != nil {
+				return fmt.Errorf("invalid value for changelog-types: %w", err)
+			}
+			return nil
+		}
 		m, ok := v.(map[string]any)
 		if !ok {
 			return describe("a map of commit type to header", v)
