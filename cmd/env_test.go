@@ -7,6 +7,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/myerscode/ship/internal/support/config"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -51,6 +52,16 @@ func TestDetermineSource(t *testing.T) {
 	parseAndBind(t, releaseCmd, "--regenerate")
 	_, flags = collectOptions()
 	assert.Equal(t, "flag", determineSource("regenerate", "SHIP_REGENERATE", flags["regenerate"]))
+}
+
+func TestEmptyEnvVarIsTreatedAsUnset(t *testing.T) {
+	isolateHome(t)
+	t.Setenv("SHIP_SIGNING_KEY", "")
+	initConfig()
+	_, flags := collectOptions()
+
+	assert.Equal(t, "default", determineSource("signing-key", "SHIP_SIGNING_KEY", flags["signing-key"]))
+	assert.False(t, config.IsExplicit("signing-key"))
 }
 
 func TestTruncateRunesDoesNotSplitCharacters(t *testing.T) {

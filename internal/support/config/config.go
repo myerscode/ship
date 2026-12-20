@@ -77,7 +77,8 @@ func EnvVarName(key string) string {
 // IsExplicit reports whether the user set key through the environment or a
 // loaded config file, as opposed to it only holding a default.
 func IsExplicit(key string) bool {
-	if _, ok := os.LookupEnv(EnvVarName(key)); ok {
+	// viper ignores an empty variable, so it does not count as set.
+	if v, ok := os.LookupEnv(EnvVarName(key)); ok && v != "" {
 		return true
 	}
 	return viper.InConfig(key)
