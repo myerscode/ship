@@ -43,7 +43,7 @@ func init() {
 
 	// Changelog-related flags (shared with changelog command, excluding --commit)
 	releaseCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
-	releaseCmd.Flags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
+	releaseCmd.Flags().StringP("output", "o", config.DefaultChangelogFile, "output file for the changelog")
 
 	releaseCmd.Flags().String("template", "", "path to custom Go template file for changelog rendering")
 

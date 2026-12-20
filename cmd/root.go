@@ -151,8 +151,8 @@ func seedDefaults() {
 		"debug": false, "silent": false, "verbose": false, "dry-run": false,
 		"directory": ".", "auto-approve": false, "signing-key": "",
 		"push": false, "force-bump": false, "type": shipversion.BumpPatch, "bump-version": "",
-		"output": "CHANGELOG.md", "commit": false, "changelog-template": "",
-		"changelog-date-format": "January 2, 2006", "changelog-header": "", "repository-url": "",
+		"output": config.DefaultChangelogFile, "commit": false, "changelog-template": "",
+		"changelog-date-format": config.DefaultDateFormat, "changelog-header": "", "repository-url": "",
 	} {
 		viper.SetDefault(key, def)
 	}
