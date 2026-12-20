@@ -40,24 +40,29 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           module="github.com/myerscode/ship"
-          max_attempts=3
+          max_attempts=5
           attempt=1
           ok=false
+          err=""
 
           while [ $attempt -le $max_attempts ]; do
             echo "Attempt $attempt/$max_attempts: Checking $module@$TAG..."
             # go install fails on a wrong module path, which go list -m does not.
-            if GOBIN="$(mktemp -d)" go install "$module@$TAG" >/dev/null 2>&1; then
+            if err=$(GOBIN="$(mktemp -d)" go install "$module@$TAG" 2>&1 >/dev/null); then
               echo "Go module installable at $module@$TAG"
               ok=true
               break
             fi
-            echo "Not yet available, waiting..."
-            sleep 30
+            if [ $attempt -lt $max_attempts ]; then
+              delay=$((attempt * 30))
+              echo "Not yet available, waiting ${delay}s..."
+              sleep $delay
+            fi
             attempt=$((attempt + 1))
           done
 
           if [ "$ok" != true ]; then
+            echo "$err"
             echo "::error::$module@$TAG not available after $max_attempts attempts"
             exit 1
           fi
