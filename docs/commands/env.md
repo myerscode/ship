@@ -46,6 +46,10 @@ Source Legend:
   default - Using default value (lowest priority)
 ```
 
+`ship env` never fails because of a bad value. An environment variable or config value of the wrong type (for example `SHIP_PUSH=maybe`) or an empty one is shown as-is in the table so you can see what Ship received, while the commands that use it report the type error.
+
+Config files are looked up as described in [Configuration](../configuration.md#config-file): the current directory, then the `--directory` repository's top level, then the home directory.
+
 When a config file is found, the output starts with `✓ Config file detected: <path>` instead of the searched locations. If both the home and project files are loaded, it adds `also loaded (lower precedence): <path>`.
 
 ## Examples
