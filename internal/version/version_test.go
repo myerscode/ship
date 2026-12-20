@@ -275,7 +275,8 @@ func TestCompare_PreReleasePrecedence(t *testing.T) {
 	// Ordered lowest to highest, from the semver 2.0 spec plus rc numeric cases.
 	ordered := []string{
 		"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
-		"1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.10", "1.0.0",
+		"1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.10",
+		"1.0.0-rc.99999999999999999999", "1.0.0-rc.100000000000000000000", "1.0.0-rc.100000000000000000001", "1.0.0-rc.a", "1.0.0",
 	}
 	for i := range ordered {
 		for j := range ordered {
@@ -305,5 +306,10 @@ func TestBump_Overflow(t *testing.T) {
 
 func TestParse_NumberBeyondIntIsRejected(t *testing.T) {
 	_, err := Parse("9223372036854775808.0.0")
+	assert.Error(t, err)
+}
+
+func TestParse_CoreBeyondIntIsRejected(t *testing.T) {
+	_, err := Parse("99999999999999999999.0.0")
 	assert.Error(t, err)
 }
