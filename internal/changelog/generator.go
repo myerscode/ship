@@ -19,6 +19,7 @@ import (
 type ChangelogEntry struct {
 	Version  *version.Version
 	Label    string // raw heading text for non-semver, non-Unreleased headings (e.g. "v0.9")
+	Raw      string // heading text of a semver entry when it differs from Version (e.g. "v1.2.0")
 	Date     string
 	Link     string // link target from a "## [1.0.0](url)" heading
 	Ref      string // reference-style suffix from a "## [1.0.0][]" heading
@@ -34,6 +35,8 @@ type ChangelogEntry struct {
 // non-semver headings, or "Unreleased".
 func (e ChangelogEntry) DisplayVersion() string {
 	switch {
+	case e.Raw != "":
+		return e.Raw
 	case e.Version != nil:
 		return e.Version.String()
 	case e.Label != "":

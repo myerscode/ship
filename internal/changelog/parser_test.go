@@ -638,3 +638,14 @@ func TestParse_InlineCodeLineIsNotAFence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, cl.Entries, 2)
 }
+
+func TestParse_KeepsRawVersionText(t *testing.T) {
+	in := "## [v1.2.0][] - 2024-01-01\n\n- Rupert\n\n[v1.2.0]: https://example.test/v1.2.0\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	require.NotNil(t, cl.Entries[0].Version)
+	assert.Equal(t, "1.2.0", cl.Entries[0].Version.String())
+	out := render(t, cl)
+	assert.Contains(t, out, "## [v1.2.0][] - 2024-01-01")
+	assert.NoError(t, VerifyNoLoss(cl, in, out))
+}
