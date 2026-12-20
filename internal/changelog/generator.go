@@ -114,36 +114,37 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 }
 
 // entriesFor generates the entry for tags[i] for each i in idx and returns them
-// in that order. The first runs alone to fill the git service's lazy caches;
-// the rest run on a few workers, because each one is a separate git log.
+// in that order. The lazy caches are filled first; then the entries run on a few
+// workers, because each one is a separate git log.
 func (g *Generator) entriesFor(tags []*version.Version, idx []int) ([]ChangelogEntry, error) {
+	if len(idx) == 0 {
+		return []ChangelogEntry{}, nil
+	}
+	if err := g.git.LoadTagCache(); err != nil {
+		return nil, err
+	}
+	if err := g.loadDates(); err != nil {
+		return nil, err
+	}
 	entries := make([]ChangelogEntry, len(idx))
 	errs := make([]error, len(idx))
 	var failed atomic.Bool
-	gen := func(n int) {
-		i := idx[n]
-		entries[n], errs[n] = g.generateEntryForTag(tags[i], previousTagFor(tags, i))
-		if errs[n] != nil {
-			failed.Store(true)
-		}
-	}
-	if len(idx) > 0 {
-		gen(0)
-	}
-	var (
-		wg   sync.WaitGroup
-		next = make(chan int)
-	)
-	for w := 0; w < min(maxWorkers, len(idx)-1); w++ {
+	var wg sync.WaitGroup
+	next := make(chan int)
+	for w := 0; w < min(maxWorkers, len(idx)); w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for n := range next {
-				gen(n)
+				i := idx[n]
+				entries[n], errs[n] = g.generateEntryForTag(tags[i], previousTagFor(tags, i))
+				if errs[n] != nil {
+					failed.Store(true)
+				}
 			}
 		}()
 	}
-	for n := 1; n < len(idx); n++ {
+	for n := range idx {
 		if failed.Load() {
 			break
 		}
@@ -284,15 +285,22 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 	return &entry, nil
 }
 
-// tagDate returns when tag was created, reading every tag date in one git call.
-func (g *Generator) tagDate(tag *version.Version) (time.Time, error) {
-	if g.dates == nil {
-		dates, err := g.git.GetTagDates()
-		if err != nil {
-			return time.Time{}, err
-		}
-		g.dates = dates
+// loadDates reads every tag date in one git call. It runs before the workers
+// start, so tagDate only reads the map.
+func (g *Generator) loadDates() error {
+	if g.dates != nil {
+		return nil
 	}
+	dates, err := g.git.GetTagDates()
+	if err != nil {
+		return err
+	}
+	g.dates = dates
+	return nil
+}
+
+// tagDate returns when tag was created, from the dates loadDates read.
+func (g *Generator) tagDate(tag *version.Version) (time.Time, error) {
 	if t, ok := g.dates[tag.String()]; ok {
 		return t, nil
 	}

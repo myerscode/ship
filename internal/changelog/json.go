@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"text/template"
 
@@ -59,26 +58,7 @@ func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 		je.Items = append(je.Items, JSONCommit{Description: c.Description, Scope: c.Scope, Hash: c.Hash, Body: c.Body})
 	}
 
-	// Use sectionOrder for consistent output
-	rendered := make(map[string]bool)
-	for _, name := range sectionOrder {
-		commits, ok := entry.Sections[name]
-		if !ok {
-			continue
-		}
-		je.Sections = append(je.Sections, convertSectionToJSON(name, commits))
-		rendered[name] = true
-	}
-
-	// Remaining sections alphabetically
-	var extra []string
-	for name := range entry.Sections {
-		if !rendered[name] {
-			extra = append(extra, name)
-		}
-	}
-	sort.Strings(extra)
-	for _, name := range extra {
+	for _, name := range orderedSectionNames(entry.Sections) {
 		je.Sections = append(je.Sections, convertSectionToJSON(name, entry.Sections[name]))
 	}
 

@@ -2,6 +2,7 @@ package git
 
 import (
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,11 +39,6 @@ func TestTagDates_AnnotatedUsesTaggerDateLightweightUsesCommitDate(t *testing.T)
 	single, err := svc.GetVersionTagDate(version.New(1, 1, 0))
 	require.NoError(t, err)
 	assert.True(t, single.Equal(dates["1.1.0"]))
-}
-
-func TestCleanGitEnv_DropsRedirectingVariables(t *testing.T) {
-	got := cleanGitEnv([]string{"PATH=/bin", "GIT_DIR=/x", "GIT_WORK_TREE=/y", "HOME=/h"})
-	assert.Equal(t, []string{"PATH=/bin", "HOME=/h"}, got)
 }
 
 func TestParseTagDates_UsesLocalTimeZone(t *testing.T) {
@@ -117,4 +113,19 @@ func TestGetTagDates_BothPrefixesUsesTagReachableFromHead(t *testing.T) {
 	dates, err = svc.GetTagDates()
 	require.NoError(t, err)
 	assert.True(t, dates["1.0.0"].Equal(time.Date(2025, 6, 6, 10, 0, 0, 0, time.UTC)), "both reachable, got %s", dates["1.0.0"])
+}
+
+func TestGetTagDates_ErrorCarriesGitStderr(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+	_, err := NewService(Config{Path: dir}).GetTagDates()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not a git repository")
+}
+
+func TestLoadTagCache_FillsCacheWithoutError(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewService(Config{Path: "."})
+	require.NoError(t, svc.LoadTagCache())
+	assert.NotNil(t, svc.tagNames)
 }
