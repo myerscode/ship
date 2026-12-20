@@ -28,3 +28,27 @@ func TestParseConventionalCommit_ProseParagraphStaysInBody(t *testing.T) {
 		})
 	}
 }
+
+func TestParseConventionalCommit_SubjectNeedsColonAndSpace(t *testing.T) {
+	tests := []struct {
+		subject   string
+		valid     bool
+		wantDescr string
+	}{
+		{"fix: Rupert's bug", true, "Rupert's bug"},
+		{"fix(api)!: Gerald", true, "Gerald"},
+		{"fix:   padded  ", true, "padded"},
+		{"fix: windows line\r", true, "windows line"},
+		{"fix:missing space", false, "fix:missing space"},
+		{"feat:x", false, "feat:x"},
+		{"feat: ", false, "feat: "},
+		{"feat:\tx", false, "feat:\tx"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.subject, func(t *testing.T) {
+			got := ParseConventionalCommit(Commit{Message: tt.subject})
+			assert.Equal(t, tt.valid, got.Valid)
+			assert.Equal(t, tt.wantDescr, got.Description)
+		})
+	}
+}
