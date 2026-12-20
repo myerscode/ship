@@ -63,3 +63,16 @@ func TestModeFlagsAreNotReadFromConfigOrEnv(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"reformat", "validate"}, unknownConfigKeys)
 }
+
+func TestCheckPrintsUsageOnlyForUsageErrors(t *testing.T) {
+	taggedRepo(t)
+	commitFile(t, "Gerald.txt", "not conventional")
+
+	out, err := runRoot(t, "check", "--nope")
+	require.Error(t, err)
+	assert.Contains(t, out, "Usage:")
+
+	out, err = runRoot(t, "check")
+	require.Error(t, err)
+	assert.NotContains(t, out, "Usage:")
+}
