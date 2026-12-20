@@ -402,3 +402,23 @@ func TestDateFormatTemplateFunc_ReadsEverySharedLayout(t *testing.T) {
 	assert.Equal(t, "2025-01-02", fn("2006-01-02", "2 January 2025"))
 	assert.Equal(t, "2025-01-02", fn("2006-01-02", "02/01/2025"))
 }
+
+func TestValidate_ReportsDuplicateUnreleasedAndLabels(t *testing.T) {
+	cl, err := ParseQuiet("## Unreleased\n\n## [Unreleased]\n\n## [v0.9]\n\n## [v0.9]\n")
+	require.NoError(t, err)
+	var msgs []string
+	for _, i := range Validate(cl).Issues {
+		if i.Type == "duplicate" {
+			msgs = append(msgs, i.Message)
+		}
+	}
+	assert.Equal(t, []string{"Duplicate version entry: Unreleased", "Duplicate version entry: v0.9"}, msgs)
+}
+
+func TestValidateWithTags_LabelCountsAsItsVersion(t *testing.T) {
+	cl, err := ParseQuiet("## [v0.9] - 2024-01-01\n\n- Rupert\n")
+	require.NoError(t, err)
+	for _, i := range ValidateWithTags(cl, []*version.Version{version.New(0, 9, 0)}).Issues {
+		assert.NotEqual(t, "missing_entry", i.Type, i.Message)
+	}
+}

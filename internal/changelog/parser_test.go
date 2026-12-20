@@ -681,3 +681,17 @@ func TestParse_DeeplyIndentedFenceOutsideListIsNotAFence(t *testing.T) {
 	}
 	assert.Equal(t, []string{"1.0.0", "0.9.0"}, got)
 }
+
+func TestParse_HeadingWithTwoParenGroupsRoundTrips(t *testing.T) {
+	in := "## 1.0.0 (2025-01-02) (LTS)\n\n- Rupert\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	out := render(t, cl)
+	assert.Contains(t, out, "## [1.0.0]")
+	assert.Contains(t, out, "## [1.0.0] - (2025-01-02) (LTS)")
+	assert.NoError(t, VerifyNoLoss(cl, in, out))
+	again, err := Parse(out)
+	require.NoError(t, err)
+	assert.Equal(t, cl.Entries[0].Date, again.Entries[0].Date)
+	assert.Equal(t, cl.Entries[0].Suffix, again.Entries[0].Suffix)
+}
