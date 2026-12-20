@@ -122,7 +122,7 @@ func parseHeadingText(text string, level int) *heading {
 		h.suffix = strings.TrimSpace(sm[2])
 	}
 	// Strip every enclosing pair so a re-render ("- <date>") reads back the same.
-	for strings.HasPrefix(rest, "(") && strings.HasSuffix(rest, ")") {
+	for wrappedInParens(rest) {
 		rest = strings.TrimSpace(rest[1 : len(rest)-1])
 	}
 	// What the parentheses held may itself end in brackets, which a re-render
@@ -156,6 +156,27 @@ func isVersionLabel(text string, level int) bool {
 		return true
 	}
 	return level == 2 && versionLikeRegex.MatchString(text)
+}
+
+// wrappedInParens reports whether the "(" at the start of s is closed by the
+// ")" at its very end, so "(a) (b)" is not one wrapped group.
+func wrappedInParens(s string) bool {
+	if !strings.HasPrefix(s, "(") || !strings.HasSuffix(s, ")") {
+		return false
+	}
+	depth := 0
+	for i, r := range s {
+		switch r {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i == len(s)-1
+			}
+		}
+	}
+	return false
 }
 
 // ComparableVersion is the entry's semantic version, or for a label such as

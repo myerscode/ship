@@ -3,13 +3,14 @@ package changelog
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/myerscode/ship/internal/version"
 )
 
 // ValidationIssue represents a single validation problem found.
 type ValidationIssue struct {
-	Type    string // "sort_order", "duplicate", "empty_section", "missing_date", "unparseable_date"
+	Type    string // "sort_order", "duplicate", "empty_section", "missing_date", "unparseable_date", "missing_entry"
 	Message string
 }
 
@@ -57,21 +58,23 @@ func checkSortOrder(cl *Changelog, result *ValidationResult) {
 	}
 }
 
-// checkDuplicateVersions reports any version string that appears more than once.
+// checkDuplicateVersions reports any heading that appears more than once,
+// whether a version, a label or Unreleased (compared case-insensitively).
 func checkDuplicateVersions(cl *Changelog, result *ValidationResult) {
 	seen := make(map[string]bool)
 	for _, entry := range cl.Entries {
-		if entry.Version == nil {
-			continue
+		label := entry.DisplayVersion()
+		key := strings.ToLower(label)
+		if v := entry.ComparableVersion(); v != nil {
+			key = v.String()
 		}
-		vStr := entry.Version.String()
-		if seen[vStr] {
+		if seen[key] {
 			result.Issues = append(result.Issues, ValidationIssue{
 				Type:    "duplicate",
-				Message: fmt.Sprintf("Duplicate version entry: %s", vStr),
+				Message: fmt.Sprintf("Duplicate version entry: %s", label),
 			})
 		}
-		seen[vStr] = true
+		seen[key] = true
 	}
 }
 
@@ -140,8 +143,8 @@ func checkTagCoverage(cl *Changelog, tags []*version.Version, result *Validation
 	// Build a set of version strings from changelog entries
 	changelogVersions := make(map[string]bool)
 	for _, entry := range cl.Entries {
-		if entry.Version != nil {
-			changelogVersions[entry.Version.String()] = true
+		if v := entry.ComparableVersion(); v != nil {
+			changelogVersions[v.String()] = true
 		}
 	}
 
