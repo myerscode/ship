@@ -75,7 +75,7 @@ With violations and ignored commits:
   ✗ def67890 wip stuff
 
 
-  ~ ghi11111 style: fix whitespace (style: type "style" not in changelog mapping)
+  ~ ghi11111 deps: bump lipgloss (deps: type "deps" not in changelog mapping)
 
 09:05:26 INFO Checked 8 commits wanted=5 ignored=1 violations=2
 Error: 2 commit(s) do not follow the conventional commit format
