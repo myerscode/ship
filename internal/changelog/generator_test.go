@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"math/rand"
+	"os/exec"
 	"reflect"
 	"testing"
 	"testing/quick"
@@ -450,4 +451,31 @@ func TestCategoriseCommits_ExcludedTypeStaysExcludedWhenBreaking(t *testing.T) {
 
 	require.Len(t, entry.Sections["Breaking Changes"], 1)
 	assert.Equal(t, "Gerald feature", entry.Sections["Breaking Changes"][0].Description)
+}
+
+func TestGenerate_IgnoresTagsNotReachableFromHead(t *testing.T) {
+	gen := newTestGenerator(t)
+	commit := func(file, msg string) {
+		gittest.WriteFile(t, file, msg, 0644)
+		gittest.StageFile(t, file)
+		gittest.Commit(t, msg)
+	}
+	commit("a.txt", "feat: Rupert")
+	gittest.Tag(t, "v1.0.0")
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-b", "gerald").Run())
+	commit("b.txt", "feat: Gerald")
+	gittest.Tag(t, "v1.5.0")
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-").Run())
+	commit("c.txt", "fix: Arthur")
+	gittest.Tag(t, "v1.0.1")
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	assert.Equal(t, "1.0.1", entries[0].Version.String())
+	assert.Equal(t, "1.0.0", entries[1].Version.String())
+
+	latest, err := gen.GenerateForLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.1", latest.Version.String())
 }
