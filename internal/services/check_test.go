@@ -7,6 +7,7 @@ import (
 	"github.com/myerscode/ship/internal/support/config"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestClassifyCommits_AllWanted(t *testing.T) {
@@ -117,4 +118,14 @@ func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
 	assert.Empty(t, result.Violations)
 	assert.Len(t, result.Wanted, 1)
 	assert.Len(t, result.Ignored, 1)
+}
+
+func TestClassifyCommits_ReapplyIsIgnoredLikeRevert(t *testing.T) {
+	commits := []git.Commit{{Hash: "aabbccdd11223344", Message: `Reapply "feat: Gerald's login"`}}
+
+	result := ClassifyCommits(commits, config.TypeMapping{"feat": "New Features"})
+
+	assert.Empty(t, result.Violations)
+	require.Len(t, result.Ignored, 1)
+	assert.Equal(t, "revert", result.Ignored[0].Type)
 }
