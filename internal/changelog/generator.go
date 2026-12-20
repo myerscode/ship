@@ -123,7 +123,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 }
 
 // GenerateForTagsAfter generates entries (newest first) for every tag newer than
-// floor whose version is not in skip.
+// floor (every tag when floor is nil) whose version is not in skip.
 func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string]bool) ([]ChangelogEntry, error) {
 	tags, err := g.getTags()
 	if err != nil {
@@ -133,7 +133,7 @@ func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string
 	var entries []ChangelogEntry
 	for i := len(tags) - 1; i >= 0; i-- {
 		tag := tags[i]
-		if !tag.IsGreaterThan(floor) || skip[tag.String()] {
+		if (floor != nil && !tag.IsGreaterThan(floor)) || skip[tag.String()] {
 			continue
 		}
 		var previousTag *version.Version

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -465,4 +466,32 @@ func TestReformat_RejectsTemplateThatDropsCommits(t *testing.T) {
 	_, err := (&ChangelogService{}).Reformat(path, lossy)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "reformat would lose data")
+}
+
+func TestExecuteOperation_UpdateWithoutVersionedEntryAddsEveryTag(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+
+	for i, tag := range []string{"v1.0.0", "v1.1.0"} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "a", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, fmt.Sprintf("feat: Rupert feature %d", i))
+		gittest.Tag(t, tag)
+	}
+
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(out, []byte("# Changelog\n\n## [Unreleased]\n\n- Gerald's notes\n"), 0o644))
+	assert.False(t, svc.HasVersionedEntry(out))
+
+	op, err := svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	require.NoError(t, svc.ExecuteOperation(op, nil, nil))
+
+	written, err := os.ReadFile(out)
+	require.NoError(t, err)
+	got := string(written)
+	assert.Contains(t, got, "- Gerald's notes")
+	assert.Less(t, strings.Index(got, "## [Unreleased]"), strings.Index(got, "## [1.1.0]"))
+	assert.Less(t, strings.Index(got, "## [1.1.0]"), strings.Index(got, "## [1.0.0]"))
 }

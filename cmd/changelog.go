@@ -165,7 +165,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to determine changelog operation: %w", err)
 	}
 
-	if operation.Type == "update" && len(tags) < 2 {
+	if operation.Type == "update" && len(tags) < 2 && changelogService.HasVersionedEntry(outputPath) {
 		logger.Warn("Need at least 2 tags to update changelog. Use --regenerate to create full changelog.")
 		return nil
 	}
