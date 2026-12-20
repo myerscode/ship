@@ -37,3 +37,14 @@ func TestPushWithoutOriginFailsUpFront(t *testing.T) {
 		assert.Contains(t, err.Error(), `no remote named "origin"`, cmd)
 	}
 }
+
+func TestReleaseDryRunWithNoNewCommitsFailsWithoutBanner(t *testing.T) {
+	taggedRepo(t)
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "release", "--dry-run")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "no new commits found since")
+	})
+	assert.NotContains(t, out, "RELEASE PREVIEW")
+}
