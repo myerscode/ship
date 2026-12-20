@@ -45,6 +45,15 @@ func TestGitDirectory_NotAGitRepo(t *testing.T) {
 	assert.Contains(t, err.Error(), "not a git repository")
 }
 
+func TestGitDirectory_ReturnsAnAbsolutePath(t *testing.T) {
+	gittest.InitRepository(t)
+
+	result, err := GitDirectory(".")
+
+	require.NoError(t, err)
+	assert.True(t, filepath.IsAbs(result))
+}
+
 func TestGitDirectory_CleansPath(t *testing.T) {
 	gittest.InitRepository(t)
 

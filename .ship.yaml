@@ -28,7 +28,7 @@
 # git-commit-user-email: "ship@localhost"   # Git commit author email (default: the repository's git user.email, then "ship@localhost")
 # git-commit-message: "docs: update CHANGELOG.md"  # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set, for the empty commit made by `release --release-commit` (default "<tag> release").
 
-# # GPG Signing
+# # Signing
 # signing-key: ""            # GPG key ID, email identity or key file path; passed to git tag -u and git commit -S, so tags and commits are signed
 
 # Example configurations for different workflows:
