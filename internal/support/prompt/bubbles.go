@@ -28,8 +28,8 @@ type confirmKeyMap struct {
 	Accept key.Binding
 }
 
-// DefaultConfirmKeyMap returns the default key bindings
-func DefaultConfirmKeyMap() confirmKeyMap {
+// defaultConfirmKeyMap returns the default key bindings
+func defaultConfirmKeyMap() confirmKeyMap {
 	return confirmKeyMap{
 		Yes: key.NewBinding(
 			key.WithKeys("y", "Y"),
@@ -56,7 +56,7 @@ func newConfirmModel(message string, details []string) confirmModel {
 		message:     message,
 		details:     details,
 		showDetails: len(details) > 0,
-		keys:        DefaultConfirmKeyMap(),
+		keys:        defaultConfirmKeyMap(),
 	}
 }
 
@@ -144,20 +144,6 @@ func (m confirmModel) View() string {
 	b.WriteString(helpStyle.Render("Press y for yes, n for no, or q to quit"))
 
 	return b.String()
-}
-
-// BubblesConfirm shows a bubbles-based confirmation prompt.
-// This should only be called when user interaction is needed (auto-approve
-// is handled by the caller in prompt.go).
-func BubblesConfirm(message string) (bool, error) {
-	return runConfirm(newConfirmModel(message, nil))
-}
-
-// BubblesConfirmWithDetails shows a bubbles-based confirmation prompt with details.
-// This should only be called when user interaction is needed (auto-approve
-// is handled by the caller in prompt.go).
-func BubblesConfirmWithDetails(title string, details []string) (bool, error) {
-	return runConfirm(newConfirmModel(title, details))
 }
 
 // confirmOutput is where the prompt is drawn. It is stderr so command output on stdout

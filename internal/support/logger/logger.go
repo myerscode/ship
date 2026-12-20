@@ -19,8 +19,6 @@ type LogLevel int
 
 const (
 	SilentLevel LogLevel = iota
-	ErrorLevel
-	WarnLevel
 	InfoLevel
 	DebugLevel
 )
@@ -52,10 +50,6 @@ func Initialize(level LogLevel) {
 	switch level {
 	case SilentLevel:
 		logger.SetLevel(log.FatalLevel)
-	case ErrorLevel:
-		logger.SetLevel(log.ErrorLevel)
-	case WarnLevel:
-		logger.SetLevel(log.WarnLevel)
 	case InfoLevel:
 		logger.SetLevel(log.InfoLevel)
 	case DebugLevel:
@@ -64,7 +58,7 @@ func Initialize(level LogLevel) {
 		logger.SetLevel(log.InfoLevel)
 	}
 
-	logger.Debug("Logger initialized", "logLevel", GetLogger().GetLevel().String())
+	logger.Debug("Logger initialized", "logLevel", logger.GetLevel().String())
 }
 
 // Debug logs a debug message
@@ -98,9 +92,4 @@ func Print(msg any) {
 // Success logs a success message with a distinct green "DONE" level prefix.
 func Success(msg any, keyvals ...any) {
 	logger.Log(successLevel, msg, keyvals...)
-}
-
-// GetLogger returns the underlying logger instance for advanced usage
-func GetLogger() *log.Logger {
-	return logger
 }
