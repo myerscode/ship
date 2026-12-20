@@ -529,3 +529,21 @@ func TestGetCommits_TrackedFileNamedLikeATagRef(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "feat: first", upTo[0].Message)
 }
+
+func TestCommit_IgnoredFileErrorHasOnePrefix(t *testing.T) {
+	dir := newRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("Gerald.md\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "Gerald.md"), []byte("x\n"), 0o600))
+
+	err := NewService(Config{Path: dir}).Commit("Gerald.md", "Rupert", "rupert@example.com", "docs: Gerald")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to add file Gerald.md")
+	assert.NotContains(t, err.Error(), "failed to add file to git")
+}
+
+func TestCommit_NotARepositoryIsNotMistakenForUnchanged(t *testing.T) {
+	err := NewService(Config{Path: t.TempDir()}).Commit("Gerald.md", "Rupert", "rupert@example.com", "docs: Gerald")
+
+	assert.Error(t, err)
+}
