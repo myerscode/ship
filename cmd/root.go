@@ -107,7 +107,7 @@ func init() {
 	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
 	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
 	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
-	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID to use for signing commits and tags")
+	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID, or SSH key file path / ssh- literal, to use for signing commits and tags")
 
 	mustBindFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
 	mustBindFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))

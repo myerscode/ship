@@ -65,6 +65,21 @@ func ValidateSigningKey(key string) error {
 	return nil
 }
 
+// isSSHSigningKey reports whether the key is an SSH key (file path, .pub file, "ssh-..." or
+// "key::" literal) rather than a GPG id, so git must be told to sign with gpg.format=ssh.
+func isSSHSigningKey(key string) bool {
+	return strings.ContainsAny(key, `/\`) || strings.HasSuffix(key, ".pub") ||
+		strings.HasPrefix(key, "ssh-") || strings.HasPrefix(key, "key::")
+}
+
+// signingFormatArgs returns the -c option selecting the SSH signature format when needed.
+func (s *Service) signingFormatArgs() []string {
+	if isSSHSigningKey(s.config.SigningKey) {
+		return []string{"-c", "gpg.format=ssh"}
+	}
+	return nil
+}
+
 // NewService creates a new git service with the given config.
 func NewService(cfg Config) *Service {
 	return &Service{config: cfg}
@@ -292,7 +307,7 @@ func (s *Service) CreateTag(tagName, message string) error {
 		return err
 	}
 
-	args := []string{"-C", s.config.Path}
+	args := append([]string{"-C", s.config.Path}, s.signingFormatArgs()...)
 	// Without an explicit identity a CI runner (user.useConfigOnly) fails after the changelog commit exists.
 	if s.config.UserName != "" {
 		args = append(args, "-c", "user.name="+s.config.UserName)
@@ -608,6 +623,7 @@ func (s *Service) commitWithUser(userName, userEmail, message string, allowEmpty
 	}
 
 	if s.config.SigningKey != "" {
+		args = append(args, s.signingFormatArgs()...)
 		args = append(args, "-c", fmt.Sprintf("user.signingkey=%s", s.config.SigningKey))
 	}
 
