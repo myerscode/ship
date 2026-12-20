@@ -9,7 +9,8 @@ import (
 )
 
 // GetVersionTagDate returns when a version was tagged: the tagger date of an
-// annotated tag, or the commit date for a lightweight tag.
+// annotated tag, or the commit date for a lightweight tag (and for an annotated
+// tag that has no tagger line).
 func (s *Service) GetVersionTagDate(v *version.Version) (time.Time, error) {
 	tag, err := s.resolveVersionTag(v)
 	if err != nil {
@@ -24,7 +25,7 @@ func (s *Service) GetVersionTagDate(v *version.Version) (time.Time, error) {
 			return rec.date, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("failed to get date for tag %s: tag not found", tag)
+	return time.Time{}, fmt.Errorf("failed to get date for tag %s: no tagger date and no commit date to fall back on", tag)
 }
 
 // GetTagDates returns the tag date of every semver tag in one git call, keyed by
