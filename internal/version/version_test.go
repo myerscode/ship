@@ -187,7 +187,8 @@ func TestBump(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := tt.version.Bump(tt.bumpType)
+			result, err := tt.version.Bump(tt.bumpType)
+			require.NoError(t, err)
 			assert.Equal(t, tt.expected, result)
 			// Ensure original version is not modified
 			assert.NotEqual(t, tt.expected, tt.version)
@@ -291,4 +292,18 @@ func TestCompare_PreReleasePrecedence(t *testing.T) {
 			assert.Equal(t, want, a.Compare(b), "%s vs %s", ordered[i], ordered[j])
 		}
 	}
+}
+
+func TestBump_Overflow(t *testing.T) {
+	big, err := Parse("9223372036854775807.9223372036854775807.9223372036854775807")
+	require.NoError(t, err)
+	for _, bumpType := range []string{BumpMajor, BumpMinor, BumpPatch} {
+		_, err := big.Bump(bumpType)
+		assert.ErrorIs(t, err, ErrOverflow, bumpType)
+	}
+}
+
+func TestParse_NumberBeyondIntIsRejected(t *testing.T) {
+	_, err := Parse("9223372036854775808.0.0")
+	assert.Error(t, err)
 }
