@@ -115,5 +115,8 @@ func (cs *ChangelogService) parseFile(path string) (*changelog.Changelog, error)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse changelog: %w", err)
 	}
+	for i := range parsed.Entries {
+		parsed.Entries[i].ResolveRef(parsed.Footer)
+	}
 	return parsed, nil
 }

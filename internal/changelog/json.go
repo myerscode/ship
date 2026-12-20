@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -50,6 +51,9 @@ func EntryToJSON(entry *ChangelogEntry) JSONEntry {
 		Suffix:   entry.Suffix,
 		Notes:    entry.Notes,
 		Sections: []JSONSection{},
+	}
+	if je.Link == "" {
+		je.Link = refTarget(entry.RefDef)
 	}
 	for _, c := range notesItems(entry.Notes) {
 		je.Items = append(je.Items, JSONCommit{Description: c.Description, Scope: c.Scope, Hash: c.Hash, Body: c.Body})
@@ -154,6 +158,14 @@ func formatEntriesMarkdown(entries []ChangelogEntry, tmpl *template.Template) (s
 	}
 	data := NewChangelogData("", entries)
 	data.Header = ""
+	// A reference-style heading needs its definition to stay a link.
+	var defs []string
+	for _, e := range entries {
+		if e.RefDef != "" && !slices.Contains(defs, e.RefDef) {
+			defs = append(defs, e.RefDef)
+		}
+	}
+	data.Footer = strings.Join(defs, "\n")
 	out, err := Render(tmpl, data)
 	if err != nil {
 		return "", err
