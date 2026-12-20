@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/format"
@@ -164,26 +165,25 @@ func runEnv(cmd *cobra.Command, args []string) {
 	}
 	fmt.Println()
 
-	columns := []table.Column{
-		{Title: "Option", Width: 25},
-		{Title: "Current Value", Width: 25},
-		{Title: "Default", Width: 20},
-		{Title: "Source", Width: 10},
-	}
-
 	rows := make([]table.Row, len(options))
 	for i, opt := range options {
-		currentStr := format.Value(opt.CurrentValue)
+		currentStr := singleLine(format.Value(opt.CurrentValue))
 		if (slices.Contains(boolConfigKeys, opt.Key) && invalidBool(opt.Key)) || validateConfigTypesFor(opt.Key) {
 			currentStr += " (invalid)"
 		}
-		defaultStr := format.Value(opt.DefaultValue)
+		rows[i] = table.Row{opt.Key, currentStr, singleLine(format.Value(opt.DefaultValue)), opt.Source}
+	}
 
-		// Truncate long values
-		currentStr = truncateRunes(currentStr, 23)
-		defaultStr = truncateRunes(defaultStr, 18)
-
-		rows[i] = table.Row{opt.Key, currentStr, defaultStr, opt.Source}
+	// Size each column from its content: a value cut short cannot be checked, which is the
+	// point of this command.
+	titles := []string{"Option", "Current Value", "Default", "Source"}
+	columns := make([]table.Column, len(titles))
+	for c, title := range titles {
+		width := lipgloss.Width(title)
+		for _, row := range rows {
+			width = max(width, lipgloss.Width(row[c]))
+		}
+		columns[c] = table.Column{Title: title, Width: width}
 	}
 
 	t := table.New(
@@ -223,13 +223,9 @@ func runEnv(cmd *cobra.Command, args []string) {
 	fmt.Println()
 }
 
-// truncateRunes shortens s to at most max runes, ending in "..." when cut.
-func truncateRunes(s string, max int) string {
-	r := []rune(s)
-	if len(r) <= max {
-		return s
-	}
-	return string(r[:max-3]) + "..."
+// singleLine keeps a multi-line value (a header or template string) on one table row.
+func singleLine(s string) string {
+	return strings.NewReplacer("\r", `\r`, "\n", `\n`).Replace(s)
 }
 
 // determineSource figures out where a configuration value came from.
