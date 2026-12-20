@@ -15,7 +15,7 @@ ship init [flags]
 
 By default, runs an interactive wizard that asks about common workflow preferences and generates a config file. Use `--minimal` or `--full` to skip interaction.
 
-Git commit identity (`git-commit-user-name`, `git-commit-user-email`) is automatically read from your git config. If git config isn't set, falls back to generic defaults.
+The git commit identity keys (`git-commit-user-name`, `git-commit-user-email`) are written commented out, with your git config values as examples, so they never override the repository's git identity unless you uncomment them. Without them, ship uses the repository's git `user.name` and `user.email`.
 
 Ship later finds this file when you run it from the same directory, or with `--directory` pointing at this repository. See [Configuration](../configuration.md#config-file) for discovery and precedence.
 
@@ -23,7 +23,7 @@ Ship later finds this file when you run it from the same directory, or with `--d
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--minimal` | `false` | Generate config with git commit settings only |
+| `--minimal` | `false` | Generate config with the commented git commit settings only |
 | `--full` | `false` | Generate config with all available options |
 | `--dry-run` | `false` | Print the config that would be written and write nothing (global flag) |
 
@@ -35,7 +35,7 @@ Ship later finds this file when you run it from the same directory, or with `--d
 # Interactive setup
 ship init
 
-# Generate minimal config (git identity only)
+# Generate minimal config (git commit settings only)
 ship init --minimal
 
 # Show what would be written without creating the file
@@ -53,8 +53,8 @@ ship init --full
 # Ship Configuration
 
 # Git Commit Configuration
-git-commit-user-name: "Rupert"
-git-commit-user-email: "rupert@example.com"
+# git-commit-user-name: "Rupert"
+# git-commit-user-email: "rupert@example.com"
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
@@ -83,7 +83,6 @@ type: "patch"
 
 # Changelog Settings
 output: "CHANGELOG.md"
-regenerate: false
 commit: false
 
 # Changelog Template
@@ -110,8 +109,9 @@ changelog-date-format: "January 2, 2006"
 release-commit: false
 
 # Git Commit Configuration
-git-commit-user-name: "Rupert"
-git-commit-user-email: "rupert@example.com"
+# The identity defaults to the repository's git user.name and user.email.
+# git-commit-user-name: "Rupert"
+# git-commit-user-email: "rupert@example.com"
 # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set,
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
@@ -179,7 +179,8 @@ signing-key: ""
 
 ## Notes
 
-- The interactive wizard needs a terminal. It asks whether to push tags, auto-approve prompts and create release commits, and writes those answers plus your git identity. In scripts use `--minimal` or `--full`
-- Prompts before overwriting an existing `.ship.yaml`
-- The generated file uses values from your git config where possible
+- The interactive wizard needs a terminal. It asks whether to push tags, auto-approve prompts and create release commits, and writes those answers plus the commented identity examples. In scripts use `--minimal` or `--full`
+- Prompts before overwriting an existing `.ship.yaml`. Without a terminal the overwrite is refused unless you pass `--auto-approve`
+- Refuses to write when `.ship.yaml` is a symbolic link, and writes the file atomically
+- The commented identity examples use values from your git config where possible
 - See [Configuration](../configuration.md) for details on all options
