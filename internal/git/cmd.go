@@ -30,9 +30,15 @@ func gitCmd(args ...string) *exec.Cmd {
 	return cmd
 }
 
-// gitEnv drops the repository-selecting variables and the locale overrides LC_ALL and LANGUAGE,
-// then sets LC_MESSAGES=C so only git's own messages are untranslated. Hooks, gpg and
-// pinentry that git starts keep the user's locale.
+// gitEnv drops the repository-selecting variables and the locale overrides LC_ALL, LANGUAGE and
+// LC_MESSAGES, then sets LC_MESSAGES=C so git's own messages are untranslated. Child processes
+// git starts (hooks, gpg, pinentry) inherit this environment too: they lose LC_ALL and LANGUAGE
+// and see LC_MESSAGES=C; other LC_* variables are kept.
+//
+// GIT_CONFIG_COUNT and GIT_CONFIG_KEY_*/GIT_CONFIG_VALUE_* are deliberately NOT stripped: users
+// and CI set them to configure git (credentials, safe.directory, identity) and anyone who can set
+// them already controls the environment ship runs in, so removing them would break legitimate
+// setups without adding protection.
 func gitEnv(env []string) []string {
 	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {

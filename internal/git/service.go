@@ -631,7 +631,7 @@ func preferTag(tag, current, plain string, reachable map[string]bool) bool {
 // Uses git -c flags so the repository's local config is never mutated.
 func (s *Service) Commit(filename, userName, userEmail, message string) error {
 	if err := s.AddFile(filename); err != nil {
-		return fmt.Errorf("failed to add file to git: %w", err)
+		return err // already "failed to add file ..."
 	}
 	// `commit --only` fails when the file is identical to HEAD, so skip an empty commit.
 	_, err := runGit(gitCmd("-C", s.config.Path, "diff", "--cached", "--quiet", "--", filename))
