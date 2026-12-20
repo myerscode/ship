@@ -495,3 +495,25 @@ func TestExecuteOperation_UpdateWithoutVersionedEntryAddsEveryTag(t *testing.T) 
 	assert.Less(t, strings.Index(got, "## [Unreleased]"), strings.Index(got, "## [1.1.0]"))
 	assert.Less(t, strings.Index(got, "## [1.1.0]"), strings.Index(got, "## [1.0.0]"))
 }
+
+func TestGeneratePreview_UpToDateReturnsSentinelWithoutDuplicatePrefix(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+	for i, tag := range []string{"v1.0.0", "v1.1.0"} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "a", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, fmt.Sprintf("feat: Rupert feature %d", i))
+		gittest.Tag(t, tag)
+	}
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	op, err := svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	require.NoError(t, svc.ExecuteOperation(op, nil, nil))
+
+	op, err = svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	_, err = svc.GeneratePreview(op, nil, nil)
+	require.ErrorIs(t, err, ErrAlreadyExists)
+	assert.NotContains(t, err.Error(), "failed to generate preview")
+}

@@ -158,3 +158,17 @@ func TestTemplateResolvedRelativeToDirectory(t *testing.T) {
 	require.NoError(t, os.WriteFile("Gerald.tmpl", []byte("y"), 0o600))
 	assert.Equal(t, "Gerald.tmpl", resolveTemplatePath(repo, "Gerald.tmpl"), "cwd wins for backward compatibility")
 }
+
+func TestChangelogUpToDateIsNotAnError(t *testing.T) {
+	taggedRepo(t)
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
+	require.NoError(t, err)
+
+	for _, args := range [][]string{
+		{"changelog", "--auto-approve"},
+		{"changelog", "--dry-run"},
+	} {
+		_, err = runRoot(t, args...)
+		assert.NoError(t, err, args)
+	}
+}
