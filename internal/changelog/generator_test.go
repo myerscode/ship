@@ -514,3 +514,24 @@ func TestGenerate_ExcludesShipReleaseCommits(t *testing.T) {
 	assert.NotContains(t, descriptions, "update changelog for v1.0.0")
 	assert.NotContains(t, descriptions, "v1.0.0 release")
 }
+
+func TestGenerateForAllTags_DatesUseLocalTimeZone(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("Rupert", 14*60*60)
+	t.Cleanup(func() { time.Local = old })
+
+	gen := newTestGenerator(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2021-03-04T20:00:00Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2021-03-04T20:00:00Z")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Gerald")
+	gittest.Tag(t, "v1.0.0")
+
+	viper.Set("changelog-date-format", "2006-01-02")
+	t.Cleanup(func() { viper.Set("changelog-date-format", "") })
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "2021-03-05", entries[0].Date, "20:00Z is already the next day at +14:00")
+}
