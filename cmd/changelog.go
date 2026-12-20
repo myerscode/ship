@@ -170,15 +170,10 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to determine changelog operation: %w", err)
 	}
 
-	if operation.Type == "update" && len(tags) < 2 && changelogService.HasVersionedEntry(outputPath) {
-		logger.Warn("Need at least 2 tags to update changelog. Use --regenerate to create full changelog.")
-		return nil
-	}
-
 	if cfg.DryRun {
 		content, err := changelogService.GeneratePreview(operation, nil, tmpl)
 		if errors.Is(err, services.ErrAlreadyExists) {
-			logger.Info("nothing to add: the changelog already has the latest version", "reason", err.Error())
+			logger.Info("nothing to add: the changelog is up to date", "reason", err.Error())
 			return nil
 		}
 		if err != nil {
@@ -191,17 +186,21 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	if operation.Type == "update" {
+	if operation.Type == services.OpUpdate {
+		// Compute the update once, here: a run certain to fail must not prompt,
+		// and the execute below reuses this result.
 		if _, err := changelogService.GeneratePreview(operation, nil, tmpl); errors.Is(err, services.ErrAlreadyExists) {
-			logger.Info("nothing to add: the changelog already has the latest version", "reason", err.Error())
+			logger.Info("nothing to add: the changelog is up to date", "reason", err.Error())
 			return nil
+		} else if err != nil {
+			return fmt.Errorf("failed to generate preview: %w", err)
 		}
 	}
 
 	var changelogDetails []string
 	changelogDetails = append(changelogDetails, fmt.Sprintf("%s %s", operation.Type, outputPath))
 	switch operation.Type {
-	case "update":
+	case services.OpUpdate:
 		changelogDetails = append(changelogDetails, "Add entries for tags not yet in the file")
 	default:
 		changelogDetails = append(changelogDetails, fmt.Sprintf("Include %d version entries", operation.VersionCount))

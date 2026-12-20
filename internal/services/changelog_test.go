@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 		},
 	}
 
-	result, err := insertEntryIntoChangelog(existing, newEntry, nil)
+	result, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{newEntry}, nil)
 	require.NoError(t, err)
 
 	// Header is preserved
@@ -83,7 +83,7 @@ All notable changes to this project will be documented in this file.
 		},
 	}
 
-	_, err := insertEntryIntoChangelog(existing, duplicateEntry, nil)
+	_, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{duplicateEntry}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "1.0.0")
 	assert.Contains(t, err.Error(), "already exists")
@@ -123,7 +123,7 @@ All notable changes to this project will be documented in this file.
 {{end}}`),
 	)
 
-	result, err := insertEntryIntoChangelog(existing, newEntry, customTmpl)
+	result, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{newEntry}, customTmpl)
 	require.NoError(t, err)
 
 	// Custom template format: "## 2.0.0 (January 15, 2025)" instead of "## [2.0.0] - January 15, 2025"
@@ -153,7 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 		},
 	}
 
-	result, err := insertEntryIntoChangelog(existing, firstEntry, nil)
+	result, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{firstEntry}, nil)
 	require.NoError(t, err)
 
 	// Header is preserved
@@ -348,7 +348,7 @@ All notable changes to this project will be documented in this file.
 		},
 	}
 
-	result, err := insertEntryIntoChangelog(existing, newEntry, nil)
+	result, err := insertEntriesIntoChangelog(existing, []changelog.ChangelogEntry{newEntry}, nil)
 	require.NoError(t, err)
 
 	// New entry comes first
@@ -397,7 +397,7 @@ Prose from Gerald that must survive.
 		},
 	}
 
-	result, err := insertEntryIntoChangelog(head+tail, newEntry, nil)
+	result, err := insertEntriesIntoChangelog(head+tail, []changelog.ChangelogEntry{newEntry}, nil)
 	require.NoError(t, err)
 
 	// Unreleased stays on top; the new entry goes directly below it.
@@ -516,4 +516,108 @@ func TestGeneratePreview_UpToDateReturnsSentinelWithoutDuplicatePrefix(t *testin
 	_, err = svc.GeneratePreview(op, nil, nil)
 	require.ErrorIs(t, err, ErrAlreadyExists)
 	assert.NotContains(t, err.Error(), "failed to generate preview")
+}
+
+// updateTaggedRepo makes a repo with one feature commit per tag (in order),
+// writes content to a changelog file and runs an update over it.
+func updateTaggedRepo(t *testing.T, tags []string, content string) (string, error) {
+	t.Helper()
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+	for i, tag := range tags {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "a", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, "feat: Rupert "+tag)
+		gittest.Tag(t, tag)
+	}
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(out, []byte(content), 0o644))
+	op, err := svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	if err := svc.ExecuteOperation(op, nil, nil); err != nil {
+		return content, err
+	}
+	written, err := os.ReadFile(out)
+	require.NoError(t, err)
+	return string(written), nil
+}
+
+// order asserts the headings appear in the given order.
+func assertOrder(t *testing.T, got string, markers ...string) {
+	t.Helper()
+	prev := -1
+	for _, m := range markers {
+		i := strings.Index(got, m)
+		require.GreaterOrEqual(t, i, 0, "%q missing from:\n%s", m, got)
+		assert.Greater(t, i, prev, "%q out of order in:\n%s", m, got)
+		prev = i
+	}
+}
+
+func TestUpdate_OneTagWithHandWrittenEntry(t *testing.T) {
+	got, err := updateTaggedRepo(t, []string{"v1.0.0", "v1.1.0"}, "# Changelog\n\n## [1.0.0] - January 1, 2025\n\n- Gerald's hand-written notes\n")
+	require.NoError(t, err)
+	assert.Contains(t, got, "- Gerald's hand-written notes")
+	assertOrder(t, got, "## [1.1.0]", "## [1.0.0]")
+
+	// A repo with a single tag and a hand-written changelog for another version still gets the entry.
+	got, err = updateTaggedRepo(t, []string{"v2.0.0"}, "# Changelog\n\n## [1.0.0] - January 1, 2025\n\n- Gerald's hand-written notes\n")
+	require.NoError(t, err)
+	assert.Contains(t, got, "- Gerald's hand-written notes")
+	assertOrder(t, got, "## [2.0.0]", "## [1.0.0]")
+}
+
+func TestUpdate_HotfixBelowNewestEntryIsAdded(t *testing.T) {
+	existing := "# Changelog\n\n## [2.0.0] - January 2, 2025\n\n- Arthur major\n\n## [1.0.0] - January 1, 2025\n\n- Gerald first\n"
+	got, err := updateTaggedRepo(t, []string{"v1.0.0", "v1.0.1", "v2.0.0"}, existing)
+	require.NoError(t, err)
+	assertOrder(t, got, "## [2.0.0]", "## [1.0.1]", "## [1.0.0]")
+	assert.Contains(t, got, "- Arthur major")
+	assert.Contains(t, got, "- Gerald first")
+}
+
+func TestUpdate_TagOlderThanNewestStaysSorted(t *testing.T) {
+	existing := "# Changelog\n\n## [Unreleased]\n\n- Gerald next\n\n## [3.0.0] - January 3, 2025\n\n- Arthur three\n"
+	got, err := updateTaggedRepo(t, []string{"v1.0.0", "v2.0.0", "v3.0.0"}, existing)
+	require.NoError(t, err)
+	assertOrder(t, got, "## [Unreleased]", "## [3.0.0]", "## [2.0.0]", "## [1.0.0]")
+	assert.Contains(t, got, "- Arthur three")
+}
+
+func TestUpdate_SeveralMissingTagsInMixedOrder(t *testing.T) {
+	existing := "# Changelog\n\n## [3.0.0] - January 3, 2025\n\n- Arthur three\n\n## [1.0.0] - January 1, 2025\n\n- Gerald one\n\n[3.0.0]: https://example.com/3\n[1.0.0]: https://example.com/1\n"
+	got, err := updateTaggedRepo(t, []string{"v1.0.0", "v1.5.0", "v2.0.0", "v3.0.0", "v4.0.0"}, existing)
+	require.NoError(t, err)
+	assertOrder(t, got, "## [4.0.0]", "## [3.0.0]", "## [2.0.0]", "## [1.5.0]", "## [1.0.0]", "[3.0.0]: https://example.com/3")
+	assert.Contains(t, got, "- Gerald one")
+}
+
+func TestUpdate_UpToDateReportsAlreadyExists(t *testing.T) {
+	existing := "# Changelog\n\n## [1.1.0] - January 2, 2025\n\n- Arthur\n\n## [1.0.0] - January 1, 2025\n\n- Gerald\n"
+	got, err := updateTaggedRepo(t, []string{"v1.0.0", "v1.1.0"}, existing)
+	require.ErrorIs(t, err, ErrAlreadyExists)
+	assert.Equal(t, existing, got)
+}
+
+func TestUpdate_PreviewIsReusedByExecute(t *testing.T) {
+	gittest.InitRepository(t)
+	svc := NewChangelogService(git.NewService(git.Config{Path: "."}), nil)
+	for i, tag := range []string{"v1.0.0", "v1.1.0"} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "a", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, "feat: Rupert "+tag)
+		gittest.Tag(t, tag)
+	}
+	out := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(out, []byte("# Changelog\n\n## [1.0.0] - January 1, 2025\n"), 0o644))
+	op, err := svc.DetermineOperation(out, false)
+	require.NoError(t, err)
+	preview, err := svc.GeneratePreview(op, nil, nil)
+	require.NoError(t, err)
+	require.NoError(t, svc.ExecuteOperation(op, nil, nil))
+	written, err := os.ReadFile(out)
+	require.NoError(t, err)
+	assert.Equal(t, preview, string(written))
 }

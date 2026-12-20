@@ -68,7 +68,7 @@ func TestGenerateForAllTags_MultipleTags(t *testing.T) {
 	assert.Equal(t, []string{"first feature"}, sectionDescs(entries[1], "New Features"))
 }
 
-func TestGenerateForLatestTag_NeedsTwoTags(t *testing.T) {
+func TestGenerateForLatestTag_OneTag(t *testing.T) {
 	gen := newTestGenerator(t)
 
 	gittest.WriteFile(t, "a.txt", "a", 0644)
@@ -76,9 +76,29 @@ func TestGenerateForLatestTag_NeedsTwoTags(t *testing.T) {
 	gittest.Commit(t, "feat: something")
 	gittest.Tag(t, "v1.0.0")
 
-	_, err := gen.GenerateForLatestTag()
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "need at least 2 tags")
+	entry, err := gen.GenerateForLatestTag()
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.0", entry.Version.String())
+	assert.Equal(t, "something", entry.Sections["New Features"][0].Description)
+}
+
+func TestGenerateForMissingTags_SkipsPresentAnywhere(t *testing.T) {
+	gen := newTestGenerator(t)
+
+	for _, tag := range []string{"v1.0.0", "v1.1.0", "v2.0.0"} {
+		gittest.WriteFile(t, tag+".txt", tag, 0644)
+		gittest.StageFile(t, tag+".txt")
+		gittest.Commit(t, "feat: "+tag)
+		gittest.Tag(t, tag)
+	}
+
+	entries, err := gen.GenerateForMissingTags(map[string]bool{"1.1.0": true})
+	require.NoError(t, err)
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Version.String())
+	}
+	assert.Equal(t, []string{"2.0.0", "1.0.0"}, got)
 }
 
 func TestGenerateForLatestTag_Success(t *testing.T) {
