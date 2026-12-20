@@ -265,7 +265,7 @@ func (s *Service) GetCommitsBetweenVersions(from, to *version.Version) ([]Commit
 
 // IsClean returns true if the repository has no uncommitted changes
 func (s *Service) IsClean() (bool, error) {
-	cmd := gitCmd("-C", s.config.Path, "status", "--porcelain")
+	cmd := gitCmd("-C", s.config.Path, "status", "--porcelain", "--untracked-files=normal")
 	output, err := runGit(cmd)
 	if err != nil {
 		return false, fmt.Errorf("failed to check repository status: %w", err)
