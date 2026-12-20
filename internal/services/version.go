@@ -56,6 +56,10 @@ func (vs *VersionService) calculateForcedBump(currentVersion *version.Version, b
 	case "minor":
 		return currentVersion.Bump(version.BumpMinor), nil
 	case "patch":
+		// A patch step from a pre-release is its graduation (2.0.0-rc.1 -> 2.0.0), not 2.0.1.
+		if currentVersion.PreRelease != "" {
+			return graduate(currentVersion), nil
+		}
 		return currentVersion.Bump(version.BumpPatch), nil
 	default:
 		return nil, fmt.Errorf("invalid bump type %q: must be one of major, minor, patch", bumpType)
@@ -72,6 +76,10 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	}
 
 	if len(commits) == 0 {
+		// Nothing new since a pre-release: promote it to its final.
+		if currentVersion.PreRelease != "" {
+			return graduate(currentVersion), nil
+		}
 		return nil, fmt.Errorf("no new commits found since %s", currentVersion.String())
 	}
 
@@ -94,9 +102,10 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor, bumpCfg.Patch)
 	logger.Debug("Determined bump type", "type", bumpType)
 
-	// Releasing the final of a pre-release (2.0.0-rc.1) is the patch step: 2.0.0, not 2.0.1.
-	if bumpType == version.BumpPatch && currentVersion.PreRelease != "" {
-		return &version.Version{Major: currentVersion.Major, Minor: currentVersion.Minor, Patch: currentVersion.Patch}, nil
+	// A pre-release already carries a bump (2.0.0-rc.1 is a major, 1.2.0-rc.1 a minor): a
+	// change no bigger than that graduates it to its final. A breaking change still bumps major.
+	if currentVersion.PreRelease != "" && bumpType != version.BumpMajor && bumpRank(bumpType) <= impliedRank(currentVersion) {
+		return graduate(currentVersion), nil
 	}
 
 	return currentVersion.Bump(bumpType), nil
@@ -109,4 +118,31 @@ func (vs *VersionService) HasChangesSinceTag(currentVersion *version.Version) (b
 		return false, err
 	}
 	return len(commits) > 0, nil
+}
+
+// graduate returns the final release of a pre-release version.
+func graduate(v *version.Version) *version.Version {
+	return &version.Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch}
+}
+
+func bumpRank(bumpType string) int {
+	switch bumpType {
+	case version.BumpMajor:
+		return 3
+	case version.BumpMinor:
+		return 2
+	}
+	return 1
+}
+
+// impliedRank is the bump level a version's core already represents: X.0.0 a major,
+// X.Y.0 a minor, X.Y.Z a patch.
+func impliedRank(v *version.Version) int {
+	switch {
+	case v.Minor == 0 && v.Patch == 0:
+		return 3
+	case v.Patch == 0:
+		return 2
+	}
+	return 1
 }
