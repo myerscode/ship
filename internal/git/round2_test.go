@@ -395,3 +395,8 @@ func TestValidateClean_ErrorPrefixOnce(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, 1, strings.Count(err.Error(), "failed to check repository status"))
 }
+
+func TestGitEnv_NarrowsLocale(t *testing.T) {
+	got := gitEnv([]string{"PATH=/bin", "LC_ALL=de_DE.UTF-8", "LANGUAGE=de", "LC_MESSAGES=de_DE", "LC_CTYPE=en_GB.UTF-8", "GIT_DIR=/x"})
+	assert.Equal(t, []string{"PATH=/bin", "LC_CTYPE=en_GB.UTF-8", "LC_MESSAGES=C"}, got)
+}
