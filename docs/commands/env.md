@@ -46,7 +46,7 @@ Source Legend:
   default - Using default value (lowest priority)
 ```
 
-`ship env` never fails because of a bad value. An environment variable or config value of the wrong type (for example `SHIP_PUSH=maybe`) is shown with ` (invalid)` after it (for example `maybe (invalid)`), while the commands that use it report the type error. An empty environment variable is ignored and the default is shown with source `default`. A config file that is not valid YAML does make `ship env` fail (`cannot parse config file ...`).
+`ship env` never fails because of a bad value. An environment variable or config value of the wrong type (for example `SHIP_PUSH=maybe`) is shown with ` (invalid)` after it (for example `maybe (invalid)`), while the commands that use it report the type error. An empty environment variable is ignored and the default is shown with source `default`. A config file that is not valid YAML does make `ship env` fail: `cannot parse config file <path>: ...` for a discovered `.ship.yaml`, and `cannot read config file <path>: ...` for any problem with a file given by `--config` (missing, a directory or invalid YAML). Values are shown in full, never truncated.
 
 Config files are looked up as described in [Configuration](../configuration.md#config-file): the current directory, then the `--directory` repository's top level, then the home directory.
 
