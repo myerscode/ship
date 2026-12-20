@@ -30,7 +30,7 @@ func TestGenerateForAllTags_NoTags(t *testing.T) {
 	gen := newTestGenerator(t)
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	assert.Len(t, entries, 0)
+	assert.Empty(t, entries)
 }
 
 func TestGenerateForAllTags_SingleTag(t *testing.T) {
@@ -43,9 +43,8 @@ func TestGenerateForAllTags_SingleTag(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	assert.Len(t, entries, 1)
-	assert.Equal(t, "1.0.0", entries[0].Version.String())
-	assert.Len(t, entries[0].Sections["New Features"], 1)
+	assert.Equal(t, []string{"1.0.0"}, versionsOf(entries))
+	assert.Equal(t, []string{"initial feature"}, sectionDescs(entries[0], "New Features"))
 }
 
 func TestGenerateForAllTags_MultipleTags(t *testing.T) {
@@ -63,12 +62,10 @@ func TestGenerateForAllTags_MultipleTags(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	assert.Len(t, entries, 2)
 	// Newest first
-	assert.Equal(t, "1.0.1", entries[0].Version.String())
-	assert.Len(t, entries[0].Sections["Bug Fixes"], 1)
-	assert.Equal(t, "1.0.0", entries[1].Version.String())
-	assert.Len(t, entries[1].Sections["New Features"], 1)
+	require.Equal(t, []string{"1.0.1", "1.0.0"}, versionsOf(entries))
+	assert.Equal(t, []string{"a bug fix"}, sectionDescs(entries[0], "Bug Fixes"))
+	assert.Equal(t, []string{"first feature"}, sectionDescs(entries[1], "New Features"))
 }
 
 func TestGenerateForLatestTag_NeedsTwoTags(t *testing.T) {
@@ -100,7 +97,7 @@ func TestGenerateForLatestTag_Success(t *testing.T) {
 	entry, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", entry.Version.String())
-	assert.Len(t, entry.Sections["Bug Fixes"], 1)
+	assert.Equal(t, []string{"second"}, sectionDescs(*entry, "Bug Fixes"))
 }
 
 func TestGenerateForUpcomingVersion(t *testing.T) {
@@ -122,8 +119,8 @@ func TestGenerateForUpcomingVersion(t *testing.T) {
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
 	assert.Equal(t, "1.1.0", entry.Version.String())
-	assert.Len(t, entry.Sections["New Features"], 1)
-	assert.Len(t, entry.Sections["Bug Fixes"], 1)
+	assert.Equal(t, []string{"upcoming feature"}, sectionDescs(*entry, "New Features"))
+	assert.Equal(t, []string{"upcoming fix"}, sectionDescs(*entry, "Bug Fixes"))
 }
 
 func TestGenerateForUpcomingVersion_NoTags(t *testing.T) {
@@ -137,7 +134,7 @@ func TestGenerateForUpcomingVersion_NoTags(t *testing.T) {
 	entry, err := gen.GenerateForUpcomingVersion(upcoming)
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.0", entry.Version.String())
-	assert.Len(t, entry.Sections["New Features"], 1)
+	assert.Equal(t, []string{"first ever"}, sectionDescs(*entry, "New Features"))
 }
 
 func TestCommitCategorization(t *testing.T) {
@@ -169,15 +166,15 @@ func TestCommitCategorization(t *testing.T) {
 	require.NoError(t, err)
 
 	// Breaking -> Breaking Changes
-	assert.Len(t, entry.Sections["Breaking Changes"], 1)
+	assert.Equal(t, []string{"breaking change"}, sectionDescs(*entry, "Breaking Changes"))
 	// perf -> Performance Improvements
-	assert.Len(t, entry.Sections["Performance Improvements"], 1)
+	assert.Equal(t, []string{"speed improvement"}, sectionDescs(*entry, "Performance Improvements"))
 	// refactor -> Refactors
-	assert.Len(t, entry.Sections["Refactors"], 1)
+	assert.Equal(t, []string{"restructure code"}, sectionDescs(*entry, "Refactors"))
 	// fix -> Bug Fixes
-	assert.Len(t, entry.Sections["Bug Fixes"], 1)
+	assert.Equal(t, []string{"a bug"}, sectionDescs(*entry, "Bug Fixes"))
 	// docs -> Documentation Changes
-	assert.Len(t, entry.Sections["Documentation Changes"], 1)
+	assert.Equal(t, []string{"update readme"}, sectionDescs(*entry, "Documentation Changes"))
 }
 
 func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
@@ -195,9 +192,7 @@ func TestGenerateForAllTags_MixedPrefixes(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	assert.Len(t, entries, 2)
-	assert.Equal(t, "1.0.1", entries[0].Version.String())
-	assert.Equal(t, "1.0.0", entries[1].Version.String())
+	assert.Equal(t, []string{"1.0.1", "1.0.0"}, versionsOf(entries))
 }
 
 func TestCategoriseCommits(t *testing.T) {
@@ -220,26 +215,25 @@ func TestCategoriseCommits(t *testing.T) {
 	assert.NotEmpty(t, entry.Date)
 
 	// feat -> New Features (only the non-breaking one)
-	assert.Len(t, entry.Sections["New Features"], 1)
-	assert.Equal(t, "new feature", entry.Sections["New Features"][0].Description)
+	assert.Equal(t, []string{"new feature"}, sectionDescs(entry, "New Features"))
 
 	// breaking -> Breaking Changes
-	assert.Len(t, entry.Sections["Breaking Changes"], 1)
+	assert.Equal(t, []string{"breaking"}, sectionDescs(entry, "Breaking Changes"))
 
 	// fix -> Bug Fixes
-	assert.Len(t, entry.Sections["Bug Fixes"], 1)
+	assert.Equal(t, []string{"bug fix"}, sectionDescs(entry, "Bug Fixes"))
 
 	// perf -> Performance Improvements
-	assert.Len(t, entry.Sections["Performance Improvements"], 1)
+	assert.Equal(t, []string{"speed up"}, sectionDescs(entry, "Performance Improvements"))
 
 	// refactor -> Refactors
-	assert.Len(t, entry.Sections["Refactors"], 1)
+	assert.Equal(t, []string{"restructure"}, sectionDescs(entry, "Refactors"))
 
 	// docs -> Documentation Changes
-	assert.Len(t, entry.Sections["Documentation Changes"], 1)
+	assert.Equal(t, []string{"update readme"}, sectionDescs(entry, "Documentation Changes"))
 
 	// chore -> Chores
-	assert.Len(t, entry.Sections["Chores"], 1)
+	assert.Equal(t, []string{"update deps"}, sectionDescs(entry, "Chores"))
 }
 
 func TestBreakingAlwaysBreakingChanges(t *testing.T) {
@@ -376,6 +370,7 @@ func TestCategoriseCommits_UsesClockForDate(t *testing.T) {
 
 func TestCategoriseCommits_DefaultsToTimeNow(t *testing.T) {
 	gen := &Generator{types: config.ChangelogTypes()}
+	before := time.Now()
 
 	commits := []git.ConventionalCommit{
 		{Type: "feat", Description: "new thing"},
@@ -383,9 +378,9 @@ func TestCategoriseCommits_DefaultsToTimeNow(t *testing.T) {
 
 	entry := gen.categoriseCommits(version.New(1, 0, 0), commits)
 
-	// Should be today's date (not empty, and matches time.Now format)
-	expected := time.Now().Format("January 2, 2006")
-	assert.Equal(t, expected, entry.Date)
+	// Today's date, read between two clock reads so a midnight rollover cannot flake it.
+	after := time.Now()
+	assert.Contains(t, []string{before.Format("January 2, 2006"), after.Format("January 2, 2006")}, entry.Date)
 }
 
 func TestGenerateForAllTags_UsesTagDateNotClock(t *testing.T) {
@@ -401,7 +396,7 @@ func TestGenerateForAllTags_UsesTagDateNotClock(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
+	require.Equal(t, []string{"1.0.0"}, versionsOf(entries))
 	assert.Equal(t, "March 4, 2021", entries[0].Date)
 }
 
@@ -420,7 +415,7 @@ func TestGenerateForAllTags_KeepsTagsWithoutRelevantCommits(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 2)
+	require.Equal(t, []string{"1.0.1", "1.0.0"}, versionsOf(entries))
 
 	tags, err := gen.git.GetAllTags()
 	require.NoError(t, err)
@@ -450,8 +445,7 @@ func TestCategoriseCommits_ExcludedTypeStaysExcludedWhenBreaking(t *testing.T) {
 		{Type: "feat", Description: "Gerald feature", Breaking: true},
 	})
 
-	require.Len(t, entry.Sections["Breaking Changes"], 1)
-	assert.Equal(t, "Gerald feature", entry.Sections["Breaking Changes"][0].Description)
+	assert.Equal(t, []string{"Gerald feature"}, sectionDescs(entry, "Breaking Changes"))
 }
 
 func TestGenerate_IgnoresTagsNotReachableFromHead(t *testing.T) {
@@ -472,9 +466,7 @@ func TestGenerate_IgnoresTagsNotReachableFromHead(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 2)
-	assert.Equal(t, "1.0.1", entries[0].Version.String())
-	assert.Equal(t, "1.0.0", entries[1].Version.String())
+	assert.Equal(t, []string{"1.0.1", "1.0.0"}, versionsOf(entries), "the unmerged v1.5.0 is left out")
 
 	latest, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
@@ -512,7 +504,7 @@ func TestGenerate_ExcludesShipReleaseCommits(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
+	require.Equal(t, []string{"1.0.0"}, versionsOf(entries))
 	var descriptions []string
 	for _, commits := range entries[0].Sections {
 		for _, c := range commits {
@@ -542,8 +534,26 @@ func TestGenerateForAllTags_DatesUseLocalTimeZone(t *testing.T) {
 	t.Cleanup(func() { viper.Set("changelog-date-format", "") })
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
+	require.Equal(t, []string{"1.0.0"}, versionsOf(entries))
 	assert.Equal(t, "2021-03-05", entries[0].Date, "20:00Z is already the next day at +14:00")
+}
+
+// versionsOf lists each entry's heading text in order.
+func versionsOf(entries []ChangelogEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.DisplayVersion())
+	}
+	return out
+}
+
+// sectionDescs lists the descriptions in one section of an entry.
+func sectionDescs(e ChangelogEntry, section string) []string {
+	var out []string
+	for _, c := range e.Sections[section] {
+		out = append(out, c.Description)
+	}
+	return out
 }
 
 func descriptionsOf(e ChangelogEntry) []string {
@@ -575,8 +585,7 @@ func TestGenerate_StableMeasuredFromPreviousStableTag(t *testing.T) {
 
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, 3)
-	assert.Equal(t, "1.1.0", entries[0].Version.String())
+	require.Equal(t, []string{"1.1.0", "1.1.0-beta.1", "1.0.0"}, versionsOf(entries))
 	assert.ElementsMatch(t, []string{"Gerald beta work", "Arthur final fix"}, descriptionsOf(entries[0]))
 	assert.Equal(t, []string{"Gerald beta work"}, descriptionsOf(entries[1]), "a pre-release is measured from the previous tag of any kind")
 
@@ -601,7 +610,8 @@ func TestGenerateForAllTags_ManyTagsKeepOrderAndCommits(t *testing.T) {
 	}
 	entries, err := gen.GenerateForAllTags()
 	require.NoError(t, err)
-	require.Len(t, entries, n)
+	require.Equal(t, fmt.Sprintf("1.%d.0", n), entries[0].Version.String())
+	require.Equal(t, "1.1.0", entries[len(entries)-1].Version.String())
 	for k, e := range entries {
 		i := n - k
 		assert.Equal(t, fmt.Sprintf("1.%d.0", i), e.Version.String())

@@ -92,8 +92,8 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 	require.NoError(t, err, "Parse failed for case: %s", name)
 
 	// Compare entry count
-	require.Len(t, parsed.Entries, len(entries),
-		"entry count mismatch for case: %s", name)
+	require.Equal(t, versionsOf(entries), versionsOf(parsed.Entries),
+		"entries mismatch for case: %s", name)
 
 	// renderDefault sorts entries newest-first, so we need to compare in that order.
 	// Sort our input the same way for comparison.
@@ -117,17 +117,16 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 			"case %s entry %d: date mismatch", name, i)
 
 		// Section names
-		assert.Equal(t, len(expected.Sections), len(actual.Sections),
-			"case %s entry %d: section count mismatch (expected %v, got %v)",
-			name, i, sectionNames(expected.Sections), sectionNames(actual.Sections))
+		assert.ElementsMatch(t, sectionNames(expected.Sections), sectionNames(actual.Sections),
+			"case %s entry %d: sections mismatch", name, i)
 
 		for sectionName, expectedCommits := range expected.Sections {
 			actualCommits, ok := actual.Sections[sectionName]
 			require.True(t, ok, "case %s entry %d: missing section %q", name, i, sectionName)
 
 			// Same number of commits per section
-			require.Len(t, actualCommits, len(expectedCommits),
-				"case %s entry %d section %q: commit count mismatch", name, i, sectionName)
+			require.Equal(t, commitDescriptions(expectedCommits), commitDescriptions(actualCommits),
+				"case %s entry %d section %q: commits mismatch", name, i, sectionName)
 
 			for j, ec := range expectedCommits {
 				ac := actualCommits[j]
@@ -158,6 +157,14 @@ func assertRoundTrip(t *testing.T, name string, entries []ChangelogEntry) {
 }
 
 // sectionNames returns the keys of a sections map (for debug output).
+func commitDescriptions(commits []git.ConventionalCommit) []string {
+	out := make([]string, 0, len(commits))
+	for _, c := range commits {
+		out = append(out, c.Description)
+	}
+	return out
+}
+
 func sectionNames(sections map[string][]git.ConventionalCommit) []string {
 	names := make([]string, 0, len(sections))
 	for k := range sections {

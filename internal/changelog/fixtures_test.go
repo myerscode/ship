@@ -20,7 +20,7 @@ func loadFixture(t *testing.T, name string) string {
 func TestParse_HeadingStyles(t *testing.T) {
 	cl, err := Parse(loadFixture(t, "mixed-styles.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 3)
+	require.Equal(t, []string{"1.0.0", "0.9.0", "v0.8"}, versionsOf(cl.Entries))
 
 	assert.Equal(t, "1.0.0", cl.Entries[0].DisplayVersion())
 	assert.Equal(t, "2024-01-01", cl.Entries[0].Date)
@@ -34,7 +34,7 @@ func TestParse_HeadingStyles(t *testing.T) {
 func TestParse_ReleasePleaseHeading(t *testing.T) {
 	cl, err := Parse(loadFixture(t, "release-please.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 2)
+	require.Equal(t, []string{"1.1.0", "1.0.0"}, versionsOf(cl.Entries))
 
 	assert.Equal(t, "https://github.com/example/gerald/compare/v1.0.0...v1.1.0", cl.Entries[0].Link)
 	assert.Equal(t, "2024-03-01", cl.Entries[0].Date)
@@ -49,14 +49,13 @@ func TestParse_KeepAChangelogKeepsHeaderAndFooter(t *testing.T) {
 
 	assert.Contains(t, cl.Header, "### Reading guide")
 	assert.Contains(t, cl.Footer, "[1.1.0]: https://github.com/example/rupert/compare/v1.0.0...v1.1.0")
-	require.Len(t, cl.Entries, 3)
+	require.Equal(t, []string{"Unreleased", "1.1.0", "1.0.0"}, versionsOf(cl.Entries))
 	assert.Nil(t, cl.Entries[0].Version)
 	assert.Equal(t, "Unreleased", cl.Entries[0].DisplayVersion())
 
 	added := cl.Entries[1].Sections["Added"]
-	require.Len(t, added, 2)
+	require.Equal(t, []string{"add Gerald endpoint", "star bullet for Arthur"}, sectionDescs(cl.Entries[1], "Added"))
 	assert.Equal(t, "api", added[0].Scope)
-	assert.Equal(t, "star bullet for Arthur", added[1].Description)
 	assert.Contains(t, added[1].Body, "- nested bullet")
 	assert.Contains(t, added[1].Body, "Some prose paragraph")
 	assert.Contains(t, added[1].Body, "#### Subheading kept as text")
@@ -96,7 +95,7 @@ func TestRender_TightWhitespace(t *testing.T) {
 func TestParse_FencedHeadingIsNotAnEntry(t *testing.T) {
 	cl, err := Parse(loadFixture(t, "fenced.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 1)
+	require.Equal(t, []string{"1.0.0"}, versionsOf(cl.Entries))
 
 	body := cl.Entries[0].Sections["Added"][0].Body
 	assert.Contains(t, body, "## [9.9.9] - 2099-01-01")
@@ -118,21 +117,21 @@ func TestParse_OtherToolsHeadingStyles(t *testing.T) {
 
 	cl, err = Parse(loadFixture(t, "conventional-changelog.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 2)
+	require.Equal(t, []string{"3.0.0", "2.0.0"}, versionsOf(cl.Entries))
 	assert.Equal(t, 1, cl.Entries[0].Level)
 	assert.Equal(t, "3.0.0", cl.Entries[0].DisplayVersion())
 	assert.Equal(t, "2024-05-01", cl.Entries[0].Date)
 
 	cl, err = Parse(loadFixture(t, "reference-style.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 3)
+	require.Equal(t, []string{"Unreleased", "2.0.0", "1.0.0"}, versionsOf(cl.Entries))
 	assert.Equal(t, "[]", cl.Entries[1].Ref)
 	assert.Equal(t, "2024-03-01", cl.Entries[1].Date)
 	assert.Equal(t, "[v1]", cl.Entries[2].Ref)
 
 	cl, err = Parse(loadFixture(t, "setext.md"))
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 2)
+	require.Equal(t, []string{"1.0.0", "0.9.0"}, versionsOf(cl.Entries))
 	assert.Equal(t, 2, cl.Entries[0].Level)
 	assert.Equal(t, "2024-02-01", cl.Entries[0].Date)
 	assert.Equal(t, 1, cl.Entries[1].Level)
@@ -150,7 +149,7 @@ func TestRender_KeepsHeadingLevelAndReference(t *testing.T) {
 			require.NoError(t, VerifyNoLoss(cl, in, out))
 			again, err := Parse(out)
 			require.NoError(t, err)
-			require.Len(t, again.Entries, len(cl.Entries))
+			require.Equal(t, versionsOf(cl.Entries), versionsOf(again.Entries))
 			for i := range cl.Entries {
 				assert.Equal(t, cl.Entries[i].Level, again.Entries[i].Level)
 				assert.Equal(t, cl.Entries[i].Ref, again.Entries[i].Ref)
@@ -163,6 +162,6 @@ func TestRender_KeepsHeadingLevelAndReference(t *testing.T) {
 func TestParse_SectionHeadingsAtDeeperLevelsStaySections(t *testing.T) {
 	cl, err := Parse("## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n### Notes for Gerald\n\n- other\n")
 	require.NoError(t, err)
-	require.Len(t, cl.Entries, 1)
+	require.Equal(t, []string{"1.0.0"}, versionsOf(cl.Entries))
 	assert.Contains(t, cl.Entries[0].Sections, "Notes for Gerald")
 }
