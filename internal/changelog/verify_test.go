@@ -172,3 +172,39 @@ func TestVerifyNoLoss_ReformattedDateSaysFormatDiffers(t *testing.T) {
 	assert.Contains(t, err.Error(), "different format")
 	assert.NotContains(t, err.Error(), "dropping")
 }
+
+func TestVerifyNoLoss_RefusesDuplicateSectionsAndMovedReferences(t *testing.T) {
+	cases := map[string]struct{ in, want string }{
+		"duplicate section":  {"## [1.0.0] - 2024-01-01\n\n### Added\n\n- One\n\n### Fixed\n\n- Gerald\n\n### Added\n\n- Two\n", `"Added" appears more than once`},
+		"reference mid file": {"## [1.1.0] - 2024-02-01\n\n- Rupert\n\n[d]: https://example.test/docs\n\n## [1.0.0] - 2024-01-01\n\n- Gerald\n", "moved to the end"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := verifyRendered(t, c.in)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.want)
+		})
+	}
+}
+
+func TestVerifyNoLoss_RefusesTemplateDroppingEmptySection(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n### Fixed\n\n- Gerald\n"
+	parsed, err := Parse(in)
+	require.NoError(t, err)
+	tmpl, err := template.New("t").Funcs(templateFuncMap()).Parse("{{range .Entries}}## [{{.Version}}] - {{.Date}}\n{{range .Sections}}{{if .Commits}}### {{.Name}}\n{{range .Commits}}- {{.Description}}\n{{end}}{{end}}{{end}}{{end}}")
+	require.NoError(t, err)
+	out, err := Render(tmpl, NewChangelogData("", parsed.Entries))
+	require.NoError(t, err)
+	err = VerifyNoLoss(parsed, in, out)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"Added"`)
+}
+
+func TestVerifyNoLoss_KeepsBlankLinesBetweenFooterGroups(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n- Rupert\n\n[1.0.0]: https://example.test/1\n\n[docs]: https://example.test/docs\n"
+	parsed, err := Parse(in)
+	require.NoError(t, err)
+	out := render(t, parsed)
+	assert.Contains(t, out, "[1.0.0]: https://example.test/1\n\n[docs]: https://example.test/docs\n")
+	assert.NoError(t, VerifyNoLoss(parsed, in, out))
+}
