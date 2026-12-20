@@ -22,16 +22,18 @@ go install github.com/myerscode/ship@latest
 
 Or build from a checkout with `go build -o ship`.
 
+Requires the `git` binary on your `PATH`, version 2.15 or newer.
+
 ## Quick Start
 
 ```bash
 go build -o ship
 
 # Preview a release
-ship release --dry-run
+./ship release --dry-run
 
 # Create a release and push its tag to origin (the branch is not pushed)
-ship release --push --auto-approve
+./ship release --push --auto-approve
 ```
 
 ## Commands
@@ -71,7 +73,7 @@ export SHIP_AUTO_APPROVE=true
 export SHIP_PUSH=true
 ```
 
-To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed.
+To sign, set `signing-key` (or `--signing-key`) to a GPG key ID, email identity or key file path. It is passed to `git tag -u` and `git commit -S`, so both the tags and the commits Ship creates are signed. SSH key paths work without setting `gpg.format`.
 
 ## Documentation
 
