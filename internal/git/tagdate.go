@@ -2,7 +2,6 @@ package git
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/myerscode/ship/internal/version"
@@ -29,27 +28,48 @@ func (s *Service) GetVersionTagDate(v *version.Version) (time.Time, error) {
 }
 
 // GetTagDates returns the tag date of every semver tag in one git call, keyed by
-// the version string. When both "1.0.0" and "v1.0.0" exist the unprefixed one wins,
-// matching resolveVersionTag.
+// the version string. When both "1.0.0" and "v1.0.0" exist the one HEAD can reach
+// wins (the unprefixed one when both or neither can), the rule resolveVersionTag
+// uses to pick the tag the entry's commits come from.
 func (s *Service) GetTagDates() (map[string]time.Time, error) {
 	out, err := forEachTagRef(s.config.Path, "refs/tags")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tag dates: %w", err)
 	}
-	dates := make(map[string]time.Time)
-	prefixed := make(map[string]bool)
+	byName := make(map[string]time.Time)
+	type named struct{ name, key string }
+	var tags []named
 	for _, rec := range parseTagDates(out) {
 		v, err := version.Parse(rec.name)
 		if err != nil {
 			continue
 		}
-		key := v.String()
-		isPrefixed := strings.HasPrefix(rec.name, "v")
-		if _, seen := dates[key]; seen && isPrefixed && !prefixed[key] {
-			continue
+		byName[rec.name] = rec.date
+		tags = append(tags, named{rec.name, v.String()})
+	}
+	var reachable map[string]bool // listed only when a version has both forms
+	dates := make(map[string]time.Time, len(tags))
+	for _, tag := range tags {
+		key := tag.key
+		plain, hasPlain := byName[key]
+		prefixed, hasPrefixed := byName["v"+key]
+		switch {
+		case hasPlain && hasPrefixed:
+			if reachable == nil {
+				reachable = s.reachableTags()
+			}
+			if !reachable[key] && reachable["v"+key] {
+				dates[key] = prefixed
+			} else {
+				dates[key] = plain
+			}
+		case hasPlain:
+			dates[key] = plain
+		case hasPrefixed:
+			dates[key] = prefixed
+		default: // another spelling that still parses as this version
+			dates[key] = byName[tag.name]
 		}
-		dates[key] = rec.date
-		prefixed[key] = isPrefixed
 	}
 	return dates, nil
 }
