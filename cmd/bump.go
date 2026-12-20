@@ -82,6 +82,12 @@ func runBump(cmd *cobra.Command, args []string) error {
 	})
 	versionService := services.NewVersionService(gitSvc)
 
+	if cfg.Push {
+		if err := gitSvc.RequireOrigin(); err != nil {
+			return err
+		}
+	}
+
 	// Dry runs check too, so a CI preview fails the way the real run would.
 	if err := gitSvc.ValidateClean(); err != nil {
 		return fmt.Errorf("repository validation failed: %w", err)
