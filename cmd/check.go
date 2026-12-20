@@ -21,8 +21,7 @@ specification. Reports non-conforming commits with their hash and message.
 Allowed types are determined by the resolved type mapping in .ship.yaml.`,
 	Example: `  ship check
   ship check || echo "Non-conventional commits found"`,
-	RunE:         runCheck,
-	SilenceUsage: true,
+	RunE: runCheck,
 }
 
 func init() {
