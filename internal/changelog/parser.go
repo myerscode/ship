@@ -159,6 +159,27 @@ func isVersionLabel(text string, level int) bool {
 	return level == 2 && versionLikeRegex.MatchString(text)
 }
 
+// ComparableVersion is the entry's semantic version, or for a label such as
+// "v0.9" the version it reads as ("0.9.0"). It is nil for Unreleased and for
+// labels that are not version-like.
+func (e ChangelogEntry) ComparableVersion() *version.Version {
+	if e.Version != nil || e.Label == "" {
+		return e.Version
+	}
+	core, rest := strings.TrimPrefix(e.Label, "v"), ""
+	if i := strings.IndexAny(core, "-+"); i >= 0 {
+		core, rest = core[:i], core[i:]
+	}
+	for strings.Count(core, ".") < 2 {
+		core += ".0"
+	}
+	v, err := version.Parse(core + rest)
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
 // looksLikeDate reports whether text is a date: it parses with a known layout
 // or contains a four-digit year.
 func looksLikeDate(text string) bool {

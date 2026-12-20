@@ -176,9 +176,10 @@ func previousTagFor(tags []*version.Version, i int) *version.Version {
 	return nil
 }
 
-// GenerateForTagsAfter generates entries (newest first) for every tag newer than
-// floor (every tag when floor is nil) whose version is not in skip.
-func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string]bool) ([]ChangelogEntry, error) {
+// GenerateForMissingTags generates entries (newest first) for every reachable
+// tag whose version is not in skip, wherever it sits relative to the tags the
+// changelog already has.
+func (g *Generator) GenerateForMissingTags(skip map[string]bool) ([]ChangelogEntry, error) {
 	tags, err := g.getTags()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
@@ -186,10 +187,9 @@ func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string
 
 	var idx []int
 	for i := len(tags) - 1; i >= 0; i-- {
-		if (floor != nil && !tags[i].IsGreaterThan(floor)) || skip[tags[i].String()] {
-			continue
+		if !skip[tags[i].String()] {
+			idx = append(idx, i)
 		}
-		idx = append(idx, i)
 	}
 	return g.entriesFor(tags, idx)
 }
@@ -201,8 +201,8 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
 
-	if len(tags) < 2 {
-		return nil, fmt.Errorf("need at least 2 tags to generate changelog for latest")
+	if len(tags) == 0 {
+		return nil, fmt.Errorf("no tags to generate a changelog entry for")
 	}
 
 	latestTag := tags[len(tags)-1]
