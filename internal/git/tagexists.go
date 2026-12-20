@@ -21,12 +21,6 @@ func (s *Service) existingTag(v *version.Version) (string, error) {
 	return "", nil
 }
 
-// TagExists reports whether a tag for v (X.Y.Z or vX.Y.Z) exists anywhere in the repository.
-func (s *Service) TagExists(v *version.Version) (bool, error) {
-	name, err := s.existingTag(v)
-	return name != "", err
-}
-
 // EnsureTagFree returns an error naming the existing tag when v is already tagged. The check
 // covers all tags, so it also catches a tag that lives only on another branch.
 func (s *Service) EnsureTagFree(v *version.Version) error {
