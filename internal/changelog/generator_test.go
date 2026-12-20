@@ -578,3 +578,23 @@ func TestGenerate_StableMeasuredFromPreviousStableTag(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Rupert later"}, descriptionsOf(*upcoming))
 }
+
+func TestGenerateForAllTags_ManyTagsKeepOrderAndCommits(t *testing.T) {
+	gen := newTestGenerator(t)
+	const n = 25
+	for i := 1; i <= n; i++ {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, "x", 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, fmt.Sprintf("feat: Arthur change %d", i))
+		gittest.Tag(t, fmt.Sprintf("v1.%d.0", i))
+	}
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, n)
+	for k, e := range entries {
+		i := n - k
+		assert.Equal(t, fmt.Sprintf("1.%d.0", i), e.Version.String())
+		assert.Contains(t, descriptionsOf(e), fmt.Sprintf("Arthur change %d", i))
+	}
+}
