@@ -3,9 +3,10 @@ package validate
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/myerscode/ship/internal/git"
 )
 
 // GitDirectory validates that the given path is an existing directory
@@ -28,8 +29,7 @@ func GitDirectory(path string) (string, error) {
 	}
 
 	// Verify it's a git repository
-	cmd := exec.Command("git", "-C", cleaned, "rev-parse", "--git-dir")
-	if err := cmd.Run(); err != nil {
+	if _, err := git.Run("-C", cleaned, "rev-parse", "--git-dir"); err != nil {
 		return "", fmt.Errorf("not a git repository: %s", cleaned)
 	}
 

@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"fmt"
+	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"sort"
@@ -235,7 +235,7 @@ func requestedDirectory() string {
 
 // repoTopLevel returns the top-level directory of the git repository containing dir, or "".
 func repoTopLevel(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := git.Run("-C", dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
 	}

@@ -2,9 +2,9 @@ package config
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 
+	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/validate"
 
 	"github.com/spf13/viper"
@@ -59,7 +59,7 @@ func ResolveCommitConfig(dir string) DefaultCommitConfig {
 // GitConfigOrDefault reads a git config value from the repository at dir,
 // returning fallback if unset or on error.
 func GitConfigOrDefault(dir, key, fallback string) string {
-	out, err := exec.Command("git", "-C", dir, "config", "--get", key).Output()
+	out, err := git.Run("-C", dir, "config", "--get", key)
 	if err != nil {
 		return fallback
 	}
