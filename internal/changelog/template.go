@@ -134,6 +134,7 @@ type TemplateCommit struct {
 	Scope       string
 	Hash        string
 	ShortHash   string // first 8 chars
+	Link        string // commit link target kept from a parsed changelog, empty for generated commits
 	Author      string
 	Breaking    bool
 	Body        string
@@ -237,6 +238,7 @@ func convertCommit(c git.ConventionalCommit) TemplateCommit {
 		Scope:       c.Scope,
 		Hash:        c.Hash,
 		ShortHash:   c.ShortHash(),
+		Link:        c.Link,
 		Author:      c.Author,
 		Breaking:    c.Breaking,
 		Body:        closeFences(c.Body),

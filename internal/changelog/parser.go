@@ -297,6 +297,7 @@ func parseListItem(text string) git.ConventionalCommit {
 		if um := commitURLHashRegex.FindStringSubmatch(m[2]); um != nil && strings.HasPrefix(um[1], m[1]) {
 			commit.Hash = um[1]
 		}
+		commit.Link = m[2]
 		text = strings.TrimSpace(text[:loc[0]])
 	}
 
