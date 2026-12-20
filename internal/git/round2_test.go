@@ -4,9 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/myerscode/ship/internal/version"
 
@@ -589,4 +591,47 @@ func TestCommitEmpty_EmptyIdentityKeepsGitConfig(t *testing.T) {
 	require.NoError(t, NewService(Config{Path: dir}).CommitEmpty("", "", "chore: Gerald"))
 
 	assert.Equal(t, "Arthur\n", run(t, dir, "log", "-1", "--format=%an"))
+}
+
+func TestPushTag_TimesOutOnAStalledPush(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell hooks are not portable to Windows")
+	}
+	origin := t.TempDir()
+	run(t, origin, "init", "-q", "--bare")
+	dir := newRepo(t)
+	run(t, dir, "remote", "add", "origin", origin)
+	run(t, dir, "tag", "v1.0.0")
+	hook := filepath.Join(dir, ".git", "hooks", "pre-push")
+	require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\nsleep 30\n"), 0o755))
+	oldTimeout, oldGrace := pushTimeout, pushKillGrace
+	pushTimeout, pushKillGrace = 300*time.Millisecond, 500*time.Millisecond
+	t.Cleanup(func() { pushTimeout, pushKillGrace = oldTimeout, oldGrace })
+
+	err := NewService(Config{Path: dir}).PushTag("v1.0.0")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "timed out")
+}
+
+func TestPushTag_Success(t *testing.T) {
+	origin := t.TempDir()
+	run(t, origin, "init", "-q", "--bare")
+	dir := newRepo(t)
+	run(t, dir, "remote", "add", "origin", origin)
+	run(t, dir, "tag", "v1.0.0")
+
+	require.NoError(t, NewService(Config{Path: dir}).PushTag("v1.0.0"))
+
+	assert.Contains(t, run(t, origin, "tag", "-l"), "v1.0.0")
+}
+
+func TestPushTag_FailureNamesTheTag(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+
+	err := NewService(Config{Path: dir}).PushTag("v1.0.0")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to push tag v1.0.0")
 }

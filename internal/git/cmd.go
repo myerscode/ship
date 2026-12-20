@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -23,9 +24,12 @@ var repoEnvVars = map[string]bool{
 
 // gitCmd builds a git command that ignores repository-selecting environment variables and
 // prints untranslated git messages, so output parsing does not depend on the user's locale.
-func gitCmd(args ...string) *exec.Cmd {
+func gitCmd(args ...string) *exec.Cmd { return gitCmdContext(context.Background(), args...) }
+
+// gitCmdContext is gitCmd whose process is killed when ctx ends.
+func gitCmdContext(ctx context.Context, args ...string) *exec.Cmd {
 	// log.showSignature would print signature checks into log output and corrupt parsing.
-	cmd := exec.Command("git", append([]string{"-c", "log.showSignature=false"}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "log.showSignature=false"}, args...)...)
 	cmd.Env = gitEnv(os.Environ())
 	return cmd
 }
