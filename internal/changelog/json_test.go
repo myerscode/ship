@@ -275,3 +275,31 @@ func TestFormatQueryOutput_CustomTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, js, "New Features")
 }
+
+func TestEntryToJSON_ExposesNotesLinkSuffixAndSectionlessItems(t *testing.T) {
+	cl, err := Parse("## [1.0.0](https://example.test/c) - 2024-01-01 [YANKED]\n\nRupert intro.\n\n- **api**: Gerald fix\n  more detail\n- Arthur fix\n")
+	require.NoError(t, err)
+	out, err := FormatJSON(&cl.Entries[0])
+	require.NoError(t, err)
+
+	var got JSONEntry
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "https://example.test/c", got.Link)
+	assert.Equal(t, "[YANKED]", got.Suffix)
+	assert.Contains(t, got.Notes, "Rupert intro.")
+	require.Len(t, got.Items, 2)
+	assert.Equal(t, "api", got.Items[0].Scope)
+	assert.Equal(t, "Gerald fix", got.Items[0].Description)
+	assert.Equal(t, "more detail", got.Items[0].Body)
+	assert.Equal(t, "Arthur fix", got.Items[1].Description)
+	assert.Empty(t, got.Sections)
+}
+
+func TestEntryToJSON_OmitsEmptyOptionalFields(t *testing.T) {
+	out, err := FormatJSON(&ChangelogEntry{Version: version.New(1, 0, 0)})
+	require.NoError(t, err)
+	assert.NotContains(t, out, "notes")
+	assert.NotContains(t, out, "items")
+	assert.NotContains(t, out, "link")
+	assert.NotContains(t, out, "suffix")
+}
