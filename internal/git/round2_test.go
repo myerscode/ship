@@ -146,7 +146,7 @@ func TestCreateTag_ErrorIncludesGitStderrOnce(t *testing.T) {
 
 func TestDetermineBumpType_IgnoresTypeCase(t *testing.T) {
 	commits := []ConventionalCommit{{Type: "Feat", Valid: true}}
-	assert.Equal(t, "minor", DetermineBumpType(commits, nil, []string{"feat"}, []string{"fix"}))
+	assert.Equal(t, "minor", DetermineBumpType(commits, nil, []string{"feat"}))
 }
 
 func TestGetNonMergeCommitsSinceVersion(t *testing.T) {
