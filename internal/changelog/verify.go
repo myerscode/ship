@@ -185,6 +185,60 @@ func verifyRawHTML(content string) error {
 	return nil
 }
 
+// orderedItemRegex matches an ordered-list marker at column 0.
+var orderedItemRegex = regexp.MustCompile(`^\d{1,9}[.)](?:\s|$)`)
+
+// tabBulletRegex matches a bullet marker followed by a tab, which the parser does not read as a bullet.
+var tabBulletRegex = regexp.MustCompile(`^[-*+]\t`)
+
+// endsEntry reports whether only blank lines or the entry's end (a heading or
+// a link reference) follow, so a paragraph before it is the entry's closing text.
+func endsEntry(rest []line) bool {
+	for _, ln := range rest {
+		if ln.underline || strings.TrimSpace(ln.text) == "" {
+			continue
+		}
+		return ln.heading != nil || linkRefRegex.MatchString(ln.text)
+	}
+	return true
+}
+
+// verifyItemBlocks refuses text after a list item that the renderer would
+// pull into the item: an ordered list, a "-<tab>" bullet, or a closing
+// paragraph after a blank line without the indent of the item's content.
+// Prose in the middle of an entry stays attached to the preceding item, as documented.
+func verifyItemBlocks(content string) error {
+	lines, _, _ := scanLines(content)
+	var (
+		inItem bool
+		blank  bool
+	)
+	for i, ln := range lines {
+		if ln.underline || ln.heading != nil {
+			inItem, blank = false, false
+			continue
+		}
+		if ln.fence || ln.comment {
+			blank = false
+			continue
+		}
+		text := ln.text
+		switch {
+		case strings.TrimSpace(text) == "":
+			blank = true
+			continue
+		case isSectionLine(text) || linkRefRegex.MatchString(text):
+			inItem = false
+		case bulletRegex.MatchString(text):
+			inItem = true
+		case inItem && (orderedItemRegex.MatchString(text) || tabBulletRegex.MatchString(text) || blank && indentWidth(text) < 2 && fenceMarker(text) == "" && endsEntry(lines[i+1:])):
+			return fmt.Errorf("reformat would move content: line %d (%q) follows a list item as a separate block and would be nested into that item", i+1, strings.TrimSpace(text))
+		}
+		blank = false
+	}
+	return nil
+}
+
 // VerifyNoLoss checks that rendered still contains everything in original:
 // the same entries, sections and item counts, the same footer, and every
 // non-blank content line. It returns an error naming the first thing lost.
@@ -220,6 +274,9 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 	}
 
 	if err := verifyRawHTML(originalText); err != nil {
+		return err
+	}
+	if err := verifyItemBlocks(originalText); err != nil {
 		return err
 	}
 	if err := verifyOrder(originalText, rendered); err != nil {

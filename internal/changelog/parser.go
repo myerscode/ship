@@ -297,6 +297,13 @@ func parse(content string, warn bool) (*Changelog, error) {
 			item = &c
 			pending = 0
 		case item != nil:
+			// A blank line right under the bullet separates paragraphs of a loose
+			// item; unlike notes, the body keeps it.
+			if len(body) == 0 {
+				for ; pending > 0; pending-- {
+					body = append(body, "")
+				}
+			}
 			body = addTo(body, stripBodyIndent(ln))
 		default:
 			notes = addTo(notes, text)

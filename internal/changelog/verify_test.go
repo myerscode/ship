@@ -92,3 +92,27 @@ func TestVerifyNoLoss_AllowsPlainHTMLAndReorderedSections(t *testing.T) {
 	in := "## [1.0.0] - 2024-01-01\n\nNotes <!-- inline -->.\n\n### Fixed\n\n- Gerald\n  <details>\n  <summary>more</summary>\n  text\n  </details>\n\n### Added\n\n- Rupert\n"
 	assert.NoError(t, verifyRendered(t, in))
 }
+
+func TestVerifyNoLoss_RefusesBlocksTheRendererNestsIntoAnItem(t *testing.T) {
+	cases := map[string]string{
+		"ordered list":      "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n1. Gerald\n2. Arthur\n",
+		"tab bullet":        "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n-\tGerald\n",
+		"closing paragraph": "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n**Full Changelog**: https://example.test/compare\n\n## [0.9.0] - 2023-01-01\n",
+	}
+	for name, in := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := verifyRendered(t, in)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "nested into that item")
+		})
+	}
+}
+
+func TestParse_LooseListParagraphKeepsItsBlankLine(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n  Second paragraph.\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	out := render(t, cl)
+	assert.Contains(t, out, "- Rupert\n\n  Second paragraph.\n")
+	assert.NoError(t, VerifyNoLoss(cl, in, out))
+}
