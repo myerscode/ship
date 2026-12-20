@@ -120,7 +120,7 @@ func (s *Service) resetTagCaches() {
 	s.mu.Unlock()
 }
 
-// validSigningKey matches hex key IDs, email-style identifiers, SSH key paths, `KEYID!`
+// validSigningKey matches hex key IDs, email-style identifiers, SSH key paths (including Windows backslash paths), `KEYID!`
 // and "ssh-ed25519 AAAA..." literals. The key is a single argv element, never a shell string.
 var validSigningKey = regexp.MustCompile(`^[A-Za-z0-9._@<>+/\\~!: -]+$`)
 
