@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 	"text/template"
-	"time"
 
 	"github.com/spf13/viper"
 
@@ -26,20 +25,10 @@ func templateFuncMap() template.FuncMap {
 		"upper": strings.ToUpper,
 		"lower": strings.ToLower,
 		"dateFormat": func(format, date string) string {
-			// The configured changelog-date-format comes first: it is how ship wrote the date.
-			formats := []string{
-				dateLayout(),
-				"January 2, 2006",
-				"2006-01-02",
-				"Jan 2, 2006",
-				"02 Jan 2006",
-				"2006-01-02T15:04:05Z07:00",
-			}
-			for _, f := range formats {
-				t, err := time.Parse(f, date)
-				if err == nil {
-					return t.Format(format)
-				}
+			// The shared layouts list starts with the configured changelog-date-format:
+			// it is how ship wrote the date.
+			if t, ok := parseDate(date); ok {
+				return t.Format(format)
 			}
 			return date
 		},

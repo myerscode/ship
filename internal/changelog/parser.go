@@ -4,7 +4,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -186,16 +185,9 @@ func looksLikeDate(text string) bool {
 	if yearRegex.MatchString(text) {
 		return true
 	}
-	for _, layout := range []string{dateLayout(), "2006-01-02", "02/01/2006", "2 January 2006", "Jan 2, 2006"} {
-		if _, err := time.Parse(layout, text); err == nil {
-			return true
-		}
-	}
-	return false
+	_, ok := parseDate(text)
+	return ok
 }
-
-// IsEntryHeading reports whether line is a version entry heading.
-func IsEntryHeading(line string) bool { return parseHeading(line) != nil }
 
 // Parse parses a changelog markdown string into a structured Changelog.
 // Everything the model does not capture is preserved verbatim where it can be:

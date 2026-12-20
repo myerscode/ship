@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"testing"
+	"time"
 
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/version"
@@ -211,7 +212,8 @@ func TestValidate_DateFormats(t *testing.T) {
 		{"ISO format", "2024-01-15", true},
 		{"short month format", "Jan 2, 2006", true},
 		{"day month year format", "02 Jan 2006", true},
-		{"invalid format", "15/01/2024", false},
+		{"day first slash format", "15/01/2024", true},
+		{"month first slash format", "01/15/2024", false},
 		{"garbage", "yesterday", false},
 	}
 
@@ -373,4 +375,30 @@ func TestValidate_EmptySectionMessageUsesLabel(t *testing.T) {
 	result := Validate(cl)
 	require.Len(t, result.Issues, 1)
 	assert.Contains(t, result.Issues[0].Message, "v0.9")
+}
+
+func TestValidate_AcceptsEveryDateFormatTheParserReads(t *testing.T) {
+	when := time.Date(2025, time.January, 2, 15, 4, 5, 0, time.UTC)
+	for _, layout := range dateLayouts() {
+		date := when.Format(layout)
+		t.Run(date, func(t *testing.T) {
+			cl, err := ParseQuiet("## [1.0.0] - " + date + "\n\n### Added\n\n- Rupert\n")
+			require.NoError(t, err)
+			require.Equal(t, date, cl.Entries[0].Date)
+			for _, issue := range Validate(cl).Issues {
+				assert.NotEqual(t, "unparseable_date", issue.Type, issue.Message)
+			}
+		})
+	}
+	for _, date := range []string{"2 January 2025", "02/01/2025"} {
+		cl, err := ParseQuiet("## [1.0.0] - " + date + "\n\n- Rupert\n")
+		require.NoError(t, err)
+		assert.False(t, Validate(cl).HasIssues(), date)
+	}
+}
+
+func TestDateFormatTemplateFunc_ReadsEverySharedLayout(t *testing.T) {
+	fn := templateFuncMap()["dateFormat"].(func(string, string) string)
+	assert.Equal(t, "2025-01-02", fn("2006-01-02", "2 January 2025"))
+	assert.Equal(t, "2025-01-02", fn("2006-01-02", "02/01/2025"))
 }

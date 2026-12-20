@@ -3,7 +3,6 @@ package changelog
 import (
 	"fmt"
 	"sort"
-	"time"
 
 	"github.com/myerscode/ship/internal/version"
 )
@@ -96,14 +95,6 @@ func checkEmptySections(cl *Changelog, result *ValidationResult) {
 	}
 }
 
-// commonDateFormats are tried when validating date strings.
-var commonDateFormats = []string{
-	"January 2, 2006",
-	"2006-01-02",
-	"Jan 2, 2006",
-	"02 Jan 2006",
-}
-
 // checkDates verifies that versioned entries have a present and parseable date.
 // Entries without a Version (Unreleased) are skipped.
 func checkDates(cl *Changelog, result *ValidationResult) {
@@ -130,14 +121,10 @@ func checkDates(cl *Changelog, result *ValidationResult) {
 	}
 }
 
-// isParseableDate tries to parse the date string against common formats.
+// isParseableDate reports whether date reads with any layout the parser accepts.
 func isParseableDate(date string) bool {
-	for _, format := range append([]string{dateLayout()}, commonDateFormats...) {
-		if _, err := time.Parse(format, date); err == nil {
-			return true
-		}
-	}
-	return false
+	_, ok := parseDate(date)
+	return ok
 }
 
 // ValidateWithTags performs tag cross-reference validation in addition to structural checks.
