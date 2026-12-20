@@ -1,8 +1,6 @@
 package git
 
 import (
-	"os"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -17,9 +15,7 @@ type tagDate struct {
 // An annotated tag without a tagger line (legacy or imported) has no creator date, so the
 // date of the commit it points at is listed too.
 func forEachTagRef(path, pattern string) (string, error) {
-	cmd := exec.Command("git", "-C", path, "for-each-ref", "--format=%(refname:strip=2)%09%(creatordate:iso-strict)%09%(*committerdate:iso-strict)", pattern)
-	cmd.Env = cleanGitEnv(os.Environ())
-	out, err := cmd.Output()
+	out, err := runGit(gitCmd("-C", path, "for-each-ref", "--format=%(refname:strip=2)%09%(creatordate:iso-strict)%09%(*committerdate:iso-strict)", pattern))
 	return string(out), err
 }
 
@@ -43,20 +39,4 @@ func parseTagDates(out string) []tagDate {
 		res = append(res, tagDate{name: name, date: t.In(time.Local)})
 	}
 	return res
-}
-
-// cleanGitEnv drops variables that would redirect git away from the -C path
-// (for example when ship itself runs inside a git hook).
-func cleanGitEnv(env []string) []string {
-	out := make([]string, 0, len(env))
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		switch name {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
-			"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX":
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
 }
