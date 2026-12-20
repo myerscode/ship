@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/spf13/viper"
@@ -118,9 +119,13 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 func (g *Generator) entriesFor(tags []*version.Version, idx []int) ([]ChangelogEntry, error) {
 	entries := make([]ChangelogEntry, len(idx))
 	errs := make([]error, len(idx))
+	var failed atomic.Bool
 	gen := func(n int) {
 		i := idx[n]
 		entries[n], errs[n] = g.generateEntryForTag(tags[i], previousTagFor(tags, i))
+		if errs[n] != nil {
+			failed.Store(true)
+		}
 	}
 	if len(idx) > 0 {
 		gen(0)
@@ -139,7 +144,7 @@ func (g *Generator) entriesFor(tags []*version.Version, idx []int) ([]ChangelogE
 		}()
 	}
 	for n := 1; n < len(idx); n++ {
-		if errs[0] != nil {
+		if failed.Load() {
 			break
 		}
 		next <- n
