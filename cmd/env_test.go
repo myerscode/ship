@@ -97,3 +97,18 @@ func lineWith(out, key string) string {
 	}
 	return ""
 }
+
+func TestEnvMarksOnlyInvalidValues(t *testing.T) {
+	isolateHome(t)
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+	initConfig()
+	out := captureStdout(t, func() { runEnv(envCmd, nil) })
+	assert.NotContains(t, out, "(invalid)")
+
+	t.Setenv("SHIP_PUSH", "maybe")
+	initConfig()
+	out = captureStdout(t, func() { runEnv(envCmd, nil) })
+	assert.Contains(t, lineWith(out, "│ push"), "(invalid)")
+	assert.NotContains(t, lineWith(out, "│ output"), "(invalid)")
+}
