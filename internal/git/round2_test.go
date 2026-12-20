@@ -381,3 +381,11 @@ func TestIsSSHSigningKey(t *testing.T) {
 		assert.Equal(t, want, isSSHSigningKey(key), key)
 	}
 }
+
+func TestShallowError(t *testing.T) {
+	assert.ErrorIs(t, shallowError("true\n"), ErrShallowClone)
+	assert.NoError(t, shallowError("false\n"))
+	err := shallowError("--is-shallow-repository\n")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "git "+MinGitVersion)
+}
