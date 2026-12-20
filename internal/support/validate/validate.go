@@ -56,14 +56,20 @@ func DiffRange(diff string) (from, to string, err error) {
 // relative to dir (what git expects). Paths escaping dir are rejected, so call
 // it before anything is written or staged.
 func OutputPath(dir, output string) (abs, rel string, err error) {
-	if output == "" {
-		return "", "", fmt.Errorf("output path is empty")
+	return ContainedPath(dir, output, "output path")
+}
+
+// ContainedPath resolves p against dir like OutputPath and rejects anything that is not a
+// file inside dir (symlinks resolved). what names the path in errors, e.g. "template path".
+func ContainedPath(dir, p, what string) (abs, rel string, err error) {
+	if p == "" {
+		return "", "", fmt.Errorf("%s is empty", what)
 	}
 	base, err := filepath.Abs(dir)
 	if err != nil {
 		return "", "", fmt.Errorf("cannot resolve directory %s: %w", dir, err)
 	}
-	target := output
+	target := p
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(base, target)
 	}
@@ -72,7 +78,7 @@ func OutputPath(dir, output string) (abs, rel string, err error) {
 	// Compare symlink-resolved forms so /var vs /private/var style aliases and links out of the repo are handled.
 	r, err := filepath.Rel(resolveExisting(base), resolveExisting(target))
 	if err != nil || r == "." || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-		return "", "", fmt.Errorf("output path %q must be a file inside the repository directory %q", output, base)
+		return "", "", fmt.Errorf("%s %q must be a file inside the repository directory %q", what, p, base)
 	}
 	return filepath.Join(base, r), r, nil
 }
