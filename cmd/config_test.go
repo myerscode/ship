@@ -398,3 +398,39 @@ func TestExplicitBrokenConfigStillFailsInitAndEnv(t *testing.T) {
 		assert.Error(t, err, cmd)
 	}
 }
+
+func TestConfigErrorsUseOneWording(t *testing.T) {
+	isolateHome(t)
+	broken := filepath.Join(t.TempDir(), "broken.yaml")
+	require.NoError(t, os.WriteFile(broken, []byte("push: [oops\n"), 0o600))
+	t.Cleanup(func() { cfgFile = "" })
+
+	cfgFile = broken
+	initConfig()
+	explicitErr := configErr
+
+	cfgFile = ""
+	require.NoError(t, os.WriteFile(".ship.yaml", []byte("push: [oops\n"), 0o600))
+	initConfig()
+	discoveredErr := configErr
+
+	require.Error(t, explicitErr)
+	require.Error(t, discoveredErr)
+	assert.Contains(t, explicitErr.Error(), "cannot parse config file")
+	assert.Contains(t, discoveredErr.Error(), "cannot parse config file")
+
+	cfgFile = filepath.Join(t.TempDir(), "absent.yaml")
+	initConfig()
+	assert.ErrorContains(t, configErr, "does not exist")
+}
+
+func TestFlagHelpDescribesConfigAndSigningKey(t *testing.T) {
+	config := rootCmd.PersistentFlags().Lookup("config").Usage
+	assert.Contains(t, config, "--directory")
+	assert.Contains(t, config, "only this file")
+
+	key := rootCmd.PersistentFlags().Lookup("signing-key").Usage
+	for _, form := range []string{"GPG key ID", "email identity", "key file path", "ssh-", "commits and tags"} {
+		assert.Contains(t, key, form)
+	}
+}

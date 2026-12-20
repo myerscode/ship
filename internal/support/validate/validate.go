@@ -13,7 +13,6 @@ import (
 // containing a git repository. It returns the cleaned absolute path
 // or an error describing what's wrong.
 func GitDirectory(path string) (string, error) {
-	// Clean and resolve the path
 	cleaned := filepath.Clean(path)
 
 	info, err := os.Stat(cleaned)
@@ -33,7 +32,7 @@ func GitDirectory(path string) (string, error) {
 		return "", fmt.Errorf("not a git repository: %s", cleaned)
 	}
 
-	return cleaned, nil
+	return filepath.Abs(cleaned)
 }
 
 // DiffRange parses a "from..to" version range string.

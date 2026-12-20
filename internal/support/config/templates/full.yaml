@@ -52,7 +52,7 @@ release-commit: false
 # for the empty commit made by `release --release-commit` (default "<tag> release").
 # git-commit-message: "your message"
 
-# GPG Signing
+# Signing
 signing-key: ""
 
 # Changelog Type Mapping
