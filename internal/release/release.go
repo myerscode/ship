@@ -55,13 +55,13 @@ type ReleaseResult struct {
 	CurrentVersion   *version.Version
 	NewVersion       *version.Version
 	ChangelogPath    string
-	ChangelogUpdated bool
-	TagCreated       bool
+	ChangelogUpdated bool // false for a dry run or a cancelled release
+	TagCreated       bool // false for a dry run or a cancelled release
 	Cancelled        bool // the user declined the confirmation; nothing was changed
 }
 
-// Deps holds the service dependencies required by ExecuteRelease.
-// Constructing this explicitly allows callers to substitute fakes for testing.
+// Deps holds the service dependencies required by ExecuteRelease. They are the concrete
+// services (not interfaces), so tests exercise a real repository rather than fakes.
 type Deps struct {
 	Git              *git.Service
 	VersionService   *services.VersionService

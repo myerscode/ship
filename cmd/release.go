@@ -107,23 +107,24 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	// --regenerate is CLI-only: a config file or env var must not turn every release into a rebuild.
 	regenerate, _ := cmd.Flags().GetBool("regenerate")
+	cfg := config.GetReleaseConfig()
 	opts := release.ReleaseOptions{
-		Directory:     viper.GetString("directory"),
-		Push:          viper.GetBool("push"),
-		AutoApprove:   viper.GetBool("auto-approve"),
-		DryRun:        viper.GetBool("dry-run"),
-		AllowShallow:  viper.GetBool("allow-shallow"),
-		ReleaseCommit: viper.GetBool("release-commit"),
+		Directory:     cfg.Directory,
+		Push:          cfg.Push,
+		AutoApprove:   cfg.AutoApprove,
+		DryRun:        cfg.DryRun,
+		AllowShallow:  cfg.AllowShallow,
+		ReleaseCommit: cfg.ReleaseCommit,
 		Git: release.GitIdentity{
-			SigningKey: viper.GetString("signing-key"),
+			SigningKey: cfg.SigningKey,
 		},
 		Bump: release.BumpOpts{
-			Force:         viper.GetBool("force-bump"),
-			Type:          viper.GetString("type"),
-			CustomVersion: viper.GetString("bump-version"),
+			Force:         cfg.ForceBump,
+			Type:          cfg.BumpType,
+			CustomVersion: cfg.CustomVersion,
 		},
 		Changelog: release.ChangelogOpts{
-			Output:     viper.GetString("output"),
+			Output:     cfg.Output,
 			Regenerate: regenerate,
 			GitMessage: getCustomGitMessage(),
 		},
@@ -136,10 +137,10 @@ func runRelease(cmd *cobra.Command, args []string) error {
 
 	logger.Info("Starting release process")
 
-	cleanedDir, err := validate.GitDirectory(opts.Directory)
-	if err != nil {
+	if err := cfg.ValidateDirectory(); err != nil {
 		return fmt.Errorf("invalid directory: %w", err)
 	}
+	cleanedDir := cfg.Directory
 	opts.Directory = cleanedDir
 
 	_, outRel, err := validate.OutputPath(cleanedDir, opts.Changelog.Output)
@@ -148,7 +149,7 @@ func runRelease(cmd *cobra.Command, args []string) error {
 	}
 	opts.Changelog.Output = outRel
 
-	tmpl, err := loadChangelogTemplate(cmd, cleanedDir, viper.GetString("changelog-template"))
+	tmpl, err := loadChangelogTemplate(cmd, cleanedDir, cfg.Template)
 	if err != nil {
 		return fmt.Errorf("failed to load template: %w", err)
 	}
