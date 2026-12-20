@@ -31,6 +31,10 @@ var flagKeyAliases = map[string]string{
 	"format":   "show-format",
 }
 
+// cliOnlyFlags are mode switches that are read from the command line only, never
+// from viper, so a config file or SHIP_* variable cannot turn them on.
+var cliOnlyFlags = map[string]bool{"reformat": true, "validate": true}
+
 // flagKey returns the viper key for a flag name.
 func flagKey(name string) string {
 	if k, ok := flagKeyAliases[name]; ok {
@@ -44,7 +48,7 @@ func flagKey(name string) string {
 // happen per execution, otherwise the last command registered would win.
 func bindCommandFlags(cmd *cobra.Command) {
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		if f.Name == "help" || f.Name == "config" {
+		if f.Name == "help" || f.Name == "config" || cliOnlyFlags[f.Name] {
 			return
 		}
 		mustBindFlag(flagKey(f.Name), f)

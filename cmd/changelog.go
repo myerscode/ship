@@ -47,8 +47,6 @@ func init() {
 	changelogCmd.PersistentFlags().String("template", "", "path to custom Go template file for changelog rendering")
 
 	viper.SetDefault("regenerate", false)
-	viper.SetDefault("reformat", false)
-	viper.SetDefault("validate", false)
 	viper.SetDefault("output", "CHANGELOG.md")
 	viper.SetDefault("commit", false)
 	viper.SetDefault("changelog-template", "")
@@ -60,9 +58,12 @@ func init() {
 
 func runChangelog(cmd *cobra.Command, args []string) error {
 	cfg := config.GetChangelogConfig()
+	// Mode flags are CLI-only: a config file or env var must not switch every run into a mode.
+	reformat, _ := cmd.Flags().GetBool("reformat")
+	validateOnly, _ := cmd.Flags().GetBool("validate")
 
 	// Check flag combinations before touching the filesystem.
-	if cfg.Reformat && cfg.Validate {
+	if reformat && validateOnly {
 		return fmt.Errorf("--reformat and --validate are mutually exclusive")
 	}
 
@@ -83,7 +84,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 
 	logger.Info("Starting changelog generation", "directory", cfg.Directory, "output", outputRel, "dry-run", cfg.DryRun, "commit", cfg.Commit)
 
-	if cfg.Reformat {
+	if reformat {
 		changelogService := services.NewChangelogService(nil, config.ChangelogTypes())
 
 		result, err := changelogService.Reformat(outputPath, tmpl)
@@ -115,7 +116,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	if cfg.Validate {
+	if validateOnly {
 		content, err := os.ReadFile(outputPath)
 		if err != nil {
 			return fmt.Errorf("failed to read changelog: %w", err)

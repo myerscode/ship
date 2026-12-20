@@ -48,3 +48,18 @@ func TestReleaseDryRunWithNoNewCommitsFailsWithoutBanner(t *testing.T) {
 	})
 	assert.NotContains(t, out, "RELEASE PREVIEW")
 }
+
+func TestModeFlagsAreNotReadFromConfigOrEnv(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+	taggedRepo(t)
+	t.Setenv("SHIP_VALIDATE", "true")
+	t.Setenv("SHIP_REFORMAT", "true")
+	writeShipYaml(t, ".", "validate: true\nreformat: true\n")
+
+	// Either mode would fail here: there is no changelog file to read.
+	_, err := runRoot(t, "changelog", "--dry-run")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"reformat", "validate"}, unknownConfigKeys)
+}
