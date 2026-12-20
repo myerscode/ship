@@ -77,6 +77,16 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	// A write that is then committed must be undoable, and git add refuses an ignored file:
+	// refuse before writing and remember what the file held.
+	var snapshot *git.FileSnapshot
+	if cfg.Commit && !cfg.DryRun && !validateOnly {
+		snapshot, err = snapshotForCommit(cfg, outputRel)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Load template (uses default if cfg.Template is empty)
 	tmpl, err := loadChangelogTemplate(cmd, cfg.Directory, cfg.Template)
 	if err != nil {
@@ -125,7 +135,7 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		logger.Success("Changelog reformatted successfully", "file", outputPath)
 		if cfg.Commit {
 			gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
-			return commitChangelog(gitSvc, cfg, outputRel)
+			return commitChangelog(gitSvc, cfg, outputRel, snapshot)
 		}
 		return nil
 	}
@@ -233,18 +243,39 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	if cfg.Commit {
-		return commitChangelog(gitSvc, cfg, outputRel)
+		return commitChangelog(gitSvc, cfg, outputRel, snapshot)
 	}
 
 	return nil
 }
 
+// snapshotForCommit refuses an ignored output file and snapshots it before it is written.
+func snapshotForCommit(cfg config.ChangelogConfig, outputRel string) (*git.FileSnapshot, error) {
+	gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
+	ignored, err := gitSvc.IsIgnored(outputRel)
+	if err != nil {
+		return nil, err
+	}
+	if ignored {
+		return nil, fmt.Errorf("%s is ignored by git, so ship cannot commit it: choose another --output or remove it from your ignore rules", outputRel)
+	}
+	return gitSvc.SnapshotFile(outputRel)
+}
+
 // commitChangelog commits the written changelog file.
-func commitChangelog(gitSvc *git.Service, cfg config.ChangelogConfig, outputRel string) error {
+// When the commit fails the file is put back exactly as it was before ship wrote it.
+func commitChangelog(gitSvc *git.Service, cfg config.ChangelogConfig, outputRel string, snapshot *git.FileSnapshot) error {
 	logger.Info("Committing changelog to git", "file", outputRel)
 	commit := config.ResolveCommitConfig(cfg.Directory) // only a commit needs the identity
 	if err := gitSvc.Commit(outputRel, commit.UserName, commit.UserEmail, commit.Message); err != nil {
-		return fmt.Errorf("failed to commit changelog: %w", err)
+		err = fmt.Errorf("failed to commit changelog: %w", err)
+		if snapshot == nil {
+			return err
+		}
+		if rerr := snapshot.Restore(); rerr != nil {
+			return fmt.Errorf("%w\n%s was written but could not be restored (%v); restore it by hand", err, outputRel, rerr)
+		}
+		return fmt.Errorf("%w\n%s was restored to its previous state", err, outputRel)
 	}
 	logger.Success("Changelog committed successfully")
 	return nil
