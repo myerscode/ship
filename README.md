@@ -86,3 +86,5 @@ See the [docs](docs/index.md) folder for detailed guides on each command, config
 go build -o ship
 go test ./...
 ```
+
+The test suite needs git 2.32 or newer; running ship itself needs only 2.15.
