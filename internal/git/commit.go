@@ -48,7 +48,7 @@ type ConventionalCommit struct {
 
 var (
 	// Conventional commit subject: <type>(<scope>)!: <description>
-	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)$`)
+	conventionalCommitRegex = regexp.MustCompile(`^(\w+)(?:\(([^)]+)\))?(!)?: +(\S.*?)\s*$`)
 
 	// A footer line per the Conventional Commits spec: "<token>: <value>" or "<token> #<value>",
 	// e.g. "Refs: #1", "Closes #2", "BREAKING CHANGE: x". Submatch 1 is the token.
