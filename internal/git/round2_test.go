@@ -391,3 +391,9 @@ func TestShallowError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "git "+MinGitVersion)
 }
+
+func TestValidateClean_ErrorPrefixOnce(t *testing.T) {
+	err := NewService(Config{Path: t.TempDir()}).ValidateClean()
+	require.Error(t, err)
+	assert.Equal(t, 1, strings.Count(err.Error(), "failed to check repository status"))
+}
