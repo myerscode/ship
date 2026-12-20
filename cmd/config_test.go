@@ -344,3 +344,57 @@ func TestChangelogTypesFromEnvironmentMalformedIsRejectedClearly(t *testing.T) {
 	assert.Contains(t, err.Error(), "changelog-types")
 	assert.Contains(t, err.Error(), "type=Header")
 }
+
+func TestInitConfig_DirectoryFromCwdConfigLoadsThatReposConfig(t *testing.T) {
+	home, cwd := isolateHome(t)
+	repo := t.TempDir()
+	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
+	writeShipYaml(t, home, "changelog-header: home\n")
+	writeShipYaml(t, repo, "repository-url: https://repo.example/Rupert\nchangelog-date-format: repo\n")
+	writeShipYaml(t, cwd, "directory: "+filepath.ToSlash(repo)+"\nchangelog-date-format: cwd\n")
+
+	initConfig()
+
+	require.NoError(t, configErr)
+	assert.Equal(t, "https://repo.example/Rupert", viper.GetString("repository-url"))
+	assert.Equal(t, "cwd", viper.GetString("changelog-date-format"), "the cwd file still wins over the repo's")
+	assert.Equal(t, "home", viper.GetString("changelog-header"))
+	assert.Len(t, loadedConfigFiles, 3)
+}
+
+func TestInitProceedsPastAMalformedDiscoveredConfig(t *testing.T) {
+	_, project := isolateHome(t)
+	writeShipYaml(t, project, "push: [oops\n")
+
+	_, err := runRoot(t, "init", "--minimal", "--auto-approve")
+
+	require.NoError(t, err)
+	written, err := os.ReadFile(filepath.Join(project, ".ship.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(written), "# Ship Configuration")
+}
+
+func TestEnvShowsAMalformedDiscoveredConfigAndContinues(t *testing.T) {
+	_, project := isolateHome(t)
+	writeShipYaml(t, project, "push: [oops\n")
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "env")
+		require.NoError(t, err)
+	})
+
+	assert.Contains(t, out, "cannot parse config file")
+	assert.Contains(t, out, ".ship.yaml")
+	assert.Contains(t, lineWith(out, "│ output"), "CHANGELOG.md")
+}
+
+func TestExplicitBrokenConfigStillFailsInitAndEnv(t *testing.T) {
+	isolateHome(t)
+	broken := filepath.Join(t.TempDir(), "broken.yaml")
+	require.NoError(t, os.WriteFile(broken, []byte("push: [oops\n"), 0o600))
+
+	for _, cmd := range []string{"init", "env"} {
+		_, err := runRoot(t, "--config", broken, cmd, "--auto-approve")
+		assert.Error(t, err, cmd)
+	}
+}

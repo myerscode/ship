@@ -86,7 +86,15 @@ var rootCmd = &cobra.Command{
 		// Flags parsed fine: any error from here on is a runtime error, not a usage error.
 		cmd.SilenceUsage = true
 		if configErr != nil {
-			return configErr
+			switch {
+			case cfgFile == "" && cmd.Name() == "env":
+				// ship env is the diagnostic: runEnv reports the error and shows the defaults.
+			case cfgFile == "" && cmd.Name() == "init":
+				// init is the tool that repairs a broken discovered file: it overwrites it.
+				logger.Warn("Ignoring unreadable config file", "error", configErr.Error())
+			default:
+				return configErr
+			}
 		}
 		bindCommandFlags(cmd)
 		if cmd.Name() == "env" {
@@ -209,8 +217,9 @@ func initConfig() {
 		if home != "" {
 			load(filepath.Join(home, configFileName))
 		}
-		// Flags are not bound to viper yet, so resolve --directory > env > home config by hand.
-		load(directoryProjectConfig(requestedDirectory()))
+		// Flags are not bound to viper yet, so resolve --directory > env > a directory set in
+		// the home or cwd file by hand. The cwd file is merged last so it still overrides the repo's.
+		load(directoryProjectConfig(resolveDirectory(configuredDirectory(home))))
 		load(configFileName)
 	}
 
@@ -231,18 +240,47 @@ func initConfig() {
 }
 
 // requestedDirectory resolves the --directory value before viper is bound to the flags:
-// the flag, then SHIP_DIRECTORY, then a directory set in the config loaded so far.
+// the flag, then SHIP_DIRECTORY, then a directory set in the loaded config.
 func requestedDirectory() string {
+	configured := ""
+	if viper.InConfig("directory") {
+		configured = viper.GetString("directory")
+	}
+	return resolveDirectory(configured)
+}
+
+// resolveDirectory picks the directory: the flag, then SHIP_DIRECTORY, then configured
+// (a `directory:` from a config file), then ".".
+func resolveDirectory(configured string) string {
 	if f := rootCmd.PersistentFlags().Lookup("directory"); f != nil && f.Changed {
 		return f.Value.String()
 	}
 	if v := os.Getenv(config.EnvVarName("directory")); v != "" {
 		return v
 	}
-	if viper.InConfig("directory") {
-		return viper.GetString("directory")
+	if configured != "" {
+		return configured
 	}
 	return "."
+}
+
+// configuredDirectory returns `directory:` from the home or cwd file (the cwd file wins),
+// read before the repository's own file is chosen. Parse errors surface when the files load.
+func configuredDirectory(home string) string {
+	dir := ""
+	paths := []string{configFileName}
+	if home != "" {
+		paths = []string{filepath.Join(home, configFileName), configFileName}
+	}
+	for _, path := range paths {
+		v := viper.New()
+		v.SetConfigFile(path)
+		v.SetConfigType("yaml")
+		if v.ReadInConfig() == nil && v.InConfig("directory") {
+			dir = v.GetString("directory")
+		}
+	}
+	return dir
 }
 
 // repoTopLevel returns the top-level directory of the git repository containing dir, or "".
