@@ -66,13 +66,14 @@ var version = "dev"
 
 // buildVersion returns current unless it is still "dev" and the binary was built
 // by `go install module@version`, whose main module version is then the release.
+// The result never has a leading "v", so every install method prints the same.
 // (version must stay a plain string so -ldflags -X can set it.)
 func buildVersion(current string) string {
 	if current != "dev" {
-		return current
+		return strings.TrimPrefix(current, "v")
 	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
-		return info.Main.Version
+		return strings.TrimPrefix(info.Main.Version, "v")
 	}
 	return current
 }
