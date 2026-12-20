@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/logger"
@@ -35,7 +36,7 @@ var (
 	//   1.2.3 - 2025-01-02            [1.2.3] -- 2025-01-02
 	// Captures: bracketed version, optional link, optional reference suffix,
 	// unbracketed version, the remainder.
-	headingRegex = regexp.MustCompile(`^(?:\[([^\]]+)\](?:\(([^)\s]*)\)|(\[[^\]]*\]))?|(v?\d+(?:\.\d+)+[^\s\[]*|Unreleased))(.*)$`)
+	headingRegex = regexp.MustCompile(`^(?:\[([^\]]+)\](?:\(([^)\s]*)\)|(\[[^\]]*\]))?|(v?\d+(?:\.\d+)+[^\s\[\]()]*|Unreleased))(.*)$`)
 
 	// headingSuffixRegex splits trailing bracketed metadata such as "[YANKED]" off the date text.
 	headingSuffixRegex = regexp.MustCompile(`^(.*?)\s*((?:\[[^\]]*\]\s*)+)$`)
@@ -91,10 +92,8 @@ func parseHeadingText(text string, level int) *heading {
 	if m[4] != "" {
 		h.version = m[4]
 	}
-	if level != 2 && !strings.EqualFold(h.version, "Unreleased") {
-		if _, err := version.Parse(h.version); err != nil {
-			return nil
-		}
+	if !isVersionLabel(h.version, level) {
+		return nil
 	}
 	rest := m[5]
 	if h.link != "" && !strings.ContainsAny(h.link, "/:#") {
@@ -106,9 +105,11 @@ func parseHeadingText(text string, level int) *heading {
 		return nil
 	}
 	rest = strings.TrimSpace(rest)
+	separated := false
 	for _, sep := range []string{"--", "-", "\u2013", "\u2014"} {
 		if strings.HasPrefix(rest, sep) {
 			rest = strings.TrimSpace(strings.TrimPrefix(rest, sep))
+			separated = true
 			break
 		}
 	}
@@ -119,8 +120,45 @@ func parseHeadingText(text string, level int) *heading {
 	if strings.HasPrefix(rest, "(") && strings.HasSuffix(rest, ")") {
 		rest = strings.TrimSpace(rest[1 : len(rest)-1])
 	}
+	// A bare "1.0 Something" or "1.0 (Something)" is a heading about something
+	// else: without brackets or a separator the tail must be a date.
+	if m[4] != "" && !separated && rest != "" && !looksLikeDate(rest) {
+		return nil
+	}
 	h.date = rest
 	return h
+}
+
+var (
+	versionLikeRegex = regexp.MustCompile(`^v?\d\S*$`)
+	yearRegex        = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
+)
+
+// isVersionLabel reports whether text may be an entry's version: Unreleased, a
+// semantic version (any level), or at level 2 a label that starts like a
+// version ("v0.9"). Anything else ("Guidelines") is an ordinary heading.
+func isVersionLabel(text string, level int) bool {
+	if strings.EqualFold(text, "Unreleased") {
+		return true
+	}
+	if _, err := version.Parse(text); err == nil {
+		return true
+	}
+	return level == 2 && versionLikeRegex.MatchString(text)
+}
+
+// looksLikeDate reports whether text is a date: it parses with a known layout
+// or contains a four-digit year.
+func looksLikeDate(text string) bool {
+	if yearRegex.MatchString(text) {
+		return true
+	}
+	for _, layout := range []string{dateLayout(), "2006-01-02", "02/01/2006", "2 January 2006", "Jan 2, 2006"} {
+		if _, err := time.Parse(layout, text); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // IsEntryHeading reports whether line is a version entry heading.

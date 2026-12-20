@@ -264,3 +264,11 @@ func loadStandardVersion(t *testing.T) string {
 	require.NoError(t, err)
 	return string(b)
 }
+
+func TestInsertEntry_AnchorsOnlyOnVersionLikeHeadings(t *testing.T) {
+	existing := "# Changelog\n\n## [Guidelines](CONTRIBUTING.md)\n\nRead first.\n\n## 2.0 Something\n\n## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
+	got, err := insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(1, 1, 0), Date: "2024-02-01"}, nil)
+	require.NoError(t, err)
+	assert.Less(t, strings.Index(got, "## 2.0 Something"), strings.Index(got, "## [1.1.0]"))
+	assert.Less(t, strings.Index(got, "## [1.1.0]"), strings.Index(got, "## [1.0.0]"))
+}
