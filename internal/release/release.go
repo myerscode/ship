@@ -100,7 +100,7 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	// A dry run previews even when there is nothing to release, but still
 	// reports real failures (e.g. an invalid --type).
 	if opts.DryRun {
-		if versionErr != nil && !(!opts.Bump.Force && noNewCommits(versionService, currentVersion)) {
+		if versionErr != nil && (opts.Bump.Force || !noNewCommits(versionService, currentVersion)) {
 			return nil, versionErr
 		}
 		// Same check as a real release so CI previews fail the way the release would.

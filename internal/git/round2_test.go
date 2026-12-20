@@ -28,6 +28,8 @@ func newRepo(t *testing.T) string {
 	run(t, dir, "init", "-q", "-b", "main")
 	run(t, dir, "config", "commit.gpgsign", "false")
 	run(t, dir, "config", "tag.gpgsign", "false")
+	run(t, dir, "config", "user.name", "Rupert") // CI runners have no identity git can guess
+	run(t, dir, "config", "user.email", "rupert@example.com")
 	run(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: first")
 	return dir
 }
