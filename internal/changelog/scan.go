@@ -8,6 +8,9 @@ type line struct {
 	off     int      // byte offset of the line start in the original content (BOM included)
 	fence   bool     // inside a fenced code block, or a fence delimiter
 	heading *heading // non-nil when the line is a version entry heading
+	// underline marks the "====" / "----" line of a Setext heading; the heading
+	// is on the line above and the underline carries no content of its own.
+	underline bool
 }
 
 // scanLines splits content into lines once; Parse, the insertion logic and the
@@ -47,6 +50,20 @@ func scanLines(content string) (lines []line, bom bool, eol string) {
 		}
 		lines = append(lines, ln)
 		off = next
+	}
+	for i := 0; i+1 < len(lines); i++ {
+		u := lines[i+1]
+		if lines[i].fence || lines[i].heading != nil || u.fence || !setextUnderlineRegex.MatchString(u.text) {
+			continue
+		}
+		level := 1
+		if u.text[0] == '-' {
+			level = 2
+		}
+		if h := parseHeadingText(lines[i].text, level); h != nil {
+			lines[i].heading = h
+			lines[i+1].underline = true
+		}
 	}
 	return lines, bom, eol
 }

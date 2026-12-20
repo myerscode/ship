@@ -21,7 +21,7 @@ func ContentLines(content string) []string {
 	lines, _, _ := scanLines(content)
 	var out []string
 	for _, ln := range lines {
-		if ln.heading != nil {
+		if ln.heading != nil || ln.underline {
 			continue
 		}
 		text := strings.TrimSpace(ln.text)

@@ -1,5 +1,5 @@
 {{.Header}}{{range $i, $e := .Entries}}{{if $i}}
-{{end}}## [{{.Version}}]{{if .Link}}({{.Link}}){{end}}{{if .Date}} - {{.Date}}{{end}}{{if .Suffix}} {{.Suffix}}{{end}}
+{{end}}{{.Hashes}} [{{.Version}}]{{if .Link}}({{.Link}}){{else}}{{.Ref}}{{end}}{{if .Date}} - {{.Date}}{{end}}{{if .Suffix}} {{.Suffix}}{{end}}
 {{if .Notes}}
 {{.Notes}}
 {{end}}{{range .Sections}}

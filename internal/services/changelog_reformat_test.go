@@ -243,3 +243,24 @@ func TestVerifyMerged_RefusesWhenAnEntryDisappears(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no longer be readable")
 }
+
+func TestInsertEntry_MixedMajorAndPatchHeadings(t *testing.T) {
+	existing := loadStandardVersion(t)
+	got, err := insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(2, 1, 0), Date: "2024-04-01"}, nil)
+	require.NoError(t, err)
+	assert.Less(t, strings.Index(got, "## [2.1.0]"), strings.Index(got, "## [2.0.0]"))
+	parsed, err := changelog.ParseQuiet(got)
+	require.NoError(t, err)
+	require.Len(t, parsed.Entries, 5)
+
+	_, err = insertEntryIntoChangelog(existing, changelog.ChangelogEntry{Version: version.New(1, 1, 1)}, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already exists")
+}
+
+func loadStandardVersion(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(fixtureDir, "standard-version.md"))
+	require.NoError(t, err)
+	return string(b)
+}
