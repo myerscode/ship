@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/myerscode/ship/internal/git"
@@ -23,6 +24,16 @@ type CheckedCommit struct {
 	Reason  string // explanation for ignored/violation
 }
 
+// revertBodyRegex is the line git revert writes into the body of a revert commit.
+var revertBodyRegex = regexp.MustCompile(`(?m)^This reverts commit [0-9a-f]{7,40}`)
+
+// isGitRevert reports whether commit is one git generated: a Revert or Reapply subject plus the
+// "This reverts commit <hash>" body line, so a hand-written subject cannot dodge the check.
+func isGitRevert(commit git.Commit) bool {
+	return (strings.HasPrefix(commit.Message, `Revert "`) || strings.HasPrefix(commit.Message, `Reapply "`)) &&
+		revertBodyRegex.MatchString(commit.Body)
+}
+
 // ClassifyCommits classifies commits into wanted, ignored, and violations
 // based on the resolved type mapping.
 func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResult {
@@ -35,7 +46,7 @@ func ClassifyCommits(commits []git.Commit, mapping config.TypeMapping) CheckResu
 
 		parsed.Type = strings.ToLower(parsed.Type)
 
-		if !parsed.Valid && (strings.HasPrefix(commit.Message, `Revert "`) || strings.HasPrefix(commit.Message, `Reapply "`)) {
+		if !parsed.Valid && isGitRevert(commit) {
 			// git's own revert and reapply subjects are not convention violations.
 			result.Ignored = append(result.Ignored, CheckedCommit{
 				Hash:    hash,
