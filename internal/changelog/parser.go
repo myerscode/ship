@@ -213,9 +213,9 @@ func parse(content string, warn bool) (*Changelog, error) {
 			}
 			footer = append(footer, text)
 			pending = 0
-		case !ln.fence && strings.HasPrefix(text, "### "):
+		case !ln.fence && isSectionLine(text):
 			flushItem()
-			section = strings.TrimSpace(strings.TrimPrefix(text, "### "))
+			section, _ = sectionName(text)
 			if _, ok := entry.Sections[section]; !ok {
 				entry.Sections[section] = []git.ConventionalCommit{}
 			}
@@ -242,6 +242,17 @@ func parse(content string, warn bool) (*Changelog, error) {
 	}
 	return cl, nil
 }
+
+// sectionName returns the name of a "### Name" section heading line.
+func sectionName(text string) (string, bool) {
+	if !strings.HasPrefix(text, "### ") {
+		return "", false
+	}
+	name := strings.TrimSpace(strings.TrimPrefix(text, "### "))
+	return name, name != ""
+}
+
+func isSectionLine(text string) bool { _, ok := sectionName(text); return ok }
 
 // stripIndent removes the continuation indent the template writes (two spaces) or a tab.
 func stripIndent(s string) string {
