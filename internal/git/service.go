@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/myerscode/ship/internal/support/logger"
 	"github.com/myerscode/ship/internal/version"
@@ -56,10 +57,64 @@ type Config struct {
 	AllowShallow bool
 }
 
-// Service provides all git operations.
+// Service provides all git operations. It is safe for concurrent use: its only mutable state
+// is the lazily filled tag caches, which a mutex guards. Each method runs its own git processes,
+// so a repository changed by another process while a Service lives can be seen stale in the
+// cached tag lookups (the caches reset whenever this Service creates a tag).
 type Service struct {
-	config   Config
-	tagNames map[string]bool // cached tag names; reset when this service creates a tag
+	config Config
+
+	mu        sync.Mutex
+	tagNames  map[string]bool // every tag name, filled on first use
+	reachable map[string]bool // tag names merged into HEAD, filled on first use
+}
+
+// tagNameSet returns the names of all tags. The returned map is never modified afterwards.
+func (s *Service) tagNameSet() (map[string]bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.tagNamesLocked()
+}
+
+func (s *Service) tagNamesLocked() (map[string]bool, error) {
+	if s.tagNames == nil {
+		names, err := s.listTagNames()
+		if err != nil {
+			return nil, err
+		}
+		set := make(map[string]bool, len(names))
+		for _, name := range names {
+			set[name] = true
+		}
+		s.tagNames = set
+	}
+	return s.tagNames, nil
+}
+
+// reachableTags returns the names of the tags that are ancestors of HEAD. The returned map is
+// never modified afterwards.
+func (s *Service) reachableTags() (map[string]bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.reachable == nil {
+		names, err := s.listTagNames("--merged", "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		set := make(map[string]bool, len(names))
+		for _, n := range names {
+			set[n] = true
+		}
+		s.reachable = set
+	}
+	return s.reachable, nil
+}
+
+// resetTagCaches forgets the cached tag lookups after this service creates a tag.
+func (s *Service) resetTagCaches() {
+	s.mu.Lock()
+	s.tagNames, s.reachable = nil, nil
+	s.mu.Unlock()
 }
 
 // validSigningKey matches hex key IDs, email-style identifiers, SSH key paths, `KEYID!`
@@ -197,9 +252,7 @@ func (s *Service) GetLatestTag() (*version.Version, error) {
 	versions, anyTags, err := s.listVersions("--merged", "HEAD")
 	if err != nil {
 		// A repository with no commits yet has no tags; anything else is a real failure.
-		_, headErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--verify", "-q", "HEAD"))
-		_, repoErr := runGit(gitCmd("-C", s.config.Path, "rev-parse", "--git-dir"))
-		if headErr != nil && repoErr == nil {
+		if s.hasNoCommits() {
 			return nil, ErrNoTags
 		}
 		return nil, err
@@ -352,24 +405,24 @@ func (s *Service) CreateTag(tagName, message string) error {
 	if _, err := runGit(cmd); err != nil {
 		return fmt.Errorf("failed to create tag %s: %w", tagName, err)
 	}
-	s.tagNames = nil
+	s.resetTagCaches()
 	return nil
 }
 
-// checkTagFree refuses a version tag when either its v-prefixed or unprefixed form already
+// checkTagFree refuses a version tag when its other form (v-prefixed or unprefixed) already
 // exists anywhere in the repository, including branches HEAD cannot reach.
 func (s *Service) checkTagFree(tagName string) error {
 	v, err := version.Parse(tagName)
 	if err != nil {
 		return nil // not a version tag: git itself rejects a duplicate name
 	}
-	names, err := s.listTagNames()
+	names, err := s.tagNameSet()
 	if err != nil {
 		return err
 	}
-	for _, name := range names {
+	for _, name := range []string{v.String(), v.StringWithPrefix()} {
 		// An identical name is left to git, which reports it with its own message.
-		if name != tagName && (name == v.String() || name == v.StringWithPrefix()) {
+		if name != tagName && names[name] {
 			return fmt.Errorf("cannot create tag %s: tag %s already exists for version %s", tagName, name, v.String())
 		}
 	}
@@ -592,21 +645,15 @@ func (s *Service) CommitEmpty(userName, userEmail, message string) error {
 
 // resolveVersionTag finds the actual git tag name for a version, checking both with and without v-prefix.
 func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
-	if s.tagNames == nil {
-		names, err := s.listTagNames()
-		if err != nil {
-			return "", err
-		}
-		s.tagNames = make(map[string]bool, len(names))
-		for _, name := range names {
-			s.tagNames[name] = true
-		}
+	names, err := s.tagNameSet()
+	if err != nil {
+		return "", err
 	}
 
 	tag := v.String()
 	vTag := "v" + tag
 	switch {
-	case s.tagNames[tag] && s.tagNames[vTag]:
+	case names[tag] && names[vTag]:
 		// Both forms exist: prefer the one HEAD can reach, since the other may sit on an unmerged branch.
 		reachable, err := s.reachableTags()
 		if err != nil {
@@ -616,25 +663,12 @@ func (s *Service) resolveVersionTag(v *version.Version) (string, error) {
 			return vTag, nil
 		}
 		return tag, nil
-	case s.tagNames[tag]:
+	case names[tag]:
 		return tag, nil
-	case s.tagNames[vTag]:
+	case names[vTag]:
 		return vTag, nil
 	}
 	return "", fmt.Errorf("%w for version %s (tried %s and %s)", errTagNotFound, tag, tag, vTag)
-}
-
-// reachableTags returns the names of the tags that are ancestors of HEAD.
-func (s *Service) reachableTags() (map[string]bool, error) {
-	names, err := s.listTagNames("--merged", "HEAD")
-	if err != nil {
-		return nil, err
-	}
-	set := make(map[string]bool, len(names))
-	for _, n := range names {
-		set[n] = true
-	}
-	return set, nil
 }
 
 // hasNoCommits reports whether the path is a repository whose HEAD does not exist yet.
