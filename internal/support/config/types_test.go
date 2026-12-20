@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestChangelogTypes_Defaults(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 
 	mapping := ChangelogTypes()
 
@@ -30,7 +31,7 @@ func TestChangelogTypes_Defaults(t *testing.T) {
 }
 
 func TestChangelogTypes_WithOverrides(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 	viper.Set("changelog-types", map[string]string{
 		"deps":        "Dependencies",
 		"improvement": "New Features",
@@ -46,7 +47,7 @@ func TestChangelogTypes_WithOverrides(t *testing.T) {
 }
 
 func TestChangelogTypes_WithExcludes(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 	viper.Set("exclude-types", []string{"refactor", "style", "chore"})
 
 	mapping := ChangelogTypes()
@@ -61,7 +62,7 @@ func TestChangelogTypes_WithExcludes(t *testing.T) {
 }
 
 func TestChangelogTypes_OverrideAndExclude(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 	viper.Set("changelog-types", map[string]string{
 		"deps": "Dependencies",
 	})
@@ -78,7 +79,7 @@ func TestChangelogTypes_OverrideAndExclude(t *testing.T) {
 }
 
 func TestChangelogTypes_SkipsEmptyKeysAndValues(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 	viper.Set("changelog-types", map[string]string{
 		"":     "Something",
 		"docs": "",
@@ -94,7 +95,7 @@ func TestChangelogTypes_SkipsEmptyKeysAndValues(t *testing.T) {
 }
 
 func TestChangelogTypes_MultipleTypesPerHeader(t *testing.T) {
-	viper.Reset()
+	resetViper(t)
 	viper.Set("changelog-types", map[string]string{
 		"deps":         "Dependencies",
 		"dependencies": "Dependencies",
@@ -107,8 +108,7 @@ func TestChangelogTypes_MultipleTypesPerHeader(t *testing.T) {
 }
 
 func TestBumpTypes_ExplicitEmptyOverridesDefault(t *testing.T) {
-	viper.Reset()
-	t.Cleanup(viper.Reset)
+	resetViper(t)
 
 	assert.Equal(t, DefaultBumpMinor, BumpTypes().Minor)
 
@@ -119,4 +119,64 @@ func TestBumpTypes_ExplicitEmptyOverridesDefault(t *testing.T) {
 	assert.Empty(t, got.Minor)
 	assert.Equal(t, []string{"fix"}, got.Patch)
 	assert.Equal(t, DefaultBumpMajor, got.Major)
+}
+
+func TestStringList_AcceptsCommasAndWhitespaceFromEnvironment(t *testing.T) {
+	resetViper(t)
+	for input, want := range map[string][]string{
+		"chore,style":        {"chore", "style"},
+		"chore style":        {"chore", "style"},
+		"chore, style\tdocs": {"chore", "style", "docs"},
+		"  chore ,, style  ": {"chore", "style"},
+		"chore":              {"chore"},
+	} {
+		t.Setenv("SHIP_EXCLUDE_TYPES", input)
+		viper.SetEnvPrefix("SHIP")
+		viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
+		viper.AutomaticEnv()
+
+		assert.Equal(t, want, StringList("exclude-types"), input)
+	}
+}
+
+func TestStringList_ConfigFileListIsUnchanged(t *testing.T) {
+	resetViper(t)
+	viper.Set("exclude-types", []any{"chore", "a,b"})
+
+	assert.Equal(t, []string{"chore", "a,b"}, StringList("exclude-types"))
+}
+
+func TestChangelogTypes_FromEnvironment(t *testing.T) {
+	for name, input := range map[string]string{
+		"json":  `{"deps":"Dependencies","ui":"UI Changes"}`,
+		"pairs": "deps=Dependencies, ui=UI Changes",
+	} {
+		t.Run(name, func(t *testing.T) {
+			resetViper(t)
+			t.Setenv("SHIP_CHANGELOG_TYPES", input)
+			viper.SetEnvPrefix("SHIP")
+			viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
+			viper.AutomaticEnv()
+
+			mapping := ChangelogTypes()
+
+			assert.Equal(t, "Dependencies", mapping["deps"])
+			assert.Equal(t, "UI Changes", mapping["ui"])
+			assert.Equal(t, "Bug Fixes", mapping["fix"])
+		})
+	}
+}
+
+func TestParseChangelogTypes_RejectsMalformedInput(t *testing.T) {
+	for _, input := range []string{"deps", "deps=", "=Dependencies", `{"deps": 3}`, `{"deps"`} {
+		_, err := ParseChangelogTypes(input)
+		assert.Error(t, err, input)
+	}
+}
+
+// resetViper clears viper's global state for the test and again afterwards.
+func resetViper(t *testing.T) {
+	t.Helper()
+	viper.Reset()
+	t.Cleanup(viper.Reset)
 }
