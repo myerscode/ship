@@ -95,6 +95,10 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 
 	newVersion, versionErr := versionService.CalculateNewVersion(currentVersion, opts.Bump.Force, opts.Bump.Type, opts.Bump.CustomVersion)
 
+	if gitSvc.IsDetachedHead() {
+		logger.Warn(git.DetachedHeadWarning)
+	}
+
 	result := &ReleaseResult{
 		CurrentVersion: currentVersion,
 		NewVersion:     newVersion,
