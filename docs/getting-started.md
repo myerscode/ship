@@ -32,7 +32,7 @@ ship bump --dry-run
 ship release --push --auto-approve
 ```
 
-An initial tag is not required. With no tags, the version starts from 0.0.0 and the first release is bumped from there: `feat` gives v0.1.0, `fix` or other types give v0.0.1, and a breaking change gives v1.0.0. In a shallow clone, fetch tags and history first (`git fetch --tags --unshallow`), otherwise Ship stops with an error instead of guessing a version.
+An initial tag is not required. With no tags, the version starts from 0.0.0 and the first release is bumped from there: `feat` gives v0.1.0, `fix` or other types give v0.0.1, and a breaking change gives v1.0.0. A shallow clone is always an error unless `allow-shallow` is set: fetch tags and history first (`git fetch --unshallow --tags`) instead of guessing a version.
 
 ## How It Works
 
