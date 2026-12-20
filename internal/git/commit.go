@@ -66,7 +66,8 @@ var (
 // as body); commit.Body supplies the body and footers.
 func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 	subject, rest, _ := strings.Cut(commit.Message, "\n")
-	body := strings.TrimSpace(strings.TrimSpace(rest) + "\n" + strings.TrimSpace(commit.Body))
+	// Bodies made with --cleanup=verbatim or through an API can carry CRLF; split on LF only.
+	body := strings.ReplaceAll(strings.TrimSpace(strings.TrimSpace(rest)+"\n"+strings.TrimSpace(commit.Body)), "\r\n", "\n")
 
 	matches := conventionalCommitRegex.FindStringSubmatch(subject)
 	if matches == nil {
@@ -163,13 +164,10 @@ func isFooterParagraph(p string) bool {
 	return trailer
 }
 
-// DetermineBumpType determines the version bump type based on conventional commits
-// and the configured bump mapping.
-func DetermineBumpType(commits []ConventionalCommit, major, minor, patch []string) string {
-	hasMajor := false
-	hasMinor := false
-	hasPatch := false
-
+// DetermineBumpType determines the version bump type from conventional commits and the
+// configured major and minor types. A breaking commit or a major type bumps major, a minor type
+// bumps minor, and anything else (patch types, unmatched types, no commits) bumps patch.
+func DetermineBumpType(commits []ConventionalCommit, major, minor []string) string {
 	majorSet := make(map[string]bool, len(major))
 	for _, t := range major {
 		majorSet[strings.ToLower(t)] = true
@@ -178,36 +176,19 @@ func DetermineBumpType(commits []ConventionalCommit, major, minor, patch []strin
 	for _, t := range minor {
 		minorSet[strings.ToLower(t)] = true
 	}
-	patchSet := make(map[string]bool, len(patch))
-	for _, t := range patch {
-		patchSet[strings.ToLower(t)] = true
-	}
 
+	hasMinor := false
 	for _, commit := range commits {
 		commitType := strings.ToLower(commit.Type)
-		if commit.Breaking {
-			hasMajor = true
-			continue
-		}
-
-		if majorSet[commitType] {
-			hasMajor = true
-		} else if minorSet[commitType] {
+		switch {
+		case commit.Breaking || majorSet[commitType]:
+			return version.BumpMajor
+		case minorSet[commitType]:
 			hasMinor = true
-		} else if patchSet[commitType] {
-			hasPatch = true
 		}
-	}
-
-	if hasMajor {
-		return version.BumpMajor
 	}
 	if hasMinor {
 		return version.BumpMinor
 	}
-	if hasPatch {
-		return version.BumpPatch
-	}
-
 	return version.BumpPatch
 }

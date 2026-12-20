@@ -255,7 +255,6 @@ func TestDetermineBumpType(t *testing.T) {
 		commits  []ConventionalCommit
 		major    []string
 		minor    []string
-		patch    []string
 		expected string
 	}{
 		{
@@ -266,7 +265,6 @@ func TestDetermineBumpType(t *testing.T) {
 			},
 			major:    []string{},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpMajor,
 		},
 		{
@@ -277,7 +275,6 @@ func TestDetermineBumpType(t *testing.T) {
 			},
 			major:    []string{"breaking"},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpMajor,
 		},
 		{
@@ -288,7 +285,6 @@ func TestDetermineBumpType(t *testing.T) {
 			},
 			major:    []string{},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpMinor,
 		},
 		{
@@ -299,7 +295,6 @@ func TestDetermineBumpType(t *testing.T) {
 			},
 			major:    []string{},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpPatch,
 		},
 		{
@@ -310,7 +305,6 @@ func TestDetermineBumpType(t *testing.T) {
 			},
 			major:    []string{},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpPatch,
 		},
 		{
@@ -318,14 +312,13 @@ func TestDetermineBumpType(t *testing.T) {
 			commits:  []ConventionalCommit{},
 			major:    []string{},
 			minor:    []string{"feat"},
-			patch:    []string{"fix", "perf"},
 			expected: version.BumpPatch,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := DetermineBumpType(tt.commits, tt.major, tt.minor, tt.patch)
+			result := DetermineBumpType(tt.commits, tt.major, tt.minor)
 			assert.Equal(t, tt.expected, result)
 		})
 	}

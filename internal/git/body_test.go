@@ -58,7 +58,7 @@ func TestBreakingChangeFooterBumpsMajor(t *testing.T) {
 
 	parsed := ParseConventionalCommit(commits[0])
 	assert.True(t, parsed.Breaking)
-	assert.Equal(t, version.BumpMajor, DetermineBumpType([]ConventionalCommit{*parsed}, []string{}, []string{"feat"}, []string{"fix"}))
+	assert.Equal(t, version.BumpMajor, DetermineBumpType([]ConventionalCommit{*parsed}, []string{}, []string{"feat"}))
 }
 
 func TestCommit_LeavesOtherStagedFilesAlone(t *testing.T) {
