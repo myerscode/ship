@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/myerscode/ship/internal/changelog"
 	"github.com/myerscode/ship/internal/services"
@@ -100,6 +101,9 @@ func runChangelogShow(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if !strings.HasSuffix(output, "\n") {
+		output += "\n" // JSON output has no trailing newline; markdown already ends with one
+	}
 	fmt.Print(output)
 	return nil
 }

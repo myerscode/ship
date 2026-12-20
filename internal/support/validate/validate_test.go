@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/purpleclay/gitz/gittest"
@@ -68,6 +69,7 @@ func TestDiffRange(t *testing.T) {
 		{"empty to", "1.0.0..", "", "", true},
 		{"empty string", "", "", "", true},
 		{"triple dots is invalid", "1.0.0...2.0.0", "", "", true},
+		{"second separator is invalid", "1.0.0..2.0.0..3.0.0", "", "", true},
 	}
 
 	for _, tt := range tests {
@@ -107,6 +109,15 @@ func TestOutputPath(t *testing.T) {
 			_, _, err := OutputPath(dir, out)
 			assert.Error(t, err, out)
 		}
+	})
+
+	t.Run("the error names the absolute directory, quoted", func(t *testing.T) {
+		t.Chdir(dir)
+		_, _, err := OutputPath(".", "../x.md")
+		require.Error(t, err)
+		cwd, werr := os.Getwd()
+		require.NoError(t, werr)
+		assert.Contains(t, err.Error(), strconv.Quote(cwd))
 	})
 }
 
