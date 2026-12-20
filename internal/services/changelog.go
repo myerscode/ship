@@ -273,6 +273,10 @@ func (cs *ChangelogService) Reformat(path string, tmpl *template.Template) (stri
 		return "", fmt.Errorf("failed to render changelog: %w", err)
 	}
 
+	if parsed.Trailer != "" {
+		result = strings.TrimRight(result, "\n") + "\n\n" + parsed.Trailer + "\n"
+	}
+
 	if err := changelog.VerifyNoLoss(parsed, string(content), result); err != nil {
 		return "", err
 	}
@@ -425,6 +429,9 @@ func insertionOffset(parsed *changelog.Changelog, content string, v *version.Ver
 	}
 	if parsed.FooterOffset >= 0 {
 		return parsed.FooterOffset
+	}
+	if parsed.TrailerOffset >= 0 {
+		return parsed.TrailerOffset
 	}
 	return len(content)
 }

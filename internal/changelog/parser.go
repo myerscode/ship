@@ -20,6 +20,12 @@ type Changelog struct {
 	BOM     bool             // the file started with a UTF-8 byte order mark
 	EOL     string           // dominant line ending of the file ("\n" or "\r\n")
 
+	// Trailer is the closing HTML comment block of the file (after the last entry and a
+	// blank line), kept verbatim; empty when there is none. TrailerOffset is its byte
+	// offset, or -1.
+	Trailer       string
+	TrailerOffset int
+
 	// FooterOffset is the byte offset of the first footer line, or -1 when there is none.
 	FooterOffset int
 }
@@ -233,10 +239,11 @@ func parse(content string, warn bool) (*Changelog, error) {
 	}
 
 	lines, bom, eol := scanLines(content)
-	cl := &Changelog{Entries: []ChangelogEntry{}, BOM: bom, EOL: eol, FooterOffset: -1}
+	cl := &Changelog{Entries: []ChangelogEntry{}, BOM: bom, EOL: eol, FooterOffset: -1, TrailerOffset: -1}
 
 	var (
 		headerLines []string
+		trailer     []string
 		footer      []string
 		entry       *ChangelogEntry
 		notes       []string
@@ -278,6 +285,13 @@ func parse(content string, warn bool) (*Changelog, error) {
 	}
 
 	for _, ln := range lines {
+		if ln.trailer {
+			if cl.TrailerOffset < 0 {
+				cl.TrailerOffset = ln.off
+			}
+			trailer = append(trailer, ln.text)
+			continue
+		}
 		if ln.underline {
 			continue
 		}
@@ -340,6 +354,7 @@ func parse(content string, warn bool) (*Changelog, error) {
 	if len(footer) > 0 {
 		cl.Footer = strings.Join(footer, "\n")
 	}
+	cl.Trailer = strings.TrimRight(strings.Join(trailer, "\n"), "\n \t")
 	return cl, nil
 }
 
