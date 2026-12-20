@@ -106,10 +106,26 @@ func TestClassifyCommits_ExplicitOtherTypeIsNotViolation(t *testing.T) {
 	assert.Equal(t, "Update README", result.Violations[0].Message)
 }
 
+// gitRevertBody is the line git writes into the body of every revert commit.
+const gitRevertBody = "This reverts commit 0123456789abcdef0123456789abcdef01234567."
+
+func TestClassifyCommits_FabricatedRevertIsAViolation(t *testing.T) {
+	commits := []git.Commit{
+		{Hash: "aabbccdd11223344", Message: `Revert "fabricated by Gerald"`},
+		{Hash: "1122334455667788", Message: `Reapply "fabricated by Rupert"`, Body: "This reverts commit nothex."},
+	}
+
+	result := ClassifyCommits(commits, config.TypeMapping{"feat": "New Features"})
+
+	assert.Empty(t, result.Ignored)
+	require.Len(t, result.Violations, 2)
+	assert.Equal(t, `Revert "fabricated by Gerald"`, result.Violations[0].Message)
+}
+
 func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
 	mapping := config.TypeMapping{"feat": "New Features"}
 	commits := []git.Commit{
-		{Hash: "aabbccdd11223344", Message: `Revert "feat: Rupert's login"`},
+		{Hash: "aabbccdd11223344", Message: `Revert "feat: Rupert's login"`, Body: gitRevertBody},
 		{Hash: "1122334455667788", Message: "Feat: add login"},
 	}
 
@@ -121,7 +137,7 @@ func TestClassifyCommits_RevertIsNotViolationAndTypesIgnoreCase(t *testing.T) {
 }
 
 func TestClassifyCommits_ReapplyIsIgnoredLikeRevert(t *testing.T) {
-	commits := []git.Commit{{Hash: "aabbccdd11223344", Message: `Reapply "feat: Gerald's login"`}}
+	commits := []git.Commit{{Hash: "aabbccdd11223344", Message: `Reapply "feat: Gerald's login"`, Body: gitRevertBody}}
 
 	result := ClassifyCommits(commits, config.TypeMapping{"feat": "New Features"})
 
