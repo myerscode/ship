@@ -10,6 +10,9 @@ import (
 
 var spaceRunRegex = regexp.MustCompile(`\s+`)
 
+// colonScopeNormRegex finds a "**scope:**" prefix, which a render writes as "**scope**:".
+var colonScopeNormRegex = regexp.MustCompile(`^(- )?\*\*([^*:]+):\*\*\s*`)
+
 // shortHashRegex matches a trailing bare 7 or 8 character hash, which a render without
 // repository-url writes for a hash that was a link in the input.
 var shortHashRegex = regexp.MustCompile(`\s*\([a-f0-9]{7,8}\)\s*$`)
@@ -27,6 +30,7 @@ func normalise(text string) string {
 	if bulletRegex.MatchString(text) {
 		text = "- " + text[2:]
 	}
+	text = colonScopeNormRegex.ReplaceAllString(text, "$1**$2**: ")
 	text = strings.TrimSpace(shortHashRegex.ReplaceAllString(hashLinkRegex.ReplaceAllString(text, ""), ""))
 	return spaceRunRegex.ReplaceAllString(text, " ")
 }

@@ -607,3 +607,19 @@ func TestParse_OnlyVersionLikeHeadingsAreEntries(t *testing.T) {
 	assert.Equal(t, "2020-01-01", cl.Entries[0].Date)
 	assert.Equal(t, "January 1, 2024", cl.Entries[2].Date)
 }
+
+func TestParse_ColonInsideBoldScope(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Features\n\n* **core:** add Rupert ([abcdef12](https://example.test/commit/abcdef1234567890abcdef1234567890abcdef12))\n* **api**: add Gerald\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	items := cl.Entries[0].Sections["Features"]
+	require.Len(t, items, 2)
+	assert.Equal(t, "core", items[0].Scope)
+	assert.Equal(t, "add Rupert", items[0].Description)
+	assert.Equal(t, "api", items[1].Scope)
+
+	out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries))
+	require.NoError(t, err)
+	assert.Contains(t, out, "- **core**: add Rupert (")
+	assert.NotContains(t, out, "**core:**")
+}
