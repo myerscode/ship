@@ -99,16 +99,12 @@ func collectOptions() ([]ConfigOption, map[string][]*pflag.Flag) {
 	return options, flags
 }
 
-// gitDerivedKeys are settings that fall back to the repository's git config.
-var gitDerivedKeys = map[string]string{
-	"git-commit-user-name":  "user.name",
-	"git-commit-user-email": "user.email",
-}
-
 func runEnv(cmd *cobra.Command, args []string) {
 	options, flags := collectOptions()
 
-	commit := config.ResolveCommitConfig(viper.GetString("directory"))
+	gitName, gitEmail := config.GitIdentity(viper.GetString("directory")) // read once, reused below
+	commit := config.ResolveCommitConfigWith(gitName, gitEmail)
+	gitValues := map[string]string{"git-commit-user-name": gitName, "git-commit-user-email": gitEmail}
 	resolved := map[string]string{
 		"git-commit-user-name":  commit.UserName,
 		"git-commit-user-email": commit.UserEmail,
@@ -125,8 +121,7 @@ func runEnv(cmd *cobra.Command, args []string) {
 			opt.CurrentValue = opt.DefaultValue
 		}
 		opt.Source = determineSource(opt.Key, config.EnvVarName(opt.Key), flags[opt.Key])
-		if gitKey, ok := gitDerivedKeys[opt.Key]; ok && opt.Source == "default" &&
-			config.GitConfigOrDefault(viper.GetString("directory"), gitKey, "") != "" {
+		if gitValues[opt.Key] != "" && opt.Source == "default" {
 			opt.Source = "git"
 		}
 	}
