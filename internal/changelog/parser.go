@@ -23,11 +23,19 @@ type Changelog struct {
 }
 
 var (
-	// headingRegex matches an entry heading in any supported style:
-	//   ## [1.2.3] - 2025-01-02          ## [1.2.3](compare-url) (2025-01-02)
-	//   ## [1.2.3] -- 2025-01-02         ## 1.2.3 - 2025-01-02
-	// Captures: bracketed version, optional link, unbracketed version, the remainder.
-	headingRegex = regexp.MustCompile(`^##[ \t]+(?:\[([^\]]+)\](?:\(([^)\s]*)\))?|(v?\d+(?:\.\d+)+[^\s\[]*|Unreleased))(.*)$`)
+	// atxHeadingRegex matches an ATX heading of level 1 to 3; the entry text follows.
+	atxHeadingRegex = regexp.MustCompile(`^(#{1,3})[ \t]+(.*)$`)
+
+	// setextUnderlineRegex matches the line under a Setext heading: "====" is level 1, "----" level 2.
+	setextUnderlineRegex = regexp.MustCompile(`^(?:={3,}|-{3,})[ \t]*$`)
+
+	// headingRegex matches the text of an entry heading in any supported style:
+	//   [1.2.3] - 2025-01-02          [1.2.3](compare-url) (2025-01-02)
+	//   [1.2.3][] - 2025-01-02        [1.2.3][ref]
+	//   1.2.3 - 2025-01-02            [1.2.3] -- 2025-01-02
+	// Captures: bracketed version, optional link, optional reference suffix,
+	// unbracketed version, the remainder.
+	headingRegex = regexp.MustCompile(`^(?:\[([^\]]+)\](?:\(([^)\s]*)\)|(\[[^\]]*\]))?|(v?\d+(?:\.\d+)+[^\s\[]*|Unreleased))(.*)$`)
 
 	// headingSuffixRegex splits trailing bracketed metadata such as "[YANKED]" off the date text.
 	headingSuffixRegex = regexp.MustCompile(`^(.*?)\s*((?:\[[^\]]*\]\s*)+)$`)
@@ -53,23 +61,42 @@ var (
 
 // heading is the result of recognising an entry heading line.
 type heading struct {
+	level   int    // 1 to 3: the number of "#" (Setext "===" is 1, "---" is 2)
 	version string // raw version text without brackets
 	link    string
+	ref     string // reference-style suffix such as "[]" or "[v1]"
 	date    string
 	suffix  string
 }
 
 // parseHeading recognises an entry heading line. It returns nil for any other line.
 func parseHeading(line string) *heading {
-	m := headingRegex.FindStringSubmatch(line)
+	m := atxHeadingRegex.FindStringSubmatch(line)
 	if m == nil {
 		return nil
 	}
-	h := &heading{version: m[1], link: m[2]}
-	if m[3] != "" {
-		h.version = m[3]
+	return parseHeadingText(m[2], len(m[1]))
+}
+
+// parseHeadingText recognises the text of a heading of the given level.
+// Only a level 2 heading may carry a non-semver label (e.g. "v0.9"); at levels
+// 1 and 3 (other tools' majors and patches) the text must be a semantic
+// version or Unreleased, so ordinary "### Section" headings stay sections.
+func parseHeadingText(text string, level int) *heading {
+	m := headingRegex.FindStringSubmatch(text)
+	if m == nil {
+		return nil
 	}
-	rest := m[4]
+	h := &heading{level: level, version: m[1], link: m[2], ref: m[3]}
+	if m[4] != "" {
+		h.version = m[4]
+	}
+	if level != 2 && !strings.EqualFold(h.version, "Unreleased") {
+		if _, err := version.Parse(h.version); err != nil {
+			return nil
+		}
+	}
+	rest := m[5]
 	if h.link != "" && !strings.ContainsAny(h.link, "/:#") {
 		// "(2025-01-02)" directly after the version is a date, not a link target.
 		rest = "(" + h.link + ")" + rest
@@ -161,6 +188,9 @@ func parse(content string, warn bool) (*Changelog, error) {
 	}
 
 	for _, ln := range lines {
+		if ln.underline {
+			continue
+		}
 		if ln.heading != nil {
 			flushEntry()
 			entry = newEntry(ln, warn)
@@ -230,6 +260,8 @@ func newEntry(ln line, warn bool) *ChangelogEntry {
 	e := &ChangelogEntry{
 		Date:     h.date,
 		Link:     h.link,
+		Ref:      h.ref,
+		Level:    h.level,
 		Suffix:   h.suffix,
 		Offset:   ln.off,
 		Sections: make(map[string][]git.ConventionalCommit),

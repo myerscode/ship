@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -101,4 +102,67 @@ func TestParse_FencedHeadingIsNotAnEntry(t *testing.T) {
 	assert.Contains(t, body, "## [9.9.9] - 2099-01-01")
 	assert.Contains(t, body, "- not a real entry")
 	assert.Contains(t, body, "A paragraph after the fence.")
+}
+
+func TestParse_OtherToolsHeadingStyles(t *testing.T) {
+	cl, err := Parse(loadFixture(t, "standard-version.md"))
+	require.NoError(t, err)
+	var got []string
+	for _, e := range cl.Entries {
+		got = append(got, fmt.Sprintf("%s@%d", e.DisplayVersion(), e.Level))
+	}
+	assert.Equal(t, []string{"2.0.0@2", "1.1.1@3", "1.1.0@2", "1.0.1@3"}, got)
+	assert.Equal(t, "2024-02-01", cl.Entries[1].Date)
+	assert.Contains(t, cl.Entries[1].Link, "compare/v1.1.0...v1.1.1")
+	assert.Contains(t, cl.Entries[0].Sections, "Features")
+
+	cl, err = Parse(loadFixture(t, "conventional-changelog.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 2)
+	assert.Equal(t, 1, cl.Entries[0].Level)
+	assert.Equal(t, "3.0.0", cl.Entries[0].DisplayVersion())
+	assert.Equal(t, "2024-05-01", cl.Entries[0].Date)
+
+	cl, err = Parse(loadFixture(t, "reference-style.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 3)
+	assert.Equal(t, "[]", cl.Entries[1].Ref)
+	assert.Equal(t, "2024-03-01", cl.Entries[1].Date)
+	assert.Equal(t, "[v1]", cl.Entries[2].Ref)
+
+	cl, err = Parse(loadFixture(t, "setext.md"))
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 2)
+	assert.Equal(t, 2, cl.Entries[0].Level)
+	assert.Equal(t, "2024-02-01", cl.Entries[0].Date)
+	assert.Equal(t, 1, cl.Entries[1].Level)
+	assert.Contains(t, cl.Entries[1].Sections, "Fixed")
+}
+
+func TestRender_KeepsHeadingLevelAndReference(t *testing.T) {
+	for _, name := range []string{"standard-version.md", "conventional-changelog.md", "reference-style.md", "setext.md"} {
+		t.Run(name, func(t *testing.T) {
+			in := loadFixture(t, name)
+			cl, err := Parse(in)
+			require.NoError(t, err)
+			out, err := Render(DefaultTemplate(), NewChangelogData(cl.Header, cl.Entries).WithFooter(cl.Footer))
+			require.NoError(t, err)
+			require.NoError(t, VerifyNoLoss(cl, in, out))
+			again, err := Parse(out)
+			require.NoError(t, err)
+			require.Len(t, again.Entries, len(cl.Entries))
+			for i := range cl.Entries {
+				assert.Equal(t, cl.Entries[i].Level, again.Entries[i].Level)
+				assert.Equal(t, cl.Entries[i].Ref, again.Entries[i].Ref)
+				assert.Equal(t, cl.Entries[i].Link, again.Entries[i].Link)
+			}
+		})
+	}
+}
+
+func TestParse_SectionHeadingsAtDeeperLevelsStaySections(t *testing.T) {
+	cl, err := Parse("## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n### Notes for Gerald\n\n- other\n")
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 1)
+	assert.Contains(t, cl.Entries[0].Sections, "Notes for Gerald")
 }

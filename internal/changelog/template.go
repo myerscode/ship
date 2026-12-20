@@ -114,7 +114,9 @@ type ChangelogData struct {
 type TemplateEntry struct {
 	Version  string // "1.2.3"
 	Date     string // formatted date
+	Hashes   string // heading marker: "##" unless the entry was parsed at another level
 	Link     string // link target of the heading, when the entry had one
+	Ref      string // reference-style suffix of the heading ("[]" or "[v1]"), when the entry had one
 	Suffix   string // trailing heading metadata such as "[YANKED]"
 	Notes    string // verbatim text between the heading and the first section
 	Sections []TemplateSection
@@ -165,12 +167,22 @@ func (d ChangelogData) WithFooter(footer string) ChangelogData {
 	return d
 }
 
+// headingLevel is the heading level to render: a parsed level of 1 to 3, else 2.
+func headingLevel(l int) int {
+	if l < 1 || l > 3 {
+		return 2
+	}
+	return l
+}
+
 // convertEntry converts a single ChangelogEntry to a TemplateEntry with ordered sections.
 func convertEntry(entry ChangelogEntry) TemplateEntry {
 	te := TemplateEntry{
 		Version: entry.DisplayVersion(),
+		Hashes:  strings.Repeat("#", headingLevel(entry.Level)),
 		Date:    entry.Date,
 		Link:    entry.Link,
+		Ref:     entry.Ref,
 		Suffix:  entry.Suffix,
 		Notes:   closeFences(entry.Notes),
 	}
