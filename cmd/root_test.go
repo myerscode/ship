@@ -21,7 +21,7 @@ func runRoot(t *testing.T, args ...string) (string, error) {
 		rootCmd.SetErr(nil)
 		rootCmd.SetArgs(nil)
 		for _, c := range append(rootCmd.Commands(), rootCmd) {
-			c.SilenceUsage = c == checkCmd
+			c.SilenceUsage = false
 			reset := func(f *pflag.Flag) { _ = f.Value.Set(f.DefValue); f.Changed = false }
 			c.Flags().VisitAll(reset)
 			c.PersistentFlags().VisitAll(reset)
