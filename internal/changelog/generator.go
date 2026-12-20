@@ -18,6 +18,8 @@ type ChangelogEntry struct {
 	Label    string // raw heading text for non-semver, non-Unreleased headings (e.g. "v0.9")
 	Date     string
 	Link     string // link target from a "## [1.0.0](url)" heading
+	Ref      string // reference-style suffix from a "## [1.0.0][]" heading
+	Level    int    // heading level (number of "#") of a parsed entry; 0 renders as 2
 	Suffix   string // trailing heading metadata such as "[YANKED]"
 	Notes    string // verbatim lines between the heading and the first section
 	Offset   int    // byte offset of the heading in the parsed file (parsed entries only)
