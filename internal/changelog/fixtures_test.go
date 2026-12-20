@@ -165,3 +165,26 @@ func TestParse_SectionHeadingsAtDeeperLevelsStaySections(t *testing.T) {
 	require.Equal(t, []string{"1.0.0"}, versionsOf(cl.Entries))
 	assert.Contains(t, cl.Entries[0].Sections, "Notes for Gerald")
 }
+
+func TestParse_TrailingCommentBlock(t *testing.T) {
+	entry := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"
+	for name, tc := range map[string]struct{ in, trailer string }{
+		"single line":    {entry + "\n<!-- generated -->\n", "<!-- generated -->"},
+		"multi line":     {entry + "\n<!-- Gerald\nwas here -->\n", "<!-- Gerald\nwas here -->"},
+		"two blocks":     {entry + "\n<!-- a -->\n\n<!-- b -->\n", "<!-- a -->\n\n<!-- b -->"},
+		"after footer":   {entry + "\n[1.0.0]: https://example.com/1\n\n<!-- end -->\n", "<!-- end -->"},
+		"glued to item":  {entry + "<!-- generated -->\n", ""},
+		"with text":      {entry + "\n<!-- a --> Arthur\n", ""},
+		"not at the end": {entry + "\n<!-- a -->\n\n- more\n", ""},
+		"unclosed":       {entry + "\n<!-- a\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cl, err := Parse(tc.in)
+			require.NoError(t, err)
+			assert.Equal(t, tc.trailer, cl.Trailer)
+			if tc.trailer != "" {
+				assert.NotContains(t, cl.Entries[0].Sections["Added"][0].Body, "<!--")
+			}
+		})
+	}
+}
