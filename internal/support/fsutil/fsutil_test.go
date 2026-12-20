@@ -85,5 +85,10 @@ func TestWriteFile_KeepsExistingModeAndLeavesNoTempFiles(t *testing.T) {
 	}
 	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
-	assert.Len(t, entries, 1)
+	for _, e := range entries {
+		assert.Equal(t, "Gerald.md", e.Name(), "no temp file is left behind")
+	}
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "y", string(content))
 }
