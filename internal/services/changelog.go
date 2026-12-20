@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -13,6 +14,9 @@ import (
 	"github.com/myerscode/ship/internal/support/logger"
 	"github.com/myerscode/ship/internal/version"
 )
+
+// ErrAlreadyExists is returned (wrapped) when a version to add is already in the changelog.
+var ErrAlreadyExists = errors.New("already exists in changelog")
 
 // ChangelogService provides changelog operations
 type ChangelogService struct {
@@ -88,12 +92,7 @@ func (cs *ChangelogService) GeneratePreview(op *ChangelogOperation, upcomingVers
 		return "", fmt.Errorf("failed to generate entry for preview: %w", err)
 	}
 
-	content, err := cs.previewUpdatedChangelog(op.OutputPath, entries, tmpl)
-	if err != nil {
-		return "", fmt.Errorf("failed to generate preview: %w", err)
-	}
-
-	return content, nil
+	return cs.previewUpdatedChangelog(op.OutputPath, entries, tmpl)
 }
 
 // ExecuteOperation executes the changelog operation.
@@ -301,7 +300,7 @@ func insertEntriesIntoChangelog(existingContent string, newEntries []changelog.C
 	for _, newEntry := range newEntries {
 		for _, entry := range parsed.Entries {
 			if entry.Version != nil && newEntry.Version != nil && entry.Version.String() == newEntry.Version.String() {
-				return "", fmt.Errorf("version %s already exists in changelog", newEntry.Version.String())
+				return "", fmt.Errorf("version %s %w", newEntry.Version.String(), ErrAlreadyExists)
 			}
 		}
 	}

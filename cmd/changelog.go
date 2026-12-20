@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -22,8 +23,8 @@ var changelogCmd = &cobra.Command{
 	Short: "Generate or update CHANGELOG.md based on conventional commits",
 	Long: `Generate or update a changelog following Keep a Changelog format.
 
-Creates a new changelog if none exists, or adds an entry for the latest tag
-to an existing one. Use --regenerate to rebuild from scratch, --reformat to
+Creates a new changelog if none exists, or adds an entry for every tag
+the existing one does not have yet. Use --regenerate to rebuild from scratch, --reformat to
 re-render through a template, or --validate to check structural correctness.
 
 Commit type mapping is configurable via changelog-types in .ship.yaml.`,
@@ -172,6 +173,10 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 
 	if cfg.DryRun {
 		content, err := changelogService.GeneratePreview(operation, nil, tmpl)
+		if errors.Is(err, services.ErrAlreadyExists) {
+			logger.Info("nothing to add: the changelog already has the latest version", "reason", err.Error())
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("failed to generate preview: %w", err)
 		}
@@ -182,11 +187,18 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	if operation.Type == "update" {
+		if _, err := changelogService.GeneratePreview(operation, nil, tmpl); errors.Is(err, services.ErrAlreadyExists) {
+			logger.Info("nothing to add: the changelog already has the latest version", "reason", err.Error())
+			return nil
+		}
+	}
+
 	var changelogDetails []string
 	changelogDetails = append(changelogDetails, fmt.Sprintf("%s %s", operation.Type, outputPath))
 	switch operation.Type {
 	case "update":
-		changelogDetails = append(changelogDetails, "Add entry for latest version")
+		changelogDetails = append(changelogDetails, "Add entries for tags not yet in the file")
 	default:
 		changelogDetails = append(changelogDetails, fmt.Sprintf("Include %d version entries", operation.VersionCount))
 	}
