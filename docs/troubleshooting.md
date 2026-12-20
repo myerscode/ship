@@ -13,6 +13,8 @@ ship --debug bump --dry-run
 
 ## Common Issues
 
+Ship needs git 2.15 or newer.
+
 ### Non-conventional commits
 
 Commits that are not conventional commits (or have an unmapped type such as `docs:`) are not an error. They produce a patch bump. Run `ship check` to list them.
@@ -33,7 +35,7 @@ Error: repository validation failed: repository has uncommitted changes
 
 `release` reports the same cause as `release failed: repository has uncommitted changes` (`failed to preview release: ...` with `--dry-run`).
 
-Modified, staged and untracked files all count. Commit or ignore them, or stash them including untracked files. `--dry-run` fails the same way.
+Modified, staged and untracked files all count, whatever `status.showUntrackedFiles` is set to. Commit or ignore them, or stash them including untracked files. `--dry-run` fails the same way.
 
 ```bash
 git stash -u
@@ -73,13 +75,41 @@ When a git command fails, the error includes git's own stderr output, so the cau
 
 ### Tag already exists
 
-Delete the existing tag and retry:
+Ship refuses to create a tag when `vX.Y.Z` or `X.Y.Z` already exists, on any branch, before it changes anything. Find out what the tag is before touching it, because it may be a release published from another branch:
+
+```bash
+git tag --contains v1.1.0          # commits/tags that include it
+git branch -a --contains v1.1.0    # branches that contain it
+git log -1 v1.1.0
+```
+
+If the tag is a release from another branch, do not delete it: merge or rebase that branch so its history is reachable from `HEAD`, or release a different version with `--force-bump --bump-version`. Delete a tag only when you are sure it was created by mistake and was never published or used:
 
 ```bash
 git tag -d v1.1.0
-git push origin :refs/tags/v1.1.0
-ship bump
+git push origin :refs/tags/v1.1.0   # only if it was pushed and nobody depends on it
 ```
+
+### Failure part way through a release
+
+If committing the changelog fails, Ship restores the file to its previous content. If a later step fails (tag or push), the error says what was done and which git command finishes the release; nothing is rolled back.
+
+### Detached HEAD warning
+
+Ship warns when `HEAD` is detached (common in CI checkouts of a tag or a commit). The release commit and tag would not belong to a branch. Check out the branch first, for example `git switch main`.
+
+### Tags in CI without a git identity
+
+Tags are created with `git-commit-user-name` and `git-commit-user-email`, so set them and CI works without any `git config user.*`:
+
+```bash
+export SHIP_GIT_COMMIT_USER_NAME="Release Bot"
+export SHIP_GIT_COMMIT_USER_EMAIL="releases@example.com"
+```
+
+### `column.ui`, `log.showSignature` and other git settings
+
+No action is needed. Ship lists tags and parses the log in a way that ignores `column.ui`, `log.showSignature` and output encoding settings.
 
 ### Push failed
 
