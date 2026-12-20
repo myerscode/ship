@@ -52,6 +52,9 @@ var (
 	// A footer token per the Conventional Commits spec, e.g. "Refs: #1", "Closes #2", "BREAKING CHANGE: x".
 	footerLineRegex = regexp.MustCompile(`^(?:BREAKING[ -]CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #)`)
 
+	// A paragraph made only of dashes, as GitHub writes between squashed commits and trailers.
+	separatorRegex = regexp.MustCompile(`^-{3,}$`)
+
 	// A footer line that starts with the breaking change token.
 	breakingLineRegex = regexp.MustCompile(`^BREAKING[ -]CHANGE: `)
 )
@@ -87,17 +90,27 @@ func ParseConventionalCommit(commit Commit) *ConventionalCommit {
 		Date:        commit.Date,
 	}
 
-	// The last paragraph is the footer block when it starts with a footer token; a breaking
-	// change token only counts there, not in prose.
+	// The trailing run of footer paragraphs is the footer block (trailers such as Co-authored-by
+	// may follow BREAKING CHANGE); a breaking change token only counts there, not in prose.
 	paragraphs := strings.Split(body, "\n\n")
-	last := paragraphs[len(paragraphs)-1]
-	if body != "" && footerLineRegex.MatchString(last) {
-		cc.Footer = strings.TrimSpace(last)
+	var footer []string
+scan:
+	for len(paragraphs) > 0 && body != "" {
+		last := paragraphs[len(paragraphs)-1]
+		switch {
+		case footerLineRegex.MatchString(last):
+			footer = append([]string{strings.TrimSpace(last)}, footer...)
+		case len(footer) > 0 && separatorRegex.MatchString(strings.TrimSpace(last)):
+			// GitHub squash bodies put "---------" before the trailers.
+		default:
+			break scan
+		}
 		paragraphs = paragraphs[:len(paragraphs)-1]
-		for _, line := range strings.Split(cc.Footer, "\n") {
-			if breakingLineRegex.MatchString(line) {
-				cc.Breaking = true
-			}
+	}
+	cc.Footer = strings.Join(footer, "\n\n")
+	for _, line := range strings.Split(cc.Footer, "\n") {
+		if breakingLineRegex.MatchString(line) {
+			cc.Breaking = true
 		}
 	}
 	cc.Body = strings.TrimSpace(strings.Join(paragraphs, "\n\n"))
