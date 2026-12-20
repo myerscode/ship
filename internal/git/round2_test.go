@@ -346,3 +346,13 @@ func TestParseConventionalCommit_BreakingBeforeTrailers(t *testing.T) {
 	prose := Commit{Message: "fix: tiny", Body: "BREAKING CHANGE: in prose\n\nSome closing words.\n\nCo-authored-by: Arthur <a@example.com>"}
 	assert.False(t, ParseConventionalCommit(prose).Breaking)
 }
+
+func TestIsClean_SeesUntrackedWhenConfiguredToHideThem(t *testing.T) {
+	userGitConfig(t, "[status]\n\tshowUntrackedFiles = no\n")
+	dir := newRepo(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "new.txt"), []byte("x"), 0o644))
+
+	clean, err := NewService(Config{Path: dir}).IsClean()
+	require.NoError(t, err)
+	assert.False(t, clean)
+}
