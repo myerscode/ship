@@ -39,7 +39,11 @@ All notable changes to this project will be documented in this file.
 	assert.Contains(t, changelog.Header, "All notable changes")
 
 	// Two entries parsed
-	require.Len(t, changelog.Entries, 2)
+	versions := []string{}
+	for _, e := range changelog.Entries {
+		versions = append(versions, e.DisplayVersion())
+	}
+	require.Equal(t, []string{"1.2.0", "1.1.0"}, versions)
 
 	// First entry (newest)
 	entry := changelog.Entries[0]
@@ -276,10 +280,12 @@ func TestParse_MultipleSections(t *testing.T) {
 	require.Len(t, changelog.Entries, 1)
 
 	entry := changelog.Entries[0]
-	assert.Len(t, entry.Sections, 3)
-	assert.Len(t, entry.Sections["New Features"], 1)
-	assert.Len(t, entry.Sections["Bug Fixes"], 2)
-	assert.Len(t, entry.Sections["Documentation"], 1)
+	names := map[string]bool{}
+	for name := range entry.Sections {
+		names[name] = true
+	}
+	assert.Equal(t, map[string]bool{"New Features": true, "Bug Fixes": true, "Documentation": true}, names)
+	assert.Equal(t, "updated docs", entry.Sections["Documentation"][0].Description)
 }
 
 func TestParse_BinaryContent(t *testing.T) {

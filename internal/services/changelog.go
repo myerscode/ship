@@ -217,8 +217,8 @@ func (cs *ChangelogService) HasVersionedEntry(path string) (bool, error) {
 	return false, nil
 }
 
-// entriesWithUpcoming prepends an entry for upcomingVersion (commits since the
-// latest tag) to entries when it is non-nil and not already present.
+// entriesWithUpcoming adds an entry for upcomingVersion (commits since the
+// latest tag) at the front of entries when it is non-nil and not already present.
 func (cs *ChangelogService) entriesWithUpcoming(entries []changelog.ChangelogEntry, upcomingVersion *version.Version) ([]changelog.ChangelogEntry, error) {
 	if upcomingVersion == nil {
 		return entries, nil
