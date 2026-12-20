@@ -41,7 +41,7 @@ func init() {
 	changelogCmd.Flags().Bool("regenerate", false, "regenerate the entire changelog from all tags")
 	changelogCmd.Flags().Bool("reformat", false, "reformat existing changelog through the active template")
 	changelogCmd.Flags().Bool("validate", false, "validate structural correctness of the changelog")
-	changelogCmd.PersistentFlags().StringP("output", "o", "CHANGELOG.md", "output file for the changelog")
+	changelogCmd.PersistentFlags().StringP("output", "o", config.DefaultChangelogFile, "output file for the changelog")
 	changelogCmd.Flags().Bool("commit", false, "automatically commit the changelog file to git")
 	changelogCmd.PersistentFlags().String("template", "", "path to custom Go template file for changelog rendering")
 }

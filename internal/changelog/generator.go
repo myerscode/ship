@@ -46,7 +46,7 @@ func (e ChangelogEntry) DisplayVersion() string {
 }
 
 // defaultDateLayout is the entry date layout when changelog-date-format is unset.
-const defaultDateLayout = "January 2, 2006"
+const defaultDateLayout = config.DefaultDateFormat
 
 // dateLayout returns the configured changelog-date-format, or the default.
 func dateLayout() string {

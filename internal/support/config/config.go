@@ -20,6 +20,13 @@ type DefaultCommitConfig struct {
 // DefaultCommitMessage is the commit message used for changelog commits.
 const DefaultCommitMessage = "docs: update CHANGELOG.md"
 
+const (
+	// DefaultChangelogFile is the changelog file written when no output is configured.
+	DefaultChangelogFile = "CHANGELOG.md"
+	// DefaultDateFormat is the Go layout of changelog entry dates when none is configured.
+	DefaultDateFormat = "January 2, 2006"
+)
+
 // GetDefaultCommitConfig returns the default git commit configuration.
 // It reads user.name and user.email from the git config of the repository at
 // dir, falling back to generic defaults only if git config values are not set.
@@ -119,9 +126,6 @@ type ChangelogConfig struct {
 	Output           string
 	Commit           bool
 	Template         string
-	DateFormat       string
-	Header           string
-	RepositoryURL    string
 	GitUserName      string
 	GitUserEmail     string
 	GitCommitMessage string
@@ -159,9 +163,6 @@ func GetChangelogConfig() ChangelogConfig {
 		Output:           viper.GetString("output"),
 		Commit:           viper.GetBool("commit"),
 		Template:         viper.GetString("changelog-template"),
-		DateFormat:       viper.GetString("changelog-date-format"),
-		Header:           viper.GetString("changelog-header"),
-		RepositoryURL:    viper.GetString("repository-url"),
 		GitUserName:      commit.UserName,
 		GitUserEmail:     commit.UserEmail,
 		GitCommitMessage: commit.Message,

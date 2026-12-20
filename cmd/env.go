@@ -9,6 +9,7 @@ import (
 
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/format"
+	shipversion "github.com/myerscode/ship/internal/version"
 
 	"github.com/charmbracelet/bubbles/table"
 	"github.com/charmbracelet/lipgloss"
@@ -44,7 +45,7 @@ var configOnlyDefaults = map[string]any{
 	"git-commit-user-name":  "",
 	"git-commit-user-email": "",
 	"git-commit-message":    config.DefaultCommitMessage,
-	"changelog-date-format": "January 2, 2006",
+	"changelog-date-format": config.DefaultDateFormat,
 	"changelog-header":      "",
 	"repository-url":        "",
 	"changelog-types":       map[string]string{},
@@ -55,7 +56,7 @@ var configOnlyDefaults = map[string]any{
 }
 
 // defaultOverrides are viper defaults that differ from the flag's own default.
-var defaultOverrides = map[string]any{"type": "patch"}
+var defaultOverrides = map[string]any{"type": shipversion.BumpPatch}
 
 // collectOptions lists every config key (see configKeys). flags maps each viper
 // key to the flags feeding it, including flags that are not config keys.
