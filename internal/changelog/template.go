@@ -144,7 +144,8 @@ func NewChangelogData(header string, entries []ChangelogEntry) ChangelogData {
 	if header == "" {
 		// Check for configured custom header, fall back to default
 		if configured := viper.GetString("changelog-header"); configured != "" {
-			header = configured
+			// End with exactly one blank line so the first heading never glues onto the header.
+			header = strings.TrimRight(configured, "\r\n") + "\n\n"
 		} else {
 			header = defaultHeader
 		}
