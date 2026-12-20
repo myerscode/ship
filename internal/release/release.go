@@ -127,6 +127,18 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		if err := gitSvc.ValidateClean(); err != nil {
 			return nil, err
 		}
+		// Render the changelog too, so template errors fail the dry run like the real run.
+		previewPath := opts.Changelog.Output
+		if !filepath.IsAbs(previewPath) {
+			previewPath = filepath.Join(opts.Directory, previewPath)
+		}
+		operation, err := changelogService.DetermineOperation(previewPath, opts.Changelog.Regenerate)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := changelogService.GeneratePreview(operation, newVersion, opts.Changelog.Template); err != nil {
+			return nil, err
+		}
 		return result, nil
 	}
 

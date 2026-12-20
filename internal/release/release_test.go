@@ -403,3 +403,22 @@ func TestRecoveryHints(t *testing.T) {
 	assert.Equal(t, "git -c user.signingkey=ABCD1234 commit --allow-empty -S -m v1.0.1_release", commitHint("v1.0.1_release", "ABCD1234"))
 	assert.NotContains(t, tagHint("v1.0.1", ""), "&&")
 }
+
+func TestExecuteRelease_DryRunFailsOnTemplateRenderError(t *testing.T) {
+	gittest.InitRepository(t)
+	gittest.Tag(t, "v1.0.0")
+	gittest.WriteFile(t, "Rupert.txt", "x", 0644)
+	gittest.StageFile(t, "Rupert.txt")
+	gittest.Commit(t, "feat: Rupert")
+
+	opts := defaultOpts(".")
+	opts.DryRun = true
+	opts.Bump.Force = false
+	opts.Changelog.Template = template.Must(template.New("bad").Parse("{{ index .Nope 3 }}"))
+
+	_, err := executeWithDefaults(opts)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Nope")
+	assert.NoFileExists(t, "CHANGELOG.md")
+}
