@@ -278,26 +278,26 @@ func parse(content string, warn bool) (*Changelog, error) {
 			continue
 		}
 		switch {
-		case !ln.fence && linkRefRegex.MatchString(text):
+		case !ln.fence && !ln.comment && linkRefRegex.MatchString(text):
 			if cl.FooterOffset < 0 {
 				cl.FooterOffset = ln.off
 			}
 			footer = append(footer, text)
 			pending = 0
-		case !ln.fence && isSectionLine(text):
+		case !ln.fence && !ln.comment && isSectionLine(text):
 			flushItem()
 			section, _ = sectionName(text)
 			if _, ok := entry.Sections[section]; !ok {
 				entry.Sections[section] = []git.ConventionalCommit{}
 			}
 			pending = 0
-		case !ln.fence && section != "" && bulletRegex.MatchString(text):
+		case !ln.fence && !ln.comment && section != "" && bulletRegex.MatchString(text):
 			flushItem()
 			c := parseListItem(text[2:])
 			item = &c
 			pending = 0
 		case item != nil:
-			body = addTo(body, stripIndent(text))
+			body = addTo(body, stripBodyIndent(ln))
 		default:
 			notes = addTo(notes, text)
 		}
@@ -334,6 +334,15 @@ func stripIndent(s string) string {
 		return s[1:]
 	}
 	return s
+}
+
+// stripBodyIndent removes the indent the renderer added to a body line. A line
+// of a fenced block loses only its fence's own indent, so tabs in code survive.
+func stripBodyIndent(ln line) string {
+	if ln.fence {
+		return strings.TrimPrefix(ln.text, ln.fenceStrip)
+	}
+	return stripIndent(ln.text)
 }
 
 // newEntry builds an empty entry from a heading line.

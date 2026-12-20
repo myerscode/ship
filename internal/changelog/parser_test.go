@@ -649,3 +649,35 @@ func TestParse_KeepsRawVersionText(t *testing.T) {
 	assert.Contains(t, out, "## [v1.2.0][] - 2024-01-01")
 	assert.NoError(t, VerifyNoLoss(cl, in, out))
 }
+
+func TestParse_TabsInsideFenceSurviveReformat(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n```make\nbuild:\n\tgo build\n```\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	assert.Contains(t, cl.Entries[0].Sections["Added"][0].Body, "\n\tgo build\n")
+	out := render(t, cl)
+	assert.Contains(t, out, "  \tgo build")
+	again, err := Parse(out)
+	require.NoError(t, err)
+	assert.Equal(t, cl.Entries[0].Sections["Added"][0].Body, again.Entries[0].Sections["Added"][0].Body)
+}
+
+func TestParse_HeadingInsideHTMLCommentIsNotAnEntry(t *testing.T) {
+	in := "# Changelog\n\n<!--\nTemplate:\n## [x.y.z] - date\n## [1.0.0] - example\n-->\n\n## [1.5.0] - 2024-01-01\n\n- Gerald\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	require.Len(t, cl.Entries, 1)
+	assert.Equal(t, "1.5.0", cl.Entries[0].DisplayVersion())
+	assert.Contains(t, cl.Header, "## [1.0.0] - example")
+}
+
+func TestParse_DeeplyIndentedFenceOutsideListIsNotAFence(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\nRupert's notes:\n\n    ```\n\n## [0.9.0] - 2023-01-01\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	var got []string
+	for _, e := range cl.Entries {
+		got = append(got, e.DisplayVersion())
+	}
+	assert.Equal(t, []string{"1.0.0", "0.9.0"}, got)
+}
