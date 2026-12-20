@@ -85,7 +85,9 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		hashStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 		reasonStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
 
-		fmt.Println()
+		if len(result.Violations) == 0 { // the violations block already ended with a blank line
+			fmt.Println()
+		}
 		for _, ig := range result.Ignored {
 			hash := hashStyle.Render(ig.Hash)
 			reason := reasonStyle.Render(fmt.Sprintf(" (%s: %s)", ig.Type, ig.Reason))

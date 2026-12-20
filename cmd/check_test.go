@@ -36,3 +36,18 @@ func TestRunCheck_IgnoredOnlyPasses(t *testing.T) {
 
 	assert.NoError(t, runCheck(checkCmd, nil))
 }
+
+func TestRunCheck_OneBlankLineBetweenViolationsAndIgnored(t *testing.T) {
+	resetState(t)
+	gittest.InitRepository(t)
+	commitFile(t, "a.txt", "feat: Rupert initial")
+	gittest.Tag(t, "v1.0.0")
+	commitFile(t, "b.txt", "not conventional")
+	commitFile(t, "c.txt", "wibble: Gerald unmapped type")
+
+	out := captureStdout(t, func() { _ = runCheck(checkCmd, nil) })
+
+	assert.Contains(t, out, "not conventional")
+	assert.Contains(t, out, "Gerald unmapped type")
+	assert.NotContains(t, out, "\n\n\n")
+}

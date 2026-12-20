@@ -72,6 +72,15 @@ func printHistoryPlain(w io.Writer, tags []git.TagInfo) {
 	_ = tw.Flush()
 }
 
+// tagColumnWidth sizes the Tag column from the longest tag, so v10.20.30-rc.10 is not cut.
+func tagColumnWidth(tags []git.TagInfo) int {
+	width := len("Tag")
+	for _, info := range tags {
+		width = max(width, lipgloss.Width(info.Tag))
+	}
+	return width
+}
+
 func runHistory(cmd *cobra.Command, args []string) error {
 	cfg := config.GetCommonConfig()
 
@@ -102,7 +111,7 @@ func runHistory(cmd *cobra.Command, args []string) error {
 	}
 
 	columns := []table.Column{
-		{Title: "Tag", Width: 12},
+		{Title: "Tag", Width: tagColumnWidth(tagInfos)},
 		{Title: "Author", Width: 18},
 		{Title: "Email", Width: 22},
 		{Title: "Date", Width: 30},
