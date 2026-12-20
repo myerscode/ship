@@ -172,7 +172,7 @@ func convertEntry(entry ChangelogEntry) TemplateEntry {
 		Date:    entry.Date,
 		Link:    entry.Link,
 		Suffix:  entry.Suffix,
-		Notes:   entry.Notes,
+		Notes:   closeFences(entry.Notes),
 	}
 
 	// Render known sections in sectionOrder first
@@ -226,7 +226,7 @@ func convertCommit(c git.ConventionalCommit) TemplateCommit {
 		ShortHash:   c.ShortHash(),
 		Author:      c.Author,
 		Breaking:    c.Breaking,
-		Body:        c.Body,
+		Body:        closeFences(c.Body),
 	}
 }
 

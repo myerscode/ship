@@ -37,14 +37,9 @@ func scanLines(content string) (lines []line, bom bool, eol string) {
 		}
 		text = strings.TrimSuffix(text, "\r")
 		ln := line{text: text, off: off}
-		if mark := fenceMarker(text); mark != "" && (fenceMark == "" || strings.HasPrefix(mark, fenceMark[:1]) && len(mark) >= len(fenceMark)) {
-			// A fence delimiter: opens a block, or closes the one that is open.
+		if delim, open := fenceStep(fenceMark, text); delim {
 			ln.fence = true
-			if fenceMark == "" {
-				fenceMark = mark
-			} else {
-				fenceMark = ""
-			}
+			fenceMark = open
 		} else if fenceMark != "" {
 			ln.fence = true
 		} else {
@@ -54,6 +49,36 @@ func scanLines(content string) (lines []line, bom bool, eol string) {
 		off = next
 	}
 	return lines, bom, eol
+}
+
+// fenceStep advances the fenced-code-block state over one line. open is the
+// marker of the fence currently open ("" outside one). It reports whether the
+// line is a fence delimiter and the marker open after the line.
+func fenceStep(open, text string) (delim bool, now string) {
+	mark := fenceMarker(text)
+	if mark == "" {
+		return false, open
+	}
+	if open == "" {
+		return true, mark
+	}
+	if mark[0] == open[0] && len(mark) >= len(open) {
+		return true, ""
+	}
+	return false, open
+}
+
+// closeFences appends a closing fence line to text when it ends inside an open
+// fenced code block, so what follows it in the file is not swallowed.
+func closeFences(text string) string {
+	open := ""
+	for _, l := range strings.Split(text, "\n") {
+		_, open = fenceStep(open, l)
+	}
+	if open == "" {
+		return text
+	}
+	return text + "\n" + open
 }
 
 // fenceMarker returns the leading run of backticks or tildes (3 or more) of a
