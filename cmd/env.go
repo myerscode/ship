@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/myerscode/ship/internal/support/config"
@@ -171,7 +172,7 @@ func runEnv(cmd *cobra.Command, args []string) {
 	rows := make([]table.Row, len(options))
 	for i, opt := range options {
 		currentStr := format.Value(opt.CurrentValue)
-		if invalidBool(opt.Key) || validateConfigTypesFor(opt.Key) {
+		if (slices.Contains(boolConfigKeys, opt.Key) && invalidBool(opt.Key)) || validateConfigTypesFor(opt.Key) {
 			currentStr += " (invalid)"
 		}
 		defaultStr := format.Value(opt.DefaultValue)
