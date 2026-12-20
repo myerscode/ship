@@ -140,10 +140,27 @@ func TestInvalidBooleanEnvIsRejected(t *testing.T) {
 	t.Setenv("SHIP_PUSH", "garbage")
 	initConfig()
 
-	_, err := runRoot(t, "env")
+	_, err := runRoot(t, "bump", "--dry-run")
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "push")
+}
+
+func TestEnvShowsInvalidValuesInsteadOfFailing(t *testing.T) {
+	_, project := isolateHome(t)
+	writeShipYaml(t, project, "output: 42\n")
+	t.Setenv("SHIP_PUSH", "garbage")
+
+	out := captureStdout(t, func() {
+		_, err := runRoot(t, "env")
+		require.NoError(t, err)
+	})
+
+	push := lineWith(out, "push ")
+	assert.Contains(t, push, "garbage")
+	assert.Contains(t, push, "invalid")
+	assert.Contains(t, push, "env")
+	assert.Contains(t, lineWith(out, "output "), "invalid")
 }
 
 func TestValidBooleanEnvIsAccepted(t *testing.T) {

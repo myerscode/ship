@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/spf13/viper"
@@ -39,19 +40,25 @@ var boolConfigKeys = []string{
 	"regenerate", "release-commit", "silent", "verbose",
 }
 
-// validateBoolKeys reports a boolean setting whose value (from config or env,
+// invalidBool reports whether key is a boolean setting whose value (from config or env,
 // e.g. SHIP_PUSH=garbage) cannot be parsed; viper would silently read it as false.
+func invalidBool(key string) bool {
+	v := viper.Get(key)
+	if v == nil {
+		return false
+	}
+	if _, isBool := v.(bool); isBool {
+		return false
+	}
+	_, err := strconv.ParseBool(fmt.Sprint(v))
+	return err != nil
+}
+
+// validateBoolKeys returns an error for the first boolean setting that is not true or false.
 func validateBoolKeys() error {
 	for _, key := range boolConfigKeys {
-		v := viper.Get(key)
-		if v == nil {
-			continue
-		}
-		if _, isBool := v.(bool); isBool {
-			continue
-		}
-		if _, err := strconv.ParseBool(fmt.Sprint(v)); err != nil {
-			return fmt.Errorf("invalid value %q for %s: expected true or false", fmt.Sprint(v), key)
+		if invalidBool(key) {
+			return fmt.Errorf("invalid value %q for %s: expected true or false", fmt.Sprint(viper.Get(key)), key)
 		}
 	}
 	return nil
@@ -70,51 +77,60 @@ var listConfigKeys = []string{"bump-major-types", "bump-minor-types", "bump-patc
 // validateConfigTypes reports a setting whose value has the wrong type (for example
 // `output: 42` or `changelog-types: [deps]`), which viper would otherwise coerce or drop silently.
 func validateConfigTypes() error {
-	describe := func(key, want string, got any) error {
+	for _, key := range append(append([]string{"changelog-types"}, stringConfigKeys...), listConfigKeys...) {
+		if err := checkKeyType(key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateConfigTypesFor reports whether key holds a value of the wrong type.
+func validateConfigTypesFor(key string) bool { return checkKeyType(key) != nil }
+
+func checkKeyType(key string) error {
+	v := viper.Get(key)
+	if v == nil {
+		return nil
+	}
+	describe := func(want string, got any) error {
 		src := ""
 		if f := configFileDefining(key); f != "" {
 			src = " in " + f
 		}
 		return fmt.Errorf("invalid value for %s%s: expected %s, got %s", key, src, want, typeName(got))
 	}
-	for _, key := range stringConfigKeys {
-		if v := viper.Get(key); v != nil {
-			if _, ok := v.(string); !ok {
-				return describe(key, "a string", v)
-			}
+	switch {
+	case slices.Contains(stringConfigKeys, key):
+		if _, ok := v.(string); !ok {
+			return describe("a string", v)
 		}
-	}
-	for _, key := range listConfigKeys {
-		v := viper.Get(key)
-		if v == nil {
-			continue
-		}
-		items, isList := v.([]any)
+	case slices.Contains(listConfigKeys, key):
 		if _, isString := v.(string); isString { // an env var holds the list as one string
-			continue
+			return nil
 		}
-		if !isList {
-			if strs, ok := v.([]string); ok {
-				items, isList = toAny(strs), true
+		items, ok := v.([]any)
+		if !ok {
+			if strs, isStrs := v.([]string); isStrs {
+				items, ok = toAny(strs), true
 			}
 		}
-		if !isList {
-			return describe(key, "a list of strings", v)
+		if !ok {
+			return describe("a list of strings", v)
 		}
 		for _, item := range items {
 			if _, ok := item.(string); !ok {
-				return describe(key, "a list of strings", item)
+				return describe("a list of strings", item)
 			}
 		}
-	}
-	if v := viper.Get("changelog-types"); v != nil {
+	case key == "changelog-types":
 		m, ok := v.(map[string]any)
 		if !ok {
-			return describe("changelog-types", "a map of commit type to header", v)
+			return describe("a map of commit type to header", v)
 		}
 		for _, item := range m {
 			if _, ok := item.(string); !ok {
-				return describe("changelog-types", "a map of commit type to header (strings)", item)
+				return describe("a map of commit type to header (strings)", item)
 			}
 		}
 	}

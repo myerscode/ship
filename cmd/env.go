@@ -171,6 +171,9 @@ func runEnv(cmd *cobra.Command, args []string) {
 	rows := make([]table.Row, len(options))
 	for i, opt := range options {
 		currentStr := format.Value(opt.CurrentValue)
+		if invalidBool(opt.Key) || validateConfigTypesFor(opt.Key) {
+			currentStr += " (invalid)"
+		}
 		defaultStr := format.Value(opt.DefaultValue)
 
 		// Truncate long values
@@ -234,7 +237,8 @@ func determineSource(key, envVar string, flags []*pflag.Flag) string {
 		}
 	}
 
-	if _, exists := os.LookupEnv(envVar); exists {
+	// viper ignores an empty variable, so it does not count as set.
+	if v, exists := os.LookupEnv(envVar); exists && v != "" {
 		return "env"
 	}
 
