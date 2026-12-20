@@ -1,7 +1,9 @@
 package version
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -91,8 +93,12 @@ func (v *Version) StringWithPrefix() string {
 	return "v" + v.String()
 }
 
-// Bump creates a new version with the specified bump type
-func (v *Version) Bump(bumpType string) *Version {
+// ErrOverflow means a bump would exceed the largest representable version number.
+var ErrOverflow = errors.New("version number overflows")
+
+// Bump creates a new version with the specified bump type. It fails with ErrOverflow
+// instead of wrapping to a negative number.
+func (v *Version) Bump(bumpType string) (*Version, error) {
 	newVersion := &Version{
 		Major: v.Major,
 		Minor: v.Minor,
@@ -104,17 +110,26 @@ func (v *Version) Bump(bumpType string) *Version {
 
 	switch bumpType {
 	case BumpMajor:
+		if v.Major == math.MaxInt {
+			return nil, fmt.Errorf("cannot bump major of %s: %w", v, ErrOverflow)
+		}
 		newVersion.Major++
 		newVersion.Minor = 0
 		newVersion.Patch = 0
 	case BumpMinor:
+		if v.Minor == math.MaxInt {
+			return nil, fmt.Errorf("cannot bump minor of %s: %w", v, ErrOverflow)
+		}
 		newVersion.Minor++
 		newVersion.Patch = 0
 	case BumpPatch:
+		if v.Patch == math.MaxInt {
+			return nil, fmt.Errorf("cannot bump patch of %s: %w", v, ErrOverflow)
+		}
 		newVersion.Patch++
 	}
 
-	return newVersion
+	return newVersion, nil
 }
 
 // Compare compares two versions. Returns:
