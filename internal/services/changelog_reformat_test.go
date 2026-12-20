@@ -272,3 +272,32 @@ func TestInsertEntry_AnchorsOnlyOnVersionLikeHeadings(t *testing.T) {
 	assert.Less(t, strings.Index(got, "## 2.0 Something"), strings.Index(got, "## [1.1.0]"))
 	assert.Less(t, strings.Index(got, "## [1.1.0]"), strings.Index(got, "## [1.0.0]"))
 }
+
+// Every real-world fixture either reformats to a stable result that keeps all
+// entries or is refused with a message; it is never silently altered.
+func TestReformat_FixturesAreStableOrRefused(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(fixtureDir, "*.md"))
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			path := copyFixture(t, filepath.Base(f))
+			first, err := NewChangelogService(nil, nil).Reformat(path, nil)
+			if err != nil {
+				assert.Contains(t, err.Error(), "reformat would")
+				return
+			}
+			require.NoError(t, os.WriteFile(path, []byte(first), 0o644))
+			second, err := NewChangelogService(nil, nil).Reformat(path, nil)
+			require.NoError(t, err)
+			assert.Equal(t, first, second)
+
+			before, _ := os.ReadFile(f)
+			orig, err := changelog.ParseQuiet(string(before))
+			require.NoError(t, err)
+			again, err := changelog.ParseQuiet(first)
+			require.NoError(t, err)
+			assert.Len(t, again.Entries, len(orig.Entries))
+		})
+	}
+}
