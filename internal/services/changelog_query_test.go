@@ -207,3 +207,14 @@ func TestFindVersion_FindsLabelAndUnreleasedHeadings(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Unreleased", entry.DisplayVersion())
 }
+
+func TestFindVersion_ResolvesReferenceStyleHeading(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "CHANGELOG.md")
+	content := "# Changelog\n\n## [2.0.0][] - 2024-03-01\n\n### Added\n\n- Rupert thing\n\n[2.0.0]: https://example.test/2.0.0\n"
+	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
+
+	entry, err := (&ChangelogService{}).FindVersion(path, "2.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "[2.0.0]: https://example.test/2.0.0", entry.RefDef)
+}
