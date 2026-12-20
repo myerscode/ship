@@ -74,7 +74,6 @@ With violations and ignored commits:
   ✗ abc12345 Update README
   ✗ def67890 wip stuff
 
-
   ~ ghi11111 deps: bump lipgloss (deps: type "deps" not in changelog mapping)
 
 09:05:26 INFO Checked 8 commits wanted=5 ignored=1 violations=2
