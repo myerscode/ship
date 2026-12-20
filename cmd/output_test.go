@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,4 +230,32 @@ func TestReformatCommitCommitsTheFile(t *testing.T) {
 	got, err := os.ReadFile("CHANGELOG.md")
 	require.NoError(t, err)
 	assert.Equal(t, string(content), string(got))
+}
+
+func TestShowOutputEndsWithANewline(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
+	require.NoError(t, err)
+
+	for _, format := range []string{"json", "markdown"} {
+		out := captureStdout(t, func() {
+			_, err = runRoot(t, "changelog", "show", "1.0.0", "--format", format)
+			require.NoError(t, err)
+		})
+		assert.True(t, strings.HasSuffix(out, "\n"), format)
+		assert.False(t, strings.HasSuffix(out, "\n\n\n"), format)
+	}
+}
+
+func TestOutputPathErrorNamesTheDirectory(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+
+	_, err := runRoot(t, "changelog", "--output", "../x.md", "--dry-run")
+
+	require.Error(t, err)
+	cwd, werr := os.Getwd()
+	require.NoError(t, werr)
+	assert.Contains(t, err.Error(), strconv.Quote(cwd))
 }

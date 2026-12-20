@@ -43,8 +43,8 @@ func DiffRange(diff string) (from, to string, err error) {
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
 		return "", "", fmt.Errorf("invalid diff range %q: expected format 'from..to' (e.g. '1.0.0..2.0.0')", diff)
 	}
-	// Reject results that start with a dot (e.g. from "1.0.0...2.0.0" → to=".2.0.0")
-	if strings.HasPrefix(parts[1], ".") {
+	// Reject a leading dot (from "1.0.0...2.0.0" → to=".2.0.0") and a second separator ("a..b..c").
+	if strings.HasPrefix(parts[1], ".") || strings.Contains(parts[1], "..") {
 		return "", "", fmt.Errorf("invalid diff range %q: expected format 'from..to' (e.g. '1.0.0..2.0.0')", diff)
 	}
 	return parts[0], parts[1], nil
@@ -72,7 +72,7 @@ func OutputPath(dir, output string) (abs, rel string, err error) {
 	// Compare symlink-resolved forms so /var vs /private/var style aliases and links out of the repo are handled.
 	r, err := filepath.Rel(resolveExisting(base), resolveExisting(target))
 	if err != nil || r == "." || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-		return "", "", fmt.Errorf("output path %q must be a file inside the repository directory %s", output, dir)
+		return "", "", fmt.Errorf("output path %q must be a file inside the repository directory %q", output, base)
 	}
 	return filepath.Join(base, r), r, nil
 }
