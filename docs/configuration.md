@@ -18,7 +18,7 @@ Configuration is applied in order of precedence (highest to lowest):
 
 Ship reads `$HOME/.ship.yaml`, then merges the project file over it. The project file is looked up in the current directory and, when `--directory` points at a different repository, in that repository's top-level directory too. When both exist, the current directory's file wins over the `--directory` one, and both win over the home file. Keys set in only one file still apply. `--config <path>` reads only that file.
 
-A config file that exists but cannot be read or parsed is an error and stops the command. So is a value of the wrong type, such as `push: "sometimes"` or a list where a string belongs; the error names the key and the expected type. The same validation applies to `SHIP_` environment variables (see `ship env`, which reports bad values without failing). A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
+A config file that exists but cannot be read or parsed is an error and stops the command. So is a value of the wrong type, such as `push: "sometimes"` or a list where a string belongs; the error names the key and the expected type. The same validation applies to `SHIP_` environment variables (see `ship env`, which never fails because of a bad value: an environment variable or config value of the wrong type, such as `SHIP_PUSH=maybe`, is shown with ` (invalid)` after it, while the commands that use it report the type error. An empty environment variable is ignored and the default is shown. A config file that is not valid YAML does make `ship env` fail). A `--config` path that does not exist is also an error. Keys Ship does not recognise are reported as warnings, which catches typos such as `auto-aprove`.
 
 ```yaml
 # .ship.yaml
@@ -75,9 +75,9 @@ export SHIP_SHOW_FORMAT=json
 | `show-latest` | `false` | `SHIP_SHOW_LATEST` | `changelog show --latest` |
 | `show-format` | `markdown` | `SHIP_SHOW_FORMAT` | `changelog show --format` (`markdown` or `json`) |
 | `release-commit` | `false` | `SHIP_RELEASE_COMMIT` | Separate release commit |
-| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Validated before anything is changed. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
-| `git-commit-user-name` | | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
-| `git-commit-user-email` | | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
+| `signing-key` | | `SHIP_SIGNING_KEY` | GPG key ID, email identity or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Only its characters are validated up front; whether the key exists is checked by git when it signs. An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
+| `git-commit-user-name` | the repository's git `user.name` (`Ship Bot` if unset) | `SHIP_GIT_COMMIT_USER_NAME` | Commit author name |
+| `git-commit-user-email` | the repository's git `user.email` (`ship@localhost` if unset) | `SHIP_GIT_COMMIT_USER_EMAIL` | Commit author email |
 | `git-commit-message` | `docs: update CHANGELOG.md` | `SHIP_GIT_COMMIT_MESSAGE` | Message for `changelog --commit` and, if set, the empty commit made by `release --release-commit` (default `<tag> release`) |
 
 Use `ship env` to see the effective configuration and where each value comes from (it does not list `show-latest`/`show-format`).
