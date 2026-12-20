@@ -12,6 +12,7 @@ import (
 )
 
 func TestInitConfig_HyphenatedKeysReadFromEnv(t *testing.T) {
+	resetState(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 	t.Chdir(t.TempDir())
@@ -25,6 +26,7 @@ func TestInitConfig_HyphenatedKeysReadFromEnv(t *testing.T) {
 }
 
 func TestInitConfig_ProjectOverridesHome(t *testing.T) {
+	resetState(t)
 	home := t.TempDir()
 	project := t.TempDir()
 	t.Setenv("HOME", home)
@@ -41,6 +43,7 @@ func TestInitConfig_ProjectOverridesHome(t *testing.T) {
 }
 
 func TestInitConfig_HomeOnly(t *testing.T) {
+	resetState(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -54,6 +57,7 @@ func TestInitConfig_HomeOnly(t *testing.T) {
 }
 
 func TestGetCustomGitMessage(t *testing.T) {
+	resetState(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 	t.Chdir(t.TempDir())
@@ -67,6 +71,7 @@ func TestGetCustomGitMessage(t *testing.T) {
 
 func isolateHome(t *testing.T) (home, project string) {
 	t.Helper()
+	resetState(t)
 	home, project = t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -75,6 +80,7 @@ func isolateHome(t *testing.T) (home, project string) {
 }
 
 func TestInitConfig_ExplicitMissingConfigIsAnError(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	t.Cleanup(func() { cfgFile = "" })
 	cfgFile = filepath.Join(t.TempDir(), "nope.yaml")
@@ -85,6 +91,7 @@ func TestInitConfig_ExplicitMissingConfigIsAnError(t *testing.T) {
 }
 
 func TestInitConfig_MalformedDiscoveredConfigIsAnError(t *testing.T) {
+	resetState(t)
 	_, project := isolateHome(t)
 	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("push: [unclosed\n"), 0o600))
 
@@ -95,6 +102,7 @@ func TestInitConfig_MalformedDiscoveredConfigIsAnError(t *testing.T) {
 }
 
 func TestInitConfig_NoConfigFileIsNotAnError(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 
 	initConfig()
@@ -103,6 +111,7 @@ func TestInitConfig_NoConfigFileIsNotAnError(t *testing.T) {
 }
 
 func TestInitConfig_UnknownKeysAreReported(t *testing.T) {
+	resetState(t)
 	_, project := isolateHome(t)
 	require.NoError(t, os.WriteFile(filepath.Join(project, ".ship.yaml"), []byte("psuh: true\noutput: CHANGELOG.md\n"), 0o600))
 
@@ -113,6 +122,7 @@ func TestInitConfig_UnknownKeysAreReported(t *testing.T) {
 }
 
 func TestRootCommand_ReportsBrokenExplicitConfig(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	t.Cleanup(func() { cfgFile = "" })
 
@@ -122,6 +132,7 @@ func TestRootCommand_ReportsBrokenExplicitConfig(t *testing.T) {
 }
 
 func TestInitConfig_NoHomeDirectoryStillReadsProjectConfig(t *testing.T) {
+	resetState(t)
 	_, project := isolateHome(t)
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
@@ -136,6 +147,7 @@ func TestInitConfig_NoHomeDirectoryStillReadsProjectConfig(t *testing.T) {
 }
 
 func TestInvalidBooleanEnvIsRejected(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	t.Setenv("SHIP_PUSH", "garbage")
 	initConfig()
@@ -147,6 +159,7 @@ func TestInvalidBooleanEnvIsRejected(t *testing.T) {
 }
 
 func TestEnvShowsInvalidValuesInsteadOfFailing(t *testing.T) {
+	resetState(t)
 	_, project := isolateHome(t)
 	writeShipYaml(t, project, "output: 42\n")
 	t.Setenv("SHIP_PUSH", "garbage")
@@ -164,6 +177,7 @@ func TestEnvShowsInvalidValuesInsteadOfFailing(t *testing.T) {
 }
 
 func TestValidBooleanEnvIsAccepted(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	t.Setenv("SHIP_PUSH", "true")
 	initConfig()
@@ -179,6 +193,7 @@ func writeShipYaml(t *testing.T, dir, content string) {
 }
 
 func TestInitConfig_DirectoryProjectBetweenHomeAndCwd(t *testing.T) {
+	resetState(t)
 	home, cwd := isolateHome(t)
 	repo := t.TempDir()
 	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
@@ -197,6 +212,7 @@ func TestInitConfig_DirectoryProjectBetweenHomeAndCwd(t *testing.T) {
 }
 
 func TestInitConfig_DirectoryFlagFindsRepoTopLevelFromSubdirectory(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	repo := t.TempDir()
 	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
@@ -214,6 +230,7 @@ func TestInitConfig_DirectoryFlagFindsRepoTopLevelFromSubdirectory(t *testing.T)
 }
 
 func TestInitWritesWhereDirectoryDiscoveryLooks(t *testing.T) {
+	resetState(t)
 	isolateHome(t)
 	repo := t.TempDir()
 	require.NoError(t, exec.Command("git", "init", "-q", repo).Run())
@@ -228,6 +245,7 @@ func TestInitWritesWhereDirectoryDiscoveryLooks(t *testing.T) {
 }
 
 func TestWrongTypedConfigValuesAreRejected(t *testing.T) {
+	resetState(t)
 	for name, content := range map[string]string{
 		"output":          "output: 42\n",
 		"changelog-types": "changelog-types: [deps]\n",
@@ -251,6 +269,7 @@ func TestWrongTypedConfigValuesAreRejected(t *testing.T) {
 }
 
 func TestWellTypedConfigValuesAreAccepted(t *testing.T) {
+	resetState(t)
 	_, project := isolateHome(t)
 	writeShipYaml(t, project, "output: Gerald.md\nchangelog-types:\n  deps: Dependencies\nexclude-types: [chore]\nbump-minor-types: []\n")
 	initConfig()
@@ -259,6 +278,7 @@ func TestWellTypedConfigValuesAreAccepted(t *testing.T) {
 }
 
 func TestRepoTopLevelIgnoresExportedGitDir(t *testing.T) {
+	resetState(t)
 	repo, other := t.TempDir(), t.TempDir()
 	for _, d := range []string{repo, other} {
 		out, err := exec.Command("git", "init", "-q", d).CombinedOutput()

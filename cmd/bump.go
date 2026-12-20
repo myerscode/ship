@@ -8,7 +8,6 @@ import (
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
 	"github.com/myerscode/ship/internal/support/prompt"
-	shipversion "github.com/myerscode/ship/internal/version"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -40,12 +39,6 @@ func init() {
 	bumpCmd.Flags().String("bump-version", "", "specify exact version when using --force-bump (e.g., 2025.1.0)")
 
 	bumpCmd.Flags().Bool("allow-shallow", false, allowShallowUsage)
-
-	viper.SetDefault("allow-shallow", false)
-	viper.SetDefault("push", false)
-	viper.SetDefault("force-bump", false)
-	viper.SetDefault("type", shipversion.BumpPatch)
-	viper.SetDefault("bump-version", "")
 }
 
 // requireForceBump rejects --type/--bump-version given without --force-bump,

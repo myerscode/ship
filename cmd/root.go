@@ -5,6 +5,7 @@ import (
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
+	shipversion "github.com/myerscode/ship/internal/version"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -121,21 +122,30 @@ func init() {
 	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
 	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID, or SSH key file path / ssh- literal, to use for signing commits and tags")
 
-	mustBindFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
-	mustBindFlag("silent", rootCmd.PersistentFlags().Lookup("silent"))
-	mustBindFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
-	mustBindFlag("dry-run", rootCmd.PersistentFlags().Lookup("dry-run"))
-	mustBindFlag("directory", rootCmd.PersistentFlags().Lookup("directory"))
-	mustBindFlag("auto-approve", rootCmd.PersistentFlags().Lookup("auto-approve"))
-	mustBindFlag("signing-key", rootCmd.PersistentFlags().Lookup("signing-key"))
+	bindRootFlags()
+	seedDefaults()
+}
 
-	viper.SetDefault("debug", false)
-	viper.SetDefault("silent", false)
-	viper.SetDefault("verbose", false)
-	viper.SetDefault("dry-run", false)
-	viper.SetDefault("directory", ".")
-	viper.SetDefault("auto-approve", false)
-	viper.SetDefault("signing-key", "")
+// bindRootFlags binds the persistent root flags to their viper keys.
+func bindRootFlags() {
+	for _, name := range []string{"debug", "silent", "verbose", "dry-run", "directory", "auto-approve", "signing-key"} {
+		mustBindFlag(name, rootCmd.PersistentFlags().Lookup(name))
+	}
+}
+
+// seedDefaults registers every viper default. It is a function (not scattered init
+// code) so tests can rebuild viper's defaults after a reset.
+func seedDefaults() {
+	for key, def := range map[string]any{
+		"debug": false, "silent": false, "verbose": false, "dry-run": false,
+		"directory": ".", "auto-approve": false, "signing-key": "",
+		"push": false, "force-bump": false, "type": shipversion.BumpPatch, "bump-version": "",
+		"regenerate": false, "output": "CHANGELOG.md", "commit": false, "changelog-template": "",
+		"changelog-date-format": "January 2, 2006", "changelog-header": "", "repository-url": "",
+		"show-latest": false, "show-format": "markdown",
+	} {
+		viper.SetDefault(key, def)
+	}
 }
 
 // loadedConfigFiles lists the config files read, lowest precedence first.

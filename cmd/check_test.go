@@ -16,6 +16,7 @@ func commitFile(t *testing.T, name, msg string) {
 }
 
 func TestRunCheck_ViolationsReturnError(t *testing.T) {
+	resetState(t)
 	gittest.InitRepository(t)
 	commitFile(t, "a.txt", "feat: Rupert initial")
 	gittest.Tag(t, "v1.0.0")
@@ -27,6 +28,7 @@ func TestRunCheck_ViolationsReturnError(t *testing.T) {
 }
 
 func TestRunCheck_IgnoredOnlyPasses(t *testing.T) {
+	resetState(t)
 	gittest.InitRepository(t)
 	commitFile(t, "a.txt", "feat: Rupert initial")
 	gittest.Tag(t, "v1.0.0")

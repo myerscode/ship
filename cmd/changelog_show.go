@@ -29,9 +29,6 @@ func init() {
 
 	changelogShowCmd.Flags().Bool("latest", false, "show the most recent changelog entry")
 	changelogShowCmd.Flags().String("format", "markdown", "output format: markdown or json")
-
-	viper.SetDefault("show-latest", false)
-	viper.SetDefault("show-format", "markdown")
 }
 
 func runChangelogShow(cmd *cobra.Command, args []string) error {
