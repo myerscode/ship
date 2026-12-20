@@ -99,7 +99,7 @@ func (vs *VersionService) calculateAutomaticBump(currentVersion *version.Version
 	}
 
 	bumpCfg := config.BumpTypes()
-	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor, bumpCfg.Patch)
+	bumpType := git.DetermineBumpType(conventionalCommits, bumpCfg.Major, bumpCfg.Minor)
 	logger.Debug("Determined bump type", "type", bumpType)
 
 	// A pre-release already carries a bump (2.0.0-rc.1 is a major, 1.2.0-rc.1 a minor): a

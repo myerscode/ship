@@ -52,3 +52,19 @@ func TestParseConventionalCommit_SubjectNeedsColonAndSpace(t *testing.T) {
 		})
 	}
 }
+
+func TestParseConventionalCommit_CRLFBody(t *testing.T) {
+	got := ParseConventionalCommit(Commit{Message: "fix: tiny", Body: "Prose by Rupert.\r\n\r\nBREAKING CHANGE: gone\r\nRefs: #7\r\n"})
+
+	assert.True(t, got.Breaking)
+	assert.Equal(t, "Prose by Rupert.", got.Body)
+	assert.Equal(t, "BREAKING CHANGE: gone\nRefs: #7", got.Footer)
+}
+
+func TestDetermineBumpType_UnmatchedTypesBumpPatch(t *testing.T) {
+	chore := []ConventionalCommit{{Type: "chore"}, {Type: "docs"}}
+
+	assert.Equal(t, "patch", DetermineBumpType(chore, nil, []string{"feat"}))
+	assert.Equal(t, "minor", DetermineBumpType(append(chore, ConventionalCommit{Type: "FEAT"}), nil, []string{"feat"}))
+	assert.Equal(t, "major", DetermineBumpType(append(chore, ConventionalCommit{Type: "feat", Breaking: true}), nil, []string{"feat"}))
+}
