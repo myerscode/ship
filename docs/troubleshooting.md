@@ -13,7 +13,7 @@ ship --debug bump --dry-run
 
 ## Common Issues
 
-Ship needs git 2.15 or newer.
+Ship needs git 2.15 or newer, or 2.34 or newer to sign with an SSH key.
 
 ### Non-conventional commits
 
@@ -122,11 +122,13 @@ git push --dry-run origin main
 
 ### Version already exists in changelog
 
-Regenerate the changelog:
+Regenerate the changelog and release in one step:
 
 ```bash
-ship changelog --regenerate
+ship release --regenerate
 ```
+
+If you ran `ship changelog --regenerate` instead, commit the regenerated file before releasing; otherwise `ship release` stops with `repository has uncommitted changes`.
 
 ### Git user not configured
 
