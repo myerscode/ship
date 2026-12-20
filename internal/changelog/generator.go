@@ -105,10 +105,7 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 
 	for i := len(tags) - 1; i >= 0; i-- {
 		tag := tags[i]
-		var previousTag *version.Version
-		if i > 0 {
-			previousTag = tags[i-1]
-		}
+		previousTag := previousTagFor(tags, i)
 
 		entry, err := g.generateEntryForTag(tag, previousTag)
 		if err != nil {
@@ -121,6 +118,19 @@ func (g *Generator) GenerateForAllTags() ([]ChangelogEntry, error) {
 	}
 
 	return entries, nil
+}
+
+// previousTagFor returns the tag a changelog entry for tags[i] is measured from:
+// the previous tag of any kind for a pre-release, the previous stable tag for a
+// stable release (so 1.3.0 lists everything since 1.2.0, not just since 1.3.0-beta.1).
+// tags is sorted ascending; nil means the entry starts at the first commit.
+func previousTagFor(tags []*version.Version, i int) *version.Version {
+	for j := i - 1; j >= 0; j-- {
+		if tags[i].PreRelease != "" || tags[j].PreRelease == "" {
+			return tags[j]
+		}
+	}
+	return nil
 }
 
 // GenerateForTagsAfter generates entries (newest first) for every tag newer than
@@ -137,10 +147,7 @@ func (g *Generator) GenerateForTagsAfter(floor *version.Version, skip map[string
 		if (floor != nil && !tag.IsGreaterThan(floor)) || skip[tag.String()] {
 			continue
 		}
-		var previousTag *version.Version
-		if i > 0 {
-			previousTag = tags[i-1]
-		}
+		previousTag := previousTagFor(tags, i)
 		entry, err := g.generateEntryForTag(tag, previousTag)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate entry for tag %s: %w", tag.String(), err)
@@ -162,7 +169,7 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	}
 
 	latestTag := tags[len(tags)-1]
-	previousTag := tags[len(tags)-2]
+	previousTag := previousTagFor(tags, len(tags)-1)
 
 	entry, err := g.generateEntryForTag(latestTag, previousTag)
 	if err != nil {
@@ -209,9 +216,13 @@ func (g *Generator) GenerateForUpcomingVersion(upcomingVersion *version.Version)
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
 
+	// Like a tag, an upcoming stable release is measured from the last stable tag.
 	var latestTag *version.Version
-	if len(tags) > 0 {
-		latestTag = tags[len(tags)-1]
+	for i := len(tags) - 1; i >= 0; i-- {
+		if upcomingVersion.PreRelease != "" || tags[i].PreRelease == "" {
+			latestTag = tags[i]
+			break
+		}
 	}
 
 	var commits []git.Commit
