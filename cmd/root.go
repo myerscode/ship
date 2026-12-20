@@ -85,7 +85,10 @@ var rootCmd = &cobra.Command{
 			return configErr
 		}
 		bindCommandFlags(cmd)
-		return validateBoolKeys()
+		if err := validateBoolKeys(); err != nil {
+			return err
+		}
+		return validateConfigTypes()
 	},
 }
 

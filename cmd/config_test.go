@@ -209,3 +209,34 @@ func TestInitWritesWhereDirectoryDiscoveryLooks(t *testing.T) {
 	assert.FileExists(t, filepath.Join(repo, ".ship.yaml"))
 	assert.NoFileExists(t, filepath.Join(sub, ".ship.yaml"))
 }
+
+func TestWrongTypedConfigValuesAreRejected(t *testing.T) {
+	for name, content := range map[string]string{
+		"output":          "output: 42\n",
+		"changelog-types": "changelog-types: [deps]\n",
+		"type values":     "changelog-types:\n  deps: 3\n",
+		"exclude-types":   "exclude-types: {a: b}\n",
+		"bump list item":  "bump-minor-types: [feat, 7]\n",
+		"signing-key":     "signing-key: [Rupert]\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, project := isolateHome(t)
+			writeShipYaml(t, project, content)
+			initConfig()
+			require.NoError(t, configErr)
+
+			err := validateConfigTypes()
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), ".ship.yaml")
+		})
+	}
+}
+
+func TestWellTypedConfigValuesAreAccepted(t *testing.T) {
+	_, project := isolateHome(t)
+	writeShipYaml(t, project, "output: Gerald.md\nchangelog-types:\n  deps: Dependencies\nexclude-types: [chore]\nbump-minor-types: []\n")
+	initConfig()
+
+	assert.NoError(t, validateConfigTypes())
+}
