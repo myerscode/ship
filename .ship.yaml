@@ -24,8 +24,8 @@
 # release-commit: false     # Create a separate empty release commit and tag it (default: tag the changelog commit)
 
 # # Git Commit Configuration
-# git-commit-user-name: "Ship Bot"           # Git commit author name
-# git-commit-user-email: "ship@localhost"   # Git commit author email
+# git-commit-user-name: "Ship Bot"           # Git commit author name (default: the repository's git user.name, then "Ship Bot")
+# git-commit-user-email: "ship@localhost"   # Git commit author email (default: the repository's git user.email, then "ship@localhost")
 # git-commit-message: "docs: update CHANGELOG.md"  # Message for `changelog --commit` (default "docs: update CHANGELOG.md") and, if set, for the empty commit made by `release --release-commit` (default "<tag> release").
 
 # # GPG Signing
