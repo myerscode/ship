@@ -116,3 +116,23 @@ func TestParse_LooseListParagraphKeepsItsBlankLine(t *testing.T) {
 	assert.Contains(t, out, "- Rupert\n\n  Second paragraph.\n")
 	assert.NoError(t, VerifyNoLoss(cl, in, out))
 }
+
+func TestVerifyNoLoss_RefusesHTMLBlocksSpanningItems(t *testing.T) {
+	cases := map[string]string{
+		"div after a bullet":   "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Zero\n<div align=\"center\">\n\n- One\n- Two\n\n</div>\n- Three\n",
+		"table across bullets": "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Zero\n\n<table>\n\n- One\n\n</table>\n",
+		"div around a section": "## [1.0.0] - 2024-01-01\n\n<div>\n\n### Added\n\n- Rupert\n\n</div>\n",
+	}
+	for name, in := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := verifyRendered(t, in)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "raw HTML block")
+		})
+	}
+}
+
+func TestVerifyNoLoss_AllowsHTMLBlockInsideOneItem(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n  <div align=\"center\">\n  Gerald\n  </div>\n- Arthur\n"
+	assert.NoError(t, verifyRendered(t, in))
+}
