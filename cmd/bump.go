@@ -93,6 +93,10 @@ func runBump(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	if err := gitSvc.EnsureTagFree(newVersion); err != nil {
+		return err
+	}
+
 	if cfg.DryRun {
 		// The preview is the command's output, so it must survive --silent.
 		logger.Print(fmt.Sprintf("Version bump planned: %s -> %s", currentVersion.String(), newVersion.String()))
