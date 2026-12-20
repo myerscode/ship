@@ -353,6 +353,9 @@ func newEntry(ln line, warn bool) *ChangelogEntry {
 		v, err := version.Parse(h.version)
 		if err == nil {
 			e.Version = v
+			if h.version != v.String() {
+				e.Raw = h.version // keep "v1.2.0" so a footer reference to it still resolves
+			}
 		} else {
 			e.Label = h.version
 			if warn {
