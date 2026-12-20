@@ -34,4 +34,4 @@ ship [global-flags] <command> [command-flags]
 | `--dry-run` | | `false` | Preview without changes |
 | `--directory` | `-d` | `.` | Repository path |
 | `--auto-approve` | | `false` | Skip confirmation prompts |
-| `--signing-key` | | | GPG key ID, email identity, or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Validated before anything is changed. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
+| `--signing-key` | | | GPG key ID, email identity, or key file path (GPG or SSH; an SSH key works without `gpg.format` set). Only its characters are validated up front; whether the key exists is checked by git when it signs. An `ssh-…` public key literal requires the key to be loaded in `ssh-agent`. Passed to `git tag -u` and `git commit -S`, so the tags and the commits Ship creates are signed |
