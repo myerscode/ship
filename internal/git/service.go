@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/myerscode/ship/internal/support/logger"
@@ -69,49 +70,83 @@ func NewService(cfg Config) *Service {
 	return &Service{config: cfg}
 }
 
-// listTagNames returns every tag name, one per line, via plumbing so user config such as
+// tagRefInfo is a tag name with its creation time (Unix seconds).
+type tagRefInfo struct {
+	name    string
+	created int64
+}
+
+// listTagRefs lists every tag, one per line, via plumbing so user config such as
 // column.ui=always cannot change the layout the way it does for `git tag -l`.
-func (s *Service) listTagNames(extraArgs ...string) ([]string, error) {
-	args := append([]string{"-C", s.config.Path, "for-each-ref", "--format=%(refname:lstrip=2)"}, extraArgs...)
+func (s *Service) listTagRefs(extraArgs ...string) ([]tagRefInfo, error) {
+	args := append([]string{"-C", s.config.Path, "for-each-ref", "--format=%(refname:lstrip=2)%00%(creatordate:unix)"}, extraArgs...)
 	output, err := runGit(gitCmd(append(args, "refs/tags")...))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tags: %w", err)
 	}
-	var names []string
-	for _, name := range strings.Split(string(output), "\n") {
-		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, name)
+	var refs []tagRefInfo
+	for _, line := range strings.Split(string(output), "\n") {
+		name, created, _ := strings.Cut(strings.TrimSpace(line), commitDelimiter)
+		if name == "" {
+			continue
 		}
+		unix, _ := strconv.ParseInt(created, 10, 64)
+		refs = append(refs, tagRefInfo{name: name, created: unix})
 	}
-	return names, nil
+	return refs, nil
+}
+
+// listTagNames returns just the tag names.
+func (s *Service) listTagNames(extraArgs ...string) ([]string, error) {
+	refs, err := s.listTagRefs(extraArgs...)
+	names := make([]string, len(refs))
+	for i, r := range refs {
+		names[i] = r.name
+	}
+	return names, err
 }
 
 // listVersions returns the semver tags (restricted by extraArgs, e.g. --merged HEAD)
 // sorted ascending by semver precedence, and whether git listed any tag at all.
+// Tags of equal precedence (build metadata only) order by creation date, then name.
 func (s *Service) listVersions(extraArgs ...string) ([]*version.Version, bool, error) {
-	tagStrings, err := s.listTagNames(extraArgs...)
+	refs, err := s.listTagRefs(extraArgs...)
 	if err != nil {
 		return nil, false, err
 	}
-	if len(tagStrings) == 0 {
+	if len(refs) == 0 {
 		return []*version.Version{}, false, nil
 	}
 
-	var versions []*version.Version
+	type dated struct {
+		v       *version.Version
+		created int64
+		name    string
+	}
+	var found []dated
 	seen := make(map[string]bool)
-	for _, tagStr := range tagStrings {
+	for _, ref := range refs {
 		// v1.0.0 and 1.0.0 are the same version; keep one (resolveVersionTag prefers unprefixed).
-		if v, err := version.Parse(tagStr); err == nil && !seen[v.String()] {
+		if v, err := version.Parse(ref.name); err == nil && !seen[v.String()] {
 			seen[v.String()] = true
-			versions = append(versions, v)
+			found = append(found, dated{v, ref.created, ref.name})
 		}
 	}
 
 	// Sort in Go so ordering follows semver precedence rather than git's version:refname.
-	sort.SliceStable(versions, func(i, j int) bool {
-		return versions[i].IsLessThan(versions[j])
+	sort.SliceStable(found, func(i, j int) bool {
+		if c := found[i].v.Compare(found[j].v); c != 0 {
+			return c < 0
+		}
+		if found[i].created != found[j].created {
+			return found[i].created < found[j].created
+		}
+		return found[i].name < found[j].name
 	})
-
+	versions := make([]*version.Version, len(found))
+	for i, d := range found {
+		versions[i] = d.v
+	}
 	return versions, true, nil
 }
 
@@ -369,7 +404,7 @@ type TagInfo struct {
 
 // tagHistoryFormat lists, per tag, the name, own and dereferenced object ids, the tagged
 // commit's author, and the creation date. The *-prefixed fields are only set for annotated tags.
-const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)"
+const tagHistoryFormat = "%(refname:lstrip=2)%00%(objectname)%00%(*objectname)%00%(authorname)%00%(authoremail)%00%(*authorname)%00%(*authoremail)%00%(creatordate:format:%d %B %Y at %H:%M:%S)%00%(creatordate:unix)"
 
 // GetTagHistory retrieves tag information sorted by version (latest first),
 // using a single git invocation.
@@ -380,14 +415,15 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 	}
 
 	type entry struct {
-		v    *version.Version
-		info TagInfo
+		v       *version.Version
+		info    TagInfo
+		created int64
 	}
 	byVersion := make(map[string]entry)
 	var reachable map[string]bool // loaded only when a version has two tag names
 	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		f := strings.Split(line, commitDelimiter)
-		if len(f) < 8 {
+		if len(f) < 9 {
 			continue
 		}
 		v, err := version.Parse(f[0])
@@ -399,6 +435,7 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 		if f[2] != "" {
 			hash, author, email = f[2], f[5], f[6]
 		}
+		created, _ := strconv.ParseInt(strings.TrimSpace(f[8]), 10, 64)
 		info := TagInfo{
 			Tag:         f[0],
 			Author:      author,
@@ -415,7 +452,7 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 				continue
 			}
 		}
-		byVersion[v.String()] = entry{v: v, info: info}
+		byVersion[v.String()] = entry{v: v, info: info, created: created}
 	}
 
 	if len(byVersion) == 0 {
@@ -426,7 +463,17 @@ func (s *Service) GetTagHistory() ([]TagInfo, error) {
 	for _, e := range byVersion {
 		entries = append(entries, e)
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[j].v.IsLessThan(entries[i].v) })
+	// Latest first; equal precedence (build metadata only) orders by creation date, then name.
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if c := a.v.Compare(b.v); c != 0 {
+			return c > 0
+		}
+		if a.created != b.created {
+			return a.created > b.created
+		}
+		return a.info.Tag > b.info.Tag
+	})
 
 	tagInfos := make([]TagInfo, len(entries))
 	for i, e := range entries {

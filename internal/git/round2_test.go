@@ -306,3 +306,24 @@ func TestCreateVersionTag_RefusesExistingOtherPrefix(t *testing.T) {
 
 	require.NoError(t, svc.CreateVersionTag(version.New(1, 2, 0)))
 }
+
+func TestTags_BuildMetadataTiesBreakByCreationDate(t *testing.T) {
+	dir := newRepo(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2024-01-01T10:00:00Z")
+	run(t, dir, "tag", "-a", "-m", "b", "v1.0.0+b")
+	t.Setenv("GIT_COMMITTER_DATE", "2024-02-01T10:00:00Z")
+	run(t, dir, "tag", "-a", "-m", "a", "v1.0.0+a")
+
+	svc := NewService(Config{Path: dir})
+	all, err := svc.GetAllTags()
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	assert.Equal(t, "1.0.0+b", all[0].String())
+	assert.Equal(t, "1.0.0+a", all[1].String())
+
+	history, err := svc.GetTagHistory()
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	assert.Equal(t, "v1.0.0+a", history[0].Tag)
+	assert.Equal(t, "v1.0.0+b", history[1].Tag)
+}
