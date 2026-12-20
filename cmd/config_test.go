@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/purpleclay/gitz/gittest"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -293,4 +294,53 @@ func TestRepoTopLevelIgnoresExportedGitDir(t *testing.T) {
 	gotResolved, err := filepath.EvalSymlinks(got)
 	require.NoError(t, err)
 	assert.Equal(t, want, gotResolved)
+}
+
+func TestListEnvIsSplitOnCommasAndWhitespace(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	commitFile(t, "c.txt", "chore: Rupert tidy")
+	commitFile(t, "d.txt", "docs: Gerald words")
+	gittest.Tag(t, "v1.1.0")
+
+	for _, value := range []string{"chore,docs", "chore docs", "chore, docs"} {
+		t.Setenv("SHIP_EXCLUDE_TYPES", value)
+		out := captureStdout(t, func() {
+			_, err := runRoot(t, "changelog", "--regenerate", "--dry-run")
+			require.NoError(t, err, value)
+		})
+		assert.NotContains(t, out, "Rupert tidy", value)
+		assert.NotContains(t, out, "Gerald words", value)
+		assert.Contains(t, out, "Gerald repair", value) // other types are still listed
+		assert.NotContains(t, out, "Chores", value)
+	}
+}
+
+func TestChangelogTypesFromEnvironment(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	commitFile(t, "c.txt", "deps: Arthur bump")
+	gittest.Tag(t, "v1.1.0")
+
+	for _, value := range []string{`{"deps":"Dependencies"}`, "deps=Dependencies"} {
+		t.Setenv("SHIP_CHANGELOG_TYPES", value)
+		out := captureStdout(t, func() {
+			_, err := runRoot(t, "changelog", "--regenerate", "--dry-run")
+			require.NoError(t, err, value)
+		})
+		assert.Contains(t, out, "### Dependencies", value)
+		assert.Contains(t, out, "Arthur bump", value)
+	}
+}
+
+func TestChangelogTypesFromEnvironmentMalformedIsRejectedClearly(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	t.Setenv("SHIP_CHANGELOG_TYPES", "deps Dependencies")
+
+	_, err := runRoot(t, "changelog", "--dry-run")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "changelog-types")
+	assert.Contains(t, err.Error(), "type=Header")
 }
