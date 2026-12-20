@@ -3,7 +3,9 @@ package cmd
 import (
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/purpleclay/gitz/gittest"
@@ -171,4 +173,21 @@ func TestChangelogUpToDateIsNotAnError(t *testing.T) {
 		_, err = runRoot(t, args...)
 		assert.NoError(t, err, args)
 	}
+}
+
+func TestValidateIgnoresTagsOnUnmergedBranches(t *testing.T) {
+	taggedRepo(t)
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
+	require.NoError(t, err)
+	base, err := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD").Output()
+	require.NoError(t, err)
+	require.NoError(t, exec.Command("git", "checkout", "-q", "-b", "arthur").Run())
+	commitFile(t, "c.txt", "feat: Arthur side work")
+	gittest.Tag(t, "v9.0.0")
+	require.NoError(t, exec.Command("git", "checkout", "-q", strings.TrimSpace(string(base))).Run())
+
+	captureStdout(t, func() {
+		_, err = runRoot(t, "changelog", "--validate", "--silent")
+	})
+	require.NoError(t, err)
 }
