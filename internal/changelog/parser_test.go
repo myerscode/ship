@@ -304,7 +304,7 @@ func TestParse_MalformedVersionString(t *testing.T) {
 	// but the entry itself is preserved
 	content := `# Changelog
 
-## [not-a-version] - January 1, 2025
+## [v1.x-not-semver] - January 1, 2025
 
 ### New Features
 
@@ -508,7 +508,7 @@ All notable changes will be documented here.
 		},
 		{
 			name: "malformed version parsed leniently with nil Version",
-			input: `## [xyz-not-semver] - January 1, 2025
+			input: `## [1.x-not-semver] - January 1, 2025
 
 ### New Features
 
@@ -591,4 +591,19 @@ func TestRender_ReformatIsByteStable(t *testing.T) {
 	assert.Equal(t, first, render(first))
 	assert.Equal(t, first, render(render(first)))
 	assert.Equal(t, 1, strings.Count(first, "\n\nSome notes.\n\nMore.\n\n"))
+}
+
+func TestParse_OnlyVersionLikeHeadingsAreEntries(t *testing.T) {
+	in := "# Rupert\n\n## [Guidelines](CONTRIBUTING.md)\n\nRead these.\n\n## 2.0 Something\n\n## 1.5 (Arthur's notes)\n\n## [v0.9] (2020-01-01)\n\n- last\n\n## 1.0 - first release\n\n## 0.9.0 (January 1, 2024)\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	var got []string
+	for _, e := range cl.Entries {
+		got = append(got, e.DisplayVersion())
+	}
+	assert.Equal(t, []string{"v0.9", "1.0", "0.9.0"}, got)
+	assert.Contains(t, cl.Header, "## [Guidelines](CONTRIBUTING.md)")
+	assert.Contains(t, cl.Header, "## 2.0 Something")
+	assert.Equal(t, "2020-01-01", cl.Entries[0].Date)
+	assert.Equal(t, "January 1, 2024", cl.Entries[2].Date)
 }
