@@ -21,11 +21,13 @@ Analyzes commits since the last tag to determine the appropriate version bump:
 | `feat:`, `feature:` | Minor | 1.0.0 → 1.1.0 |
 | `fix:`, `bugfix:`, `perf:` | Patch | 1.0.0 → 1.0.1 |
 
+Breaking-change footers are read in git trailer style only: the footer block is the last paragraph of the commit body, after a blank line. A prose line such as `Note: ...` is not a footer.
+
 The highest priority bump wins. Commits that are not conventional commits, or whose type is not mapped to a bump level (for example `docs:` or `chore:`), count as a patch bump, not an error.
 
 If there are no commits at all since the last tag, `bump` stops with `no new commits found since <version>`. The working tree must be clean: uncommitted changes and untracked files both block the bump (commit or ignore them, or run `git stash -u`). `--dry-run` applies the same checks as a real run.
 
-With no tags, the current version is `0.0.0` and the first bump follows the commits: `fix` (or any patch-level commit) gives `v0.0.1`, `feat` gives `v0.1.0`, and a breaking change gives `v1.0.0`. In a shallow clone, or when version tags exist but none are reachable from `HEAD`, `bump` fails with an error asking you to fetch the missing history instead of assuming `0.0.0`. See [Troubleshooting](../troubleshooting.md).
+With no tags, the current version is `0.0.0` and the first bump follows the commits: `fix` (or any patch-level commit) gives `v0.0.1`, `feat` gives `v0.1.0`, and a breaking change gives `v1.0.0`. A shallow clone is always an error, even when tags are visible, unless `allow-shallow` is set, because the history may be missing commits or tags. The error suggests `git fetch --unshallow --tags`. `bump` also fails when version tags exist but none are reachable from `HEAD`, instead of assuming `0.0.0`. See [Troubleshooting](../troubleshooting.md).
 
 ### Tags
 
@@ -57,8 +59,9 @@ These mappings are configurable via `bump-major-types`, `bump-minor-types`, and 
 |------|-------|---------|-------------|
 | `--push` | | `false` | Push the tag only (`git push origin <tag>`) to the `origin` remote. The branch and changelog commit are not pushed |
 | `--force-bump` | | `false` | Force bump regardless of commits |
-| `--type` | `-t` | | Bump type with `--force-bump` (major, minor, patch) |
+| `--type` | `-t` | `patch` | Bump type with `--force-bump` (major, minor, patch) |
 | `--bump-version` | | | Exact version to set with `--force-bump` |
+| `--allow-shallow` | | `false` | Allow bumping in a shallow clone (also `allow-shallow` / `SHIP_ALLOW_SHALLOW`) |
 
 `--type` and `--bump-version` are errors unless `--force-bump` is also set. The global `--signing-key` flag signs the tag; see [Configuration](../configuration.md#all-options).
 
