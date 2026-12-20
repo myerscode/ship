@@ -22,20 +22,28 @@ var repoEnvVars = map[string]bool{
 }
 
 // gitCmd builds a git command that ignores repository-selecting environment variables and
-// prints untranslated messages, so output parsing does not depend on the user's locale.
+// prints untranslated git messages, so output parsing does not depend on the user's locale.
 func gitCmd(args ...string) *exec.Cmd {
 	// log.showSignature would print signature checks into log output and corrupt parsing.
 	cmd := exec.Command("git", append([]string{"-c", "log.showSignature=false"}, args...)...)
-	env := os.Environ()
-	cmd.Env = make([]string, 0, len(env)+1)
+	cmd.Env = gitEnv(os.Environ())
+	return cmd
+}
+
+// gitEnv drops the repository-selecting variables and the locale overrides LC_ALL and LANGUAGE,
+// then sets LC_MESSAGES=C so only git's own messages are untranslated. Hooks, gpg and
+// pinentry that git starts keep the user's locale.
+func gitEnv(env []string) []string {
+	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
-		if !repoEnvVars[strings.ToUpper(name)] {
-			cmd.Env = append(cmd.Env, kv)
+		switch name = strings.ToUpper(name); {
+		case repoEnvVars[name], name == "LC_ALL", name == "LANGUAGE", name == "LC_MESSAGES":
+		default:
+			out = append(out, kv)
 		}
 	}
-	cmd.Env = append(cmd.Env, "LC_ALL=C")
-	return cmd
+	return append(out, "LC_MESSAGES=C")
 }
 
 // runGit runs cmd and returns its stdout. On failure the error carries git's trimmed stderr,
