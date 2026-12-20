@@ -500,3 +500,13 @@ func TestCreateTag_RefreshesTagCaches(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "v1.0.0", name)
 }
+
+func TestGetCurrentVersion_UnbornBranchWithTags(t *testing.T) {
+	dir := newRepo(t)
+	run(t, dir, "tag", "v1.0.0")
+	run(t, dir, "checkout", "-q", "--orphan", "arthur")
+
+	_, err := NewService(Config{Path: dir}).GetCurrentVersion()
+
+	assert.ErrorIs(t, err, ErrUnbornHead)
+}
