@@ -34,6 +34,9 @@ var (
 	ErrNoSemverTags = errors.New("no valid semantic version tags found")
 	ErrNoCommits    = errors.New("repository has no commits")
 
+	// ErrUnbornHead means the repository has version tags but the checked-out branch has no commit yet.
+	ErrUnbornHead = errors.New("HEAD has no commits (an unborn or orphan branch) while the repository has version tags: check out a branch that has history")
+
 	// errTagNotFound means no tag exists for a version; only this error may be read as the start of history.
 	errTagNotFound = errors.New("tag not found")
 
@@ -486,6 +489,9 @@ func (s *Service) checkNotShallow() error {
 // an unrelated branch rather than a repository that was never released.
 func (s *Service) checkNoHiddenVersions() error {
 	if all, _, err := s.listVersions(); err == nil && len(all) > 0 {
+		if s.hasNoCommits() {
+			return ErrUnbornHead
+		}
 		return ErrUnreachableTags
 	}
 	return nil
