@@ -103,10 +103,11 @@ func TestExecuteRelease_ForcedPatch(t *testing.T) {
 	assert.True(t, result.TagCreated)
 	assert.FileExists(t, "CHANGELOG.md")
 
-	svc := git.NewService(git.Config{Path: "."})
-	tags, err := svc.GetAllTags()
-	require.NoError(t, err)
-	assert.Len(t, tags, 2)
+	assert.Contains(t, gittest.Tags(t), "v1.0.1")
+	// The tag sits on the changelog commit, which is HEAD and contains CHANGELOG.md.
+	assert.Equal(t, gitOut(t, "rev-parse", "HEAD"), gitOut(t, "rev-parse", "v1.0.1^{commit}"))
+	assert.Equal(t, "chore: update changelog for v1.0.1", gitOut(t, "log", "-1", "--format=%s"))
+	assert.Equal(t, "CHANGELOG.md", gitOut(t, "show", "--name-only", "--format=", "HEAD"))
 }
 
 func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
@@ -122,11 +123,18 @@ func TestExecuteRelease_WithReleaseCommit(t *testing.T) {
 	assert.Equal(t, "1.0.1", result.NewVersion.String())
 	assert.True(t, result.TagCreated)
 
-	// Should have changelog commit + release commit
-	svc := git.NewService(git.Config{Path: "."})
-	commits, err := svc.GetCommitsSinceTag("v1.0.0")
+	// The tag sits on the empty release commit, right after the changelog commit.
+	assert.Equal(t, gitOut(t, "rev-parse", "HEAD"), gitOut(t, "rev-parse", "v1.0.1^{commit}"))
+	assert.Equal(t, "v1.0.1 release", gitOut(t, "log", "-1", "--format=%s"))
+	assert.Equal(t, "chore: update changelog for v1.0.1", gitOut(t, "log", "-1", "--format=%s", "HEAD~1"))
+	assert.Empty(t, gitOut(t, "show", "--name-only", "--format=", "HEAD"), "the release commit is empty")
+}
+
+func gitOut(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", args...).Output()
 	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(commits), 2)
+	return strings.TrimSpace(string(out))
 }
 
 func TestExecuteRelease_CustomVersion(t *testing.T) {
