@@ -130,3 +130,26 @@ func TestLoadTagCache_FillsCacheWithoutError(t *testing.T) {
 	require.NoError(t, svc.LoadTagCache())
 	assert.NotNil(t, svc.tagNames)
 }
+
+func TestGetTagHistory_TaggerlessAnnotatedTagShowsTheCommitDate(t *testing.T) {
+	gittest.InitRepository(t)
+	t.Setenv("GIT_COMMITTER_DATE", "2020-02-03T04:05:06Z")
+	t.Setenv("GIT_AUTHOR_DATE", "2020-02-03T04:05:06Z")
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert feature")
+	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	obj := "object " + strings.TrimSpace(string(head)) + "\ntype commit\ntag v1.0.0\n\nArthur legacy tag\n"
+	hash := exec.Command("git", "hash-object", "-t", "tag", "--literally", "-w", "--stdin")
+	hash.Stdin = strings.NewReader(obj)
+	tagObj, err := hash.Output()
+	require.NoError(t, err)
+	require.NoError(t, exec.Command("git", "update-ref", "refs/tags/v1.0.0", strings.TrimSpace(string(tagObj))).Run())
+
+	infos, err := NewService(Config{Path: "."}).GetTagHistory()
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"v1.0.0"}, tagNamesOf(infos))
+	assert.Contains(t, infos[0].Date, "03 February 2020")
+}
