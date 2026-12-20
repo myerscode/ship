@@ -310,3 +310,12 @@ func TestInsert_NeverLandsInsideHTMLComment(t *testing.T) {
 	assert.Less(t, strings.Index(got, "-->"), strings.Index(got, "## [2.0.0]"))
 	assert.Less(t, strings.Index(got, "## [2.0.0]"), strings.Index(got, "## [1.5.0]"))
 }
+
+func TestReformat_HeaderlessFileStaysHeaderless(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	require.NoError(t, os.WriteFile(path, []byte("## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n"), 0o644))
+	got, err := NewChangelogService(nil, nil).Reformat(path, nil)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(got, "## [1.0.0] - 2024-01-01"), got)
+	assert.NotContains(t, got, "Keep a Changelog")
+}
