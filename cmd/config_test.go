@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/myerscode/ship/internal/support/config"
 	"github.com/purpleclay/gitz/gittest"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -432,5 +433,26 @@ func TestFlagHelpDescribesConfigAndSigningKey(t *testing.T) {
 	key := rootCmd.PersistentFlags().Lookup("signing-key").Usage
 	for _, form := range []string{"GPG key ID", "email identity", "key file path", "ssh-", "commits and tags"} {
 		assert.Contains(t, key, form)
+	}
+}
+
+func TestInitTemplatesUseOnlyKnownConfigKeys(t *testing.T) {
+	for name, render := range map[string]func(string) (string, error){
+		"minimal": config.RenderMinimalTemplate,
+		"full":    config.RenderFullTemplate,
+	} {
+		t.Run(name, func(t *testing.T) {
+			resetState(t)
+			_, project := isolateHome(t)
+			require.NoError(t, exec.Command("git", "init", "-q", project).Run())
+			out, err := render(project)
+			require.NoError(t, err)
+			writeShipYaml(t, project, out)
+
+			initConfig()
+
+			require.NoError(t, configErr)
+			assert.Empty(t, unknownConfigKeys)
+		})
 	}
 }

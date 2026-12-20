@@ -16,7 +16,6 @@ type: "patch"
 
 # Changelog Settings
 output: "CHANGELOG.md"
-regenerate: false
 commit: false
 
 # Changelog Template
