@@ -14,9 +14,24 @@ var spaceRunRegex = regexp.MustCompile(`\s+`)
 // repository-url writes for a hash that was a link in the input.
 var shortHashRegex = regexp.MustCompile(`\s*\([a-f0-9]{7,8}\)\s*$`)
 
+// contentLine is one normalised content line with its 1-based line number in the source.
+type contentLine struct {
+	text string
+	no   int
+}
+
+// normalise ignores indentation, list-marker style and the trailing commit
+// reference, so a faithful re-render of the same content yields the same line.
+func normalise(text string) string {
+	text = strings.TrimSpace(text)
+	if bulletRegex.MatchString(text) {
+		text = "- " + text[2:]
+	}
+	text = strings.TrimSpace(shortHashRegex.ReplaceAllString(hashLinkRegex.ReplaceAllString(text, ""), ""))
+	return spaceRunRegex.ReplaceAllString(text, " ")
+}
+
 // ContentLines returns the normalised non-blank, non-heading lines of a changelog.
-// Normalisation ignores indentation, list-marker style and the trailing commit
-// reference, so a faithful re-render of the same content yields the same lines.
 func ContentLines(content string) []string {
 	lines, _, _ := scanLines(content)
 	var out []string
@@ -24,17 +39,146 @@ func ContentLines(content string) []string {
 		if ln.heading != nil || ln.underline {
 			continue
 		}
-		text := strings.TrimSpace(ln.text)
+		if text := normalise(ln.text); text != "" {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+// entryBlocks holds the content lines of one entry, in file order, grouped by
+// the section they sit in ("" for the text before the first section).
+type entryBlocks map[string][]contentLine
+
+// contentBlocks groups the content lines of a changelog the way the parser
+// assigns them: index 0 is the header, then one element per entry.
+func contentBlocks(content string) []entryBlocks {
+	lines, _, _ := scanLines(content)
+	blocks := []entryBlocks{{}}
+	section := ""
+	for i, ln := range lines {
+		switch {
+		case ln.underline:
+			continue
+		case ln.heading != nil:
+			blocks = append(blocks, entryBlocks{})
+			section = ""
+			continue
+		}
+		text := normalise(ln.text)
 		if text == "" {
 			continue
 		}
-		if bulletRegex.MatchString(text) {
-			text = "- " + text[2:]
+		if len(blocks) > 1 && !ln.fence {
+			if linkRefRegex.MatchString(ln.text) {
+				continue
+			}
+			if name, ok := sectionName(ln.text); ok {
+				section = name
+				continue
+			}
 		}
-		text = strings.TrimSpace(shortHashRegex.ReplaceAllString(hashLinkRegex.ReplaceAllString(text, ""), ""))
-		out = append(out, spaceRunRegex.ReplaceAllString(text, " "))
+		cur := blocks[len(blocks)-1]
+		cur[section] = append(cur[section], contentLine{text, i + 1})
 	}
-	return out
+	return blocks
+}
+
+// verifyOrder requires every content line of the original to appear, in the
+// same order, in the same block of the same entry of the output. Extra lines in
+// the output (a closing code fence) are allowed.
+func verifyOrder(originalText, rendered string) error {
+	in, out := contentBlocks(originalText), contentBlocks(rendered)
+	if len(in) != len(out) {
+		return fmt.Errorf("reformat would lose data: input has %d entries, output has %d", len(in)-1, len(out)-1)
+	}
+	for i := range in {
+		where := "the header"
+		if i > 0 {
+			where = fmt.Sprintf("entry %d", i)
+		}
+		for name, lines := range in[i] {
+			have, next := out[i][name], 0
+			for _, l := range lines {
+				for next < len(have) && have[next].text != l.text {
+					next++
+				}
+				if next == len(have) {
+					in := "before the first section"
+					if name != "" {
+						in = fmt.Sprintf("section %q", name)
+					}
+					return fmt.Errorf("reformat would lose data: line %d (%q) in %s %s would be dropped or moved (a custom template may not render it, or the renderer cannot reproduce it in place)", l.no, l.text, where, in)
+				}
+				next++
+			}
+		}
+	}
+	return nil
+}
+
+// verifyRawHTML refuses content the renderer cannot reproduce in place: a raw
+// HTML block (a comment or <details>) that spans a list item or a heading,
+// and text that follows the link-reference footer inside an entry.
+func verifyRawHTML(content string) error {
+	lines, _, _ := scanLines(content)
+	var (
+		openAt     int    // line number where the open HTML block started, 0 when none
+		openText   string // the opening line
+		comment    bool
+		details    int
+		footerSeen bool
+		inEntry    bool
+	)
+	for i, ln := range lines {
+		no := i + 1
+		if ln.underline {
+			continue
+		}
+		if ln.heading != nil {
+			if openAt > 0 {
+				return fmt.Errorf("reformat would move content: line %d starts an entry inside the raw HTML block opened at line %d (%q)", no, openAt, openText)
+			}
+			inEntry, footerSeen = true, false
+			continue
+		}
+		if ln.fence || !inEntry {
+			continue
+		}
+		text := ln.text
+		_, isSection := sectionName(text)
+		if openAt > 0 && (isSection || bulletRegex.MatchString(text)) {
+			return fmt.Errorf("reformat would move content: line %d (%q) is inside the raw HTML block opened at line %d (%q) and the renderer cannot keep it in place", no, strings.TrimSpace(text), openAt, openText)
+		}
+		if linkRefRegex.MatchString(text) {
+			footerSeen = true
+			continue
+		}
+		if footerSeen && strings.TrimSpace(text) != "" {
+			return fmt.Errorf("reformat would move content: line %d (%q) follows the link-reference footer and would be attached to the previous item", no, strings.TrimSpace(text))
+		}
+		lower := strings.ToLower(text)
+		if comment {
+			if strings.Contains(text, "-->") {
+				comment = false
+			}
+		} else if idx := strings.LastIndex(text, "<!--"); idx >= 0 && !strings.Contains(text[idx:], "-->") {
+			comment = true
+			if openAt == 0 {
+				openAt, openText = no, strings.TrimSpace(text)
+			}
+		}
+		details += strings.Count(lower, "<details") - strings.Count(lower, "</details>")
+		if details < 0 {
+			details = 0
+		}
+		if !comment && details == 0 {
+			openAt = 0
+		} else if openAt == 0 {
+			openAt, openText = no, strings.TrimSpace(text)
+		}
+	}
+	return nil
 }
 
 // VerifyNoLoss checks that rendered still contains everything in original:
@@ -71,15 +215,11 @@ func VerifyNoLoss(original *Changelog, originalText, rendered string) error {
 		return fmt.Errorf("reformat would lose data: link-reference footer would change (is the template dropping it?)")
 	}
 
-	have := map[string]int{}
-	for _, l := range ContentLines(rendered) {
-		have[l]++
+	if err := verifyRawHTML(originalText); err != nil {
+		return err
 	}
-	for _, l := range ContentLines(originalText) {
-		if have[l] == 0 {
-			return fmt.Errorf("reformat would lose data: line %q is missing from the output (a custom template may not render it)", l)
-		}
-		have[l]--
+	if err := verifyOrder(originalText, rendered); err != nil {
+		return err
 	}
 	return nil
 }
