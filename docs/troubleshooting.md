@@ -53,14 +53,14 @@ ship bump --force-bump --type minor
 
 ### No tags found
 
-No action is needed. With no tags the current version is `0.0.0` and the first release is `v0.1.0`.
+No action is needed. With no tags the current version is `0.0.0`. The first release follows your commits: `fix` gives `v0.0.1`, `feat` gives `v0.1.0`, and a breaking change gives `v1.0.0`. See [bump](commands/bump.md#how-it-works).
 
 ### Shallow clone or unreachable tags
 
-Ship stops, instead of assuming `0.0.0`, when the repository is a shallow clone, or when version tags exist but none are reachable from `HEAD`. This is common in CI, where checkouts fetch one commit. Fetch the history and tags:
+Ship stops, instead of assuming `0.0.0`, when the repository is a shallow clone (always, unless `allow-shallow: true`, `SHIP_ALLOW_SHALLOW=true` or `--allow-shallow` is set), or when version tags exist but none are reachable from `HEAD`. This is common in CI, where checkouts fetch one commit. Fetch the history and tags:
 
 ```bash
-git fetch --tags --unshallow
+git fetch --unshallow --tags
 ```
 
 In GitHub Actions, use `fetch-depth: 0` on `actions/checkout`. If tags exist on another branch, check out the branch that contains them.
