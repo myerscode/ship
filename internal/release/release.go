@@ -171,7 +171,12 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	changelogCommitMessage := fmt.Sprintf("chore: update changelog for %s", newVersion.StringWithPrefix())
 	logger.Info("Committing changelog", "file", opts.Changelog.Output)
 	if err := gitSvc.Commit(opts.Changelog.Output, opts.Git.UserName, opts.Git.UserEmail, changelogCommitMessage); err != nil {
-		return nil, err
+		// Leave the tree as it was, otherwise the dirty-tree check blocks the next run.
+		if rerr := gitSvc.RestoreFile(opts.Changelog.Output); rerr != nil {
+			return nil, fmt.Errorf("%w\n%s was written but could not be restored (%v); restore it by hand before retrying", err, opts.Changelog.Output, rerr)
+		}
+		result.ChangelogUpdated = false
+		return nil, fmt.Errorf("%w\n%s was restored to its pre-release state; fix the problem and run the release again", err, opts.Changelog.Output)
 	}
 
 	tagName := newVersion.StringWithPrefix()
