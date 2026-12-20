@@ -2,6 +2,7 @@ package changelog
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
@@ -171,10 +172,31 @@ func (g *Generator) GenerateForLatestTag() (*ChangelogEntry, error) {
 	return &entry, nil
 }
 
-// parseCommits converts raw git commits into parsed conventional commits.
+// isShipReleaseCommit reports whether the subject is one of ship's own default
+// release commits ("chore: update changelog for v1.2.3" or "v1.2.3 release").
+// They are left out of generated sections so regenerating matches updating.
+func isShipReleaseCommit(message string) bool {
+	subject, _, _ := strings.Cut(message, "\n")
+	subject = strings.TrimSpace(subject)
+	if v, ok := strings.CutPrefix(subject, "chore: update changelog for v"); ok {
+		_, err := version.Parse(v)
+		return err == nil
+	}
+	if v, ok := strings.CutSuffix(subject, " release"); ok && strings.HasPrefix(v, "v") {
+		_, err := version.Parse(v[1:])
+		return err == nil
+	}
+	return false
+}
+
+// parseCommits converts raw git commits into parsed conventional commits,
+// skipping ship's own release commits.
 func parseCommits(commits []git.Commit) []git.ConventionalCommit {
 	conventionalCommits := make([]git.ConventionalCommit, 0, len(commits))
 	for _, commit := range commits {
+		if isShipReleaseCommit(commit.Message) {
+			continue
+		}
 		conventionalCommits = append(conventionalCommits, *git.ParseConventionalCommit(commit))
 	}
 	return conventionalCommits

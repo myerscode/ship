@@ -1,6 +1,7 @@
 package changelog
 
 import (
+	"fmt"
 	"math/rand"
 	"os/exec"
 	"reflect"
@@ -478,4 +479,38 @@ func TestGenerate_IgnoresTagsNotReachableFromHead(t *testing.T) {
 	latest, err := gen.GenerateForLatestTag()
 	require.NoError(t, err)
 	assert.Equal(t, "1.0.1", latest.Version.String())
+}
+
+func TestIsShipReleaseCommit(t *testing.T) {
+	for _, m := range []string{"chore: update changelog for v1.2.3", "v1.2.3 release", "v2.0.0-rc.1 release", "chore: update changelog for v1.0.0-beta.1"} {
+		assert.True(t, isShipReleaseCommit(m), m)
+	}
+	for _, m := range []string{"chore: update changelog for Rupert", "chore: update changelog for v1.2", "1.2.3 release", "vGerald release", "feat: v1.2.3 release", "chore: update changelog for v1.2.3 again"} {
+		assert.False(t, isShipReleaseCommit(m), m)
+	}
+}
+
+func TestGenerate_ExcludesShipReleaseCommits(t *testing.T) {
+	gen := newTestGenerator(t)
+	for i, msg := range []string{"feat: Rupert", "chore: update changelog for v1.0.0", "v1.0.0 release", "fix: Gerald"} {
+		name := fmt.Sprintf("f%d.txt", i)
+		gittest.WriteFile(t, name, msg, 0644)
+		gittest.StageFile(t, name)
+		gittest.Commit(t, msg)
+	}
+	gittest.Tag(t, "v1.0.0")
+
+	entries, err := gen.GenerateForAllTags()
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	var descriptions []string
+	for _, commits := range entries[0].Sections {
+		for _, c := range commits {
+			descriptions = append(descriptions, c.Description)
+		}
+	}
+	assert.Contains(t, descriptions, "Rupert")
+	assert.Contains(t, descriptions, "Gerald")
+	assert.NotContains(t, descriptions, "update changelog for v1.0.0")
+	assert.NotContains(t, descriptions, "v1.0.0 release")
 }
