@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
 	shipversion "github.com/myerscode/ship/internal/version"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -122,7 +124,7 @@ func init() {
 
 	cobra.OnInitialize(initConfig, initLogger)
 
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: $HOME/.ship.yaml, overridden by ./.ship.yaml)")
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file; when set, only this file is read (default: $HOME/.ship.yaml, then the --directory repository's .ship.yaml, then ./.ship.yaml, each overriding the last)")
 
 	rootCmd.PersistentFlags().Bool("debug", false, "enable debug logging (shows all log levels)")
 	rootCmd.PersistentFlags().Bool("silent", false, "suppress log messages (command output such as previews is still printed)")
@@ -131,7 +133,7 @@ func init() {
 	rootCmd.PersistentFlags().Bool("dry-run", false, "show what would happen without making changes")
 	rootCmd.PersistentFlags().StringP("directory", "d", ".", "path to the git repository")
 	rootCmd.PersistentFlags().Bool("auto-approve", false, "automatically approve all prompts without asking for confirmation")
-	rootCmd.PersistentFlags().String("signing-key", "", "GPG key ID, or SSH key file path / ssh- literal, to use for signing commits and tags")
+	rootCmd.PersistentFlags().String("signing-key", "", "key to sign commits and tags with (git commit -S, git tag -u): GPG key ID, email identity, GPG or SSH key file path, or ssh- public key literal")
 
 	bindRootFlags()
 	seedDefaults()
@@ -180,7 +182,7 @@ func initConfig() {
 	if cfgFile != "" {
 		viper.SetConfigFile(cfgFile)
 		if err := viper.ReadInConfig(); err != nil {
-			configErr = fmt.Errorf("cannot read config file %s: %w", cfgFile, err)
+			configErr = configLoadError(cfgFile, err)
 		} else {
 			loadedConfigFiles = append(loadedConfigFiles, cfgFile)
 		}
@@ -208,7 +210,7 @@ func initConfig() {
 				read = viper.ReadInConfig
 			}
 			if err := read(); err != nil {
-				configErr = fmt.Errorf("cannot parse config file %s: %w", path, err)
+				configErr = configLoadError(path, err)
 				return false
 			}
 			loadedConfigFiles = append(loadedConfigFiles, path)
@@ -237,6 +239,14 @@ func initConfig() {
 	// Keys use hyphens (dry-run) but env vars use underscores (SHIP_DRY_RUN).
 	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	viper.AutomaticEnv()
+}
+
+// configLoadError words a config file failure the same way for --config and discovered files.
+func configLoadError(path string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("config file %s does not exist", path)
+	}
+	return fmt.Errorf("cannot parse config file %s: %w", path, err)
 }
 
 // requestedDirectory resolves the --directory value before viper is bound to the flags:
