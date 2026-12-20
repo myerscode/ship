@@ -127,7 +127,8 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		}
 
 		gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
-		tags, err := gitSvc.GetAllTags()
+		// Generation only covers tags reachable from HEAD, so validate the same set.
+		tags, err := gitSvc.GetReachableTags()
 		if err != nil {
 			return fmt.Errorf("failed to get repository tags: %w", err)
 		}
