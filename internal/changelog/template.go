@@ -59,7 +59,7 @@ func templateFuncMap() template.FuncMap {
 			return result
 		},
 		"join":       strings.Join,
-		"splitLines": func(s string) []string { return strings.Split(s, "\n") },
+		"splitLines": func(s string) []string { return strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") },
 	}
 }
 
@@ -245,10 +245,9 @@ func convertCommit(c git.ConventionalCommit) TemplateCommit {
 	}
 }
 
-// endsWithBlock reports whether text ends with block on lines of its own.
-func endsWithBlock(text, block string) bool {
-	text = strings.TrimRight(text, "\r\n")
-	return text == block || strings.HasSuffix(text, "\n"+block)
+// containsBlock reports whether block appears in text on lines of its own.
+func containsBlock(text, block string) bool {
+	return strings.Contains("\n"+text+"\n", "\n"+block+"\n")
 }
 
 // Render executes the given template with the provided data and returns the rendered string.
@@ -259,8 +258,8 @@ func Render(tmpl *template.Template, data ChangelogData) (string, error) {
 		return "", fmt.Errorf("template rendering failed: %w", err)
 	}
 	out := buf.String()
-	// A template that renders {{.Footer}} itself already ends with it.
-	if data.Footer != "" && !endsWithBlock(out, data.Footer) {
+	// A template that renders {{.Footer}} itself, wherever it puts it, already has it.
+	if data.Footer != "" && !containsBlock(out, data.Footer) {
 		out = strings.TrimRight(out, "\n") + "\n\n" + data.Footer + "\n"
 	}
 	return out, nil

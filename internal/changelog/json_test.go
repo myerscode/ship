@@ -303,3 +303,25 @@ func TestEntryToJSON_OmitsEmptyOptionalFields(t *testing.T) {
 	assert.NotContains(t, out, "link")
 	assert.NotContains(t, out, "suffix")
 }
+
+func TestFormatJSON_EndsWithOneNewlineAndKeepsEmptySections(t *testing.T) {
+	entry := &ChangelogEntry{
+		Version:  version.New(1, 0, 0),
+		Sections: map[string][]git.ConventionalCommit{"Added": nil, "Fixed": {{Description: "Rupert"}}},
+	}
+	out, err := FormatJSON(entry)
+	require.NoError(t, err)
+	assert.True(t, strings.HasSuffix(out, "}\n") && !strings.HasSuffix(out, "\n\n"), out)
+
+	var got JSONEntry
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	var names []string
+	for _, s := range got.Sections {
+		names = append(names, s.Name)
+	}
+	assert.ElementsMatch(t, []string{"Added", "Fixed"}, names, "markdown keeps the empty section, so JSON does too")
+
+	list, err := FormatEntriesJSON([]ChangelogEntry{*entry})
+	require.NoError(t, err)
+	assert.True(t, strings.HasSuffix(list, "]\n") && !strings.HasSuffix(list, "\n\n"), list)
+}

@@ -608,3 +608,25 @@ func TestGenerateForAllTags_ManyTagsKeepOrderAndCommits(t *testing.T) {
 		assert.Contains(t, descriptionsOf(e), fmt.Sprintf("Arthur change %d", i))
 	}
 }
+
+func TestEntriesFor_ReportsFirstEntryAndWorkerErrors(t *testing.T) {
+	gen := newTestGenerator(t)
+	gittest.WriteFile(t, "a.txt", "a", 0644)
+	gittest.StageFile(t, "a.txt")
+	gittest.Commit(t, "feat: Rupert")
+	gittest.Tag(t, "v1.0.0")
+
+	real, ghost := version.New(1, 0, 0), version.New(7, 0, 0)
+
+	_, err := gen.entriesFor([]*version.Version{ghost, real}, []int{0, 1})
+	require.Error(t, err, "first entry fails")
+	assert.Contains(t, err.Error(), "7.0.0")
+
+	_, err = gen.entriesFor([]*version.Version{real, ghost}, []int{0, 1})
+	require.Error(t, err, "a worker entry fails")
+	assert.Contains(t, err.Error(), "7.0.0")
+
+	entries, err := gen.entriesFor([]*version.Version{real}, []int{0})
+	require.NoError(t, err)
+	assert.Equal(t, "1.0.0", entries[0].DisplayVersion())
+}
