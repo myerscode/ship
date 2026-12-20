@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/myerscode/ship/internal/support/logger"
 )
 
 // Version represents a semantic version
@@ -41,16 +43,19 @@ func Parse(versionStr string) (*Version, error) {
 
 	major, err := strconv.Atoi(matches[1])
 	if err != nil {
+		logger.Debug("Ignoring a version whose number does not fit an int", "version", versionStr)
 		return nil, fmt.Errorf("invalid major version: %s", matches[1])
 	}
 
 	minor, err := strconv.Atoi(matches[2])
 	if err != nil {
+		logger.Debug("Ignoring a version whose number does not fit an int", "version", versionStr)
 		return nil, fmt.Errorf("invalid minor version: %s", matches[2])
 	}
 
 	patch, err := strconv.Atoi(matches[3])
 	if err != nil {
+		logger.Debug("Ignoring a version whose number does not fit an int", "version", versionStr)
 		return nil, fmt.Errorf("invalid patch version: %s", matches[3])
 	}
 
@@ -192,24 +197,38 @@ func comparePreRelease(a, b string) int {
 	return 0
 }
 
+// compareIdentifier compares two pre-release identifiers. Numeric identifiers have no length
+// limit in the grammar, so they compare by digit count (the grammar forbids leading zeros) and
+// then lexically instead of being converted to an integer.
 func compareIdentifier(a, b string) int {
-	an, aErr := strconv.ParseUint(a, 10, 64)
-	bn, bErr := strconv.ParseUint(b, 10, 64)
+	aNum, bNum := isNumeric(a), isNumeric(b)
 	switch {
-	case aErr == nil && bErr == nil:
-		switch {
-		case an < bn:
-			return -1
-		case an > bn:
+	case aNum && bNum:
+		if len(a) != len(b) {
+			if len(a) < len(b) {
+				return -1
+			}
 			return 1
 		}
-		return 0
-	case aErr == nil:
+		return strings.Compare(a, b)
+	case aNum:
 		return -1
-	case bErr == nil:
+	case bNum:
 		return 1
 	}
 	return strings.Compare(a, b)
+}
+
+func isNumeric(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // IsGreaterThan returns true if v > other
