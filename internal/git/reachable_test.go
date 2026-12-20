@@ -29,7 +29,7 @@ func TestGetReachableTags_SkipsTagsOnUnmergedBranches(t *testing.T) {
 
 	all, err := svc.GetAllTags()
 	require.NoError(t, err)
-	assert.Len(t, all, 3)
+	assert.Equal(t, []string{"1.0.0", "1.0.1", "1.5.0"}, versionStrings(all))
 }
 
 func TestGetReachableTags_EmptyRepositoryHasNone(t *testing.T) {
