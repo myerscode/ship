@@ -84,3 +84,37 @@ func TestTagDates_TaggerlessAnnotatedTagFallsBackToTargetCommitDate(t *testing.T
 	require.NoError(t, err)
 	assert.True(t, single.Equal(want), "got %s", single)
 }
+
+func TestGetTagDates_BothPrefixesUsesTagReachableFromHead(t *testing.T) {
+	gittest.InitRepository(t)
+	git := func(args ...string) {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-c", "tag.gpgSign=false"}, args...)...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	commit := func(file, msg, date string) {
+		t.Setenv("GIT_COMMITTER_DATE", date)
+		t.Setenv("GIT_AUTHOR_DATE", date)
+		gittest.WriteFile(t, file, file, 0644)
+		gittest.StageFile(t, file)
+		gittest.Commit(t, msg)
+	}
+
+	commit("a.txt", "feat: Rupert feature", "2024-01-01T10:00:00Z")
+	git("tag", "v1.0.0")
+	git("checkout", "-q", "-b", "gerald")
+	commit("b.txt", "feat: Gerald feature", "2025-06-06T10:00:00Z")
+	git("tag", "1.0.0")
+	git("checkout", "-q", "-")
+
+	svc := NewService(Config{Path: "."})
+	dates, err := svc.GetTagDates()
+	require.NoError(t, err)
+	assert.True(t, dates["1.0.0"].Equal(time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)), "reachable v1.0.0, got %s", dates["1.0.0"])
+
+	// Once both are reachable the unprefixed tag wins, as in resolveVersionTag.
+	git("merge", "-q", "--no-edit", "gerald")
+	dates, err = svc.GetTagDates()
+	require.NoError(t, err)
+	assert.True(t, dates["1.0.0"].Equal(time.Date(2025, 6, 6, 10, 0, 0, 0, time.UTC)), "both reachable, got %s", dates["1.0.0"])
+}
