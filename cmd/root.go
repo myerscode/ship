@@ -2,8 +2,10 @@ package cmd
 
 import (
 	"fmt"
+	"github.com/myerscode/ship/internal/support/config"
 	"github.com/myerscode/ship/internal/support/logger"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"sort"
@@ -153,17 +155,22 @@ func initConfig() {
 			loadedConfigFiles = append(loadedConfigFiles, cfgFile)
 		}
 	} else {
-		candidates := []string{configFileName}
-		// No home directory (e.g. $HOME unset in a container) just means no home config.
-		if home, err := os.UserHomeDir(); err == nil {
-			candidates = []string{filepath.Join(home, configFileName), configFileName}
+		// Lowest precedence first: home, then the --directory repo's project file, then the cwd's.
+		var home string
+		if h, err := os.UserHomeDir(); err == nil { // no home (e.g. $HOME unset in a container) just means no home config
+			home = h
 		}
-		for _, path := range candidates {
-			if len(loadedConfigFiles) > 0 && sameFile(loadedConfigFiles[0], path) {
-				continue // cwd is $HOME: do not load the same file twice
+		load := func(path string) bool {
+			if path == "" || configErr != nil {
+				return false
+			}
+			for _, loaded := range loadedConfigFiles {
+				if sameFile(loaded, path) {
+					return false // e.g. cwd is $HOME: do not load the same file twice
+				}
 			}
 			if _, err := os.Stat(path); err != nil {
-				continue
+				return false
 			}
 			viper.SetConfigFile(path)
 			read := viper.MergeInConfig
@@ -172,10 +179,17 @@ func initConfig() {
 			}
 			if err := read(); err != nil {
 				configErr = fmt.Errorf("cannot parse config file %s: %w", path, err)
-				break
+				return false
 			}
 			loadedConfigFiles = append(loadedConfigFiles, path)
+			return true
 		}
+		if home != "" {
+			load(filepath.Join(home, configFileName))
+		}
+		// Flags are not bound to viper yet, so resolve --directory > env > home config by hand.
+		load(directoryProjectConfig(requestedDirectory()))
+		load(configFileName)
 	}
 
 	if configErr == nil {
@@ -192,6 +206,42 @@ func initConfig() {
 	// Keys use hyphens (dry-run) but env vars use underscores (SHIP_DRY_RUN).
 	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
 	viper.AutomaticEnv()
+}
+
+// requestedDirectory resolves the --directory value before viper is bound to the flags:
+// the flag, then SHIP_DIRECTORY, then a directory set in the config loaded so far.
+func requestedDirectory() string {
+	if f := rootCmd.PersistentFlags().Lookup("directory"); f != nil && f.Changed {
+		return f.Value.String()
+	}
+	if v := os.Getenv(config.EnvVarName("directory")); v != "" {
+		return v
+	}
+	if viper.InConfig("directory") {
+		return viper.GetString("directory")
+	}
+	return "."
+}
+
+// repoTopLevel returns the top-level directory of the git repository containing dir, or "".
+func repoTopLevel(dir string) string {
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return ""
+	}
+	return filepath.FromSlash(strings.TrimSpace(string(out)))
+}
+
+// directoryProjectConfig is the project config of the repository at dir. It is "" when
+// dir is not a repository, and for the default ".".
+func directoryProjectConfig(dir string) string {
+	if dir == "." {
+		return "" // the default: the cwd file is loaded on its own
+	}
+	if top := repoTopLevel(dir); top != "" {
+		return filepath.Join(top, configFileName)
+	}
+	return ""
 }
 
 func sameFile(a, b string) bool {

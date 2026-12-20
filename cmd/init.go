@@ -37,11 +37,15 @@ func init() {
 
 func runInit(cmd *cobra.Command, args []string) error {
 	dir := viper.GetString("directory")
-	configPath := filepath.Join(dir, configFileName)
 	dryRun := viper.GetBool("dry-run")
 
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("invalid directory: %s is not an existing directory", dir)
+	}
+	// Write where `ship --directory <dir>` looks for the project file.
+	configPath := filepath.Join(dir, configFileName)
+	if p := directoryProjectConfig(dir); p != "" {
+		configPath = p
 	}
 
 	if _, err := os.Stat(configPath); err == nil && !dryRun {
