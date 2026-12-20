@@ -354,3 +354,30 @@ func TestIsClean_SeesUntrackedWhenConfiguredToHideThem(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, clean)
 }
+
+func TestSigning_SSHKeyNeedsNoGpgFormatConfig(t *testing.T) {
+	if _, err := exec.LookPath("ssh-keygen"); err != nil {
+		t.Skip("ssh-keygen not available")
+	}
+	userGitConfig(t, "")
+	key := filepath.Join(t.TempDir(), "id")
+	out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	dir := newRepo(t)
+	svc := NewService(Config{Path: dir, SigningKey: key + ".pub", UserName: "Arthur", UserEmail: "arthur@example.com"})
+	require.NoError(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
+	assert.Contains(t, run(t, dir, "cat-file", "-p", "refs/tags/v1.0.0"), "BEGIN SSH SIGNATURE")
+
+	require.NoError(t, svc.CommitEmpty("Arthur", "arthur@example.com", "chore: signed"))
+	assert.Contains(t, run(t, dir, "cat-file", "-p", "HEAD"), "BEGIN SSH SIGNATURE")
+}
+
+func TestIsSSHSigningKey(t *testing.T) {
+	for key, want := range map[string]bool{
+		"/home/rupert/.ssh/id_ed25519": true, "~/key.pub": true, "ssh-ed25519 AAAA": true, "key::ssh-ed25519 AAAA": true,
+		"ABCD1234": false, "rupert@example.com": false, "ABCD1234!": false, "": false,
+	} {
+		assert.Equal(t, want, isSSHSigningKey(key), key)
+	}
+}
