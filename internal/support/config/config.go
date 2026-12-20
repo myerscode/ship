@@ -171,6 +171,25 @@ func GetBumpConfig() BumpConfig {
 	}
 }
 
+// ReleaseConfig contains configuration specific to the release command: the bump and
+// changelog settings it combines, plus its own.
+type ReleaseConfig struct {
+	BumpConfig
+	Output        string
+	Template      string
+	ReleaseCommit bool
+}
+
+// GetReleaseConfig extracts release-specific configuration from viper
+func GetReleaseConfig() ReleaseConfig {
+	return ReleaseConfig{
+		BumpConfig:    GetBumpConfig(),
+		Output:        viper.GetString("output"),
+		Template:      viper.GetString("changelog-template"),
+		ReleaseCommit: viper.GetBool("release-commit"),
+	}
+}
+
 // GetChangelogConfig extracts changelog-specific configuration from viper
 func GetChangelogConfig() ChangelogConfig {
 	return ChangelogConfig{
