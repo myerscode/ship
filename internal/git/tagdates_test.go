@@ -43,3 +43,15 @@ func TestCleanGitEnv_DropsRedirectingVariables(t *testing.T) {
 	got := cleanGitEnv([]string{"PATH=/bin", "GIT_DIR=/x", "GIT_WORK_TREE=/y", "HOME=/h"})
 	assert.Equal(t, []string{"PATH=/bin", "HOME=/h"}, got)
 }
+
+func TestParseTagDates_UsesLocalTimeZone(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("Arthur", 10*60*60)
+	t.Cleanup(func() { time.Local = old })
+
+	// 23:30 at -05:00 is 15:30 the next day in the +10:00 local zone.
+	recs := parseTagDates("v1.0.0\t2024-01-01T23:30:00-05:00\n")
+	require.Len(t, recs, 1)
+	assert.Equal(t, "2024-01-02", recs[0].date.Format("2006-01-02"))
+	assert.Equal(t, time.Local, recs[0].date.Location())
+}
