@@ -14,10 +14,16 @@ ship changelog [flags]
 ## How It Works
 
 - If no changelog exists, creates one with entries for all tags
-- If a changelog exists, adds an entry for every tag newer than the newest versioned entry that is missing from the file, not just the latest tag
+- If a changelog exists, adds an entry for every tag newer than the newest versioned entry that is missing from the file, not just the latest tag. A file that contains only an `## [Unreleased]` entry gets every missing tag
 - New entries are inserted after an `## [Unreleased]` entry, so Unreleased stays on top
 - Existing content is preserved
+- When the file is already up to date, `update` prints `nothing to add` and exits 0
 - Use `--regenerate` to rebuild from scratch
+- Only tags reachable from `HEAD` are used, for create, update and regenerate alike
+- Entry dates use the local time zone (`TZ` is honoured), for historical tags and the upcoming version
+- A stable release (`1.2.0`) is measured from the previous stable tag, so it collects everything since `1.1.0` even when `1.2.0-rc.1` exists. A pre-release is measured from the previous tag of any kind
+- Ship's own release commits (`chore: update changelog for vX.Y.Z` and `vX.Y.Z release`) are left out of generated sections, so `--regenerate` matches what incremental updates produced. A custom `git-commit-message` or release commit message is not recognised
+- Writes are atomic: the file is replaced in one step, never left half written
 
 ### Commit Categorisation
 
@@ -54,7 +60,7 @@ The mapping is fully customisable via `changelog-types` and `exclude-types` in `
 
 `--output` and `--template` are persistent flags, so they also work on subcommands such as `show`, where `--template` renders the markdown output (JSON is unaffected).
 
-The `--reformat` and `--validate` flags are mutually exclusive with each other and with the default generate/update behaviour.
+The `--reformat` and `--validate` flags are mutually exclusive with each other and with the default generate/update behaviour. They are mode flags only: they are not configuration keys and are not read from `.ship.yaml` or `SHIP_` environment variables.
 
 ## Examples
 
@@ -93,9 +99,9 @@ ship changelog --reformat --dry-run
 ship changelog --reformat --auto-approve
 ```
 
-Reformat only changes formatting. Version entries, dates, sections, commit descriptions, scopes, hashes and bodies are preserved, along with the file header, a UTF-8 BOM and CRLF line endings. A `[YANKED]` suffix on a version heading is kept.
+Reformat is idempotent: running it twice gives the same file. Reformat only changes formatting. Version entries, dates, sections, commit descriptions, scopes, hashes and bodies are preserved, along with the file header, a UTF-8 BOM and CRLF line endings. A `[YANKED]` suffix on a version heading is kept.
 
-Reformat refuses to write, and reports an error, if the result would lose anything the parser read, for example a custom template that drops sections or commits. Lines the parser does not recognise are attached to the preceding commit as body text, and bullet markers and unbracketed headings are normalised (`* x` becomes `- x`, `## 0.9.0` becomes `## [0.9.0]`), so run with `--dry-run` first on hand-edited files. To rebuild from git history instead, use `ship changelog --regenerate`.
+Before writing, reformat re-parses its own output and compares it with what it read: versions, dates, links, suffixes, sections and their order, commit descriptions, and hashes must all match. It refuses to write, and reports an error, if anything would be lost, for example a custom template that drops sections or commits. Lines the parser does not recognise are attached to the preceding commit as body text, and bullet markers and unbracketed headings are normalised (`* x` becomes `- x`, `## 0.9.0` becomes `## [0.9.0]`), so run with `--dry-run` first on hand-edited files. To rebuild from git history instead, use `ship changelog --regenerate`.
 
 ### What the parser recognises
 
@@ -107,14 +113,19 @@ The same parser backs `--reformat`, `--validate`, `show` and the update operatio
 | `## [1.2.3] - January 2, 2025 [YANKED]` | Version entry, `[YANKED]` suffix preserved |
 | `## 1.2.3 - January 2, 2025` | Version entry with an unbracketed version |
 | `## [1.2.3](url) (January 2, 2025)`, `## [1.2.3] -- January 2, 2025` | Version entry; the link target is kept and `--` or an en/em dash also works as the separator |
+| `## [1.2.3]` at `#` or `###` level | Version entry. Headings at `h1` (conventional-changelog) and `h3` (standard-version) level are recognised as well as `h2` |
+| `1.2.3 (2025-01-02)` followed by a `---` or `===` underline | Setext-style version heading |
+| `## [1.2.3]` with `[1.2.3]: url` defined below | Reference-style link; the target is kept |
 | `## [v0.8]` | Non-semver heading, kept as a label with a warning |
 | `## [Unreleased]` | Entry without a version (case-insensitive) |
 | `### Section Name` | Section inside an entry |
-| `- description`, `- **scope**: description` | Commit. Bullets may use `-`, `*` or `+`, and only count inside a `###` section. A trailing `([abc1234](url))` or an 8-digit `(abc12345)` is read as the hash |
+| `- description`, `- **scope**: description`, `- **scope:** description` | Commit. Bullets may use `-`, `*` or `+`, and only count inside a `###` section. Both the `**scope**:` and `**scope:**` styles are read |
+| `([abc1234](url))` at the end of a commit | Linked hash: 7 to 40 hex characters. When the link points at `/commit/<full-hash>`, the full hash is taken from the URL and the link is preserved |
+| `(abc12345)` at the end of a commit | Bare hash, read only when it is exactly 8 hex characters. Anything else stays part of the description |
 | Any other non-bullet line after a commit | Commit body, indented or not |
 | `[1.0.0]: url` | Link-reference footer |
 
-Fenced code blocks are not parsed as headings or commits. Anything before the first `## [` heading is the header. A custom template must emit a recognisable version heading, e.g. `## [version]` or `## version` (as in the example below), otherwise its output cannot be parsed back and later `update`, `reformat`, `validate` and `show` runs will not see the entries.
+Fenced code blocks are not parsed as headings or commits, and an unclosed fence runs to the end of the file instead of breaking parsing. The header is everything before the first version heading, including unbracketed ones such as `## 1.2.3`. Reformat always leaves a blank line between the header and the first entry. A custom template must emit a recognisable version heading, e.g. `## [version]` or `## version` (as in the example below), otherwise its output cannot be parsed back and later `update`, `reformat`, `validate` and `show` runs will not see the entries.
 
 ## Validate
 
@@ -127,6 +138,8 @@ Checks performed:
 - Every tagged version has a corresponding changelog entry (compares with git tags)
 - No empty sections (section heading with no items)
 - Dates are present and parseable
+
+`--validate` reads only the changelog file and git tags; it does not take a config key.
 
 ```bash
 # Validate the default CHANGELOG.md
@@ -206,12 +219,15 @@ All show commands read from the path specified by `--output` (default `CHANGELOG
 
 ### JSON shape
 
-A single version or `--latest` prints one object; a range prints an array of them. `sections` is an empty array (`[]`) when an entry has no commits. Characters such as `<` and `&` are not HTML-escaped. `scope`, `hash` and `body` are omitted when empty.
+A single version or `--latest` prints one object; a range prints an array of them. `sections` is an empty array (`[]`) when an entry has no commits. Characters such as `<` and `&` are not HTML-escaped. `scope`, `hash` and `body` are omitted when empty, and so are an entry's `notes`, `link` and `suffix`.
 
 ```json
 {
   "version": "1.1.0",
   "date": "December 14, 2026",
+  "link": "https://github.com/myerscode/ship/compare/v1.0.0...v1.1.0",
+  "suffix": "[YANKED]",
+  "notes": "Text between the heading and the first section.",
   "sections": [
     {
       "name": "Bug Fixes",
@@ -271,7 +287,7 @@ Templates receive a `ChangelogData` context with the following structure:
   .Link       string            — heading link target (e.g. compare URL), if the entry had one
   .Suffix     string            — trailing heading metadata, e.g. "[YANKED]"
   .Notes      string            — verbatim text between the heading and the first section
-.Footer       string            — link-reference definitions, appended after the template output
+.Footer       string            — link-reference definitions. appended after the template output. A custom template may also place it itself with `.Footer`
 ```
 
 ### Available template functions
