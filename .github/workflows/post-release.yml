@@ -10,11 +10,13 @@ permissions:
 
 jobs:
   # The shared go-post-release workflow updates the README's go install line
-  # and CHANGELOG.md through a pull request that squash-merges itself.
+  # through a pull request that squash-merges itself.
   update-docs:
-    uses: myerscode/workflows/.github/workflows/go-post-release.yml@v1
+    uses: myerscode/workflows/.github/workflows/go-post-release.yml@bb64dd5f47fc2f217d5b04800c06010a41923bf6 # v1
     with:
       tag: ${{ github.event.release.tag_name }}
+      # ship release already writes the changelog entry before tagging.
+      changelog: false
       replacements: |
         README.md :: (?m)go install github\.com/myerscode/ship(@(v[0-9.]+|latest))?$ :: go install github.com/myerscode/ship@{tag}
     secrets:
