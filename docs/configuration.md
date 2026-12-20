@@ -36,7 +36,7 @@ repository-url: "https://github.com/user/repo"
 
 ### CLI-only options
 
-These mode flags are read from the command line only. They are not configuration keys, so neither `.ship.yaml` nor a `SHIP_` environment variable can turn them on, and a `regenerate:` or `show-latest:` line in a config file is reported as an unknown key:
+These mode flags are read from the command line only. They are not configuration keys, so neither `.ship.yaml` nor a `SHIP_` environment variable can turn them on, and a `regenerate:`, `latest:` or `format:` line in a config file is reported as an unknown key:
 
 - `ship changelog --reformat`, `--validate` and `--regenerate` (see [changelog](commands/changelog.md))
 - `ship changelog show --latest` and `--format`
@@ -70,7 +70,7 @@ export SHIP_EXCLUDE_TYPES="chore,style"
 | `force-bump` | `false` | `SHIP_FORCE_BUMP` | Force version bump |
 | `type` | `patch` | `SHIP_TYPE` | Bump type |
 | `bump-version` | | `SHIP_BUMP_VERSION` | Exact version |
-| `allow-shallow` | `false` | `SHIP_ALLOW_SHALLOW` | Allow `bump`, `release` and changelog generation in a shallow clone (also `--allow-shallow` on `bump` and `release`). Without it a shallow clone is always an error |
+| `allow-shallow` | `false` | `SHIP_ALLOW_SHALLOW` | Allow `bump`, `release` and changelog generation in a shallow clone (also `--allow-shallow` on `bump` and `release`). Without it, generation, `bump` and `release` fail in a shallow clone; `--reformat`, `show` and `--validate` still work |
 | `output` | `CHANGELOG.md` | `SHIP_OUTPUT` | Changelog file |
 | `commit` | `false` | `SHIP_COMMIT` | Auto-commit changelog |
 | `changelog-template` | | `SHIP_CHANGELOG_TEMPLATE` | Path to custom template file |
