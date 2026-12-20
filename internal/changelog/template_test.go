@@ -3,6 +3,7 @@ package changelog
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"text/template"
 
@@ -555,4 +556,16 @@ func TestRender_GeneratedCommitsStillUseRepositoryURL(t *testing.T) {
 	out, err := Render(DefaultTemplate(), NewChangelogData("", []ChangelogEntry{e}))
 	require.NoError(t, err)
 	assert.Contains(t, out, "([abcdef12](https://example.test/arthur/commit/abcdef1234567890))")
+}
+
+func TestRender_DoesNotDuplicateFooterRenderedByTemplate(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n[1.0.0]: https://example.test/1\n"
+	cl, err := Parse(in)
+	require.NoError(t, err)
+	tmpl, err := template.New("t").Funcs(templateFuncMap()).Parse("{{.Header}}{{range .Entries}}## [{{.Version}}] - {{.Date}}\n\n{{range .Sections}}### {{.Name}}\n\n{{range .Commits}}- {{.Description}}\n{{end}}{{end}}{{end}}\n{{.Footer}}\n")
+	require.NoError(t, err)
+	out, err := Render(tmpl, NewChangelogData(cl.Header, cl.Entries).WithFooter(cl.Footer))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(out, "[1.0.0]: https://example.test/1"))
+	assert.NoError(t, VerifyNoLoss(cl, in, out))
 }

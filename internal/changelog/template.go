@@ -253,7 +253,8 @@ func Render(tmpl *template.Template, data ChangelogData) (string, error) {
 		return "", fmt.Errorf("template rendering failed: %w", err)
 	}
 	out := buf.String()
-	if data.Footer != "" {
+	// A template that renders {{.Footer}} itself already ends with it.
+	if data.Footer != "" && !strings.HasSuffix(strings.TrimRight(out, "\r\n"), data.Footer) {
 		out = strings.TrimRight(out, "\n") + "\n\n" + data.Footer + "\n"
 	}
 	return out, nil
