@@ -54,3 +54,41 @@ func TestVerifyNoLoss_RefusalNamesVersionAndCommit(t *testing.T) {
 	assert.Contains(t, err.Error(), "Rupert thing")
 	assert.Contains(t, err.Error(), "1.0.0")
 }
+
+func verifyRendered(t *testing.T, in string) error {
+	t.Helper()
+	parsed, err := Parse(in)
+	require.NoError(t, err)
+	out, err := Render(DefaultTemplate(), NewChangelogData(parsed.Header, parsed.Entries).WithFooter(parsed.Footer))
+	require.NoError(t, err)
+	return VerifyNoLoss(parsed, in, out)
+}
+
+func TestVerifyNoLoss_RefusesContentTheRendererMoves(t *testing.T) {
+	cases := map[string]struct{ in, want string }{
+		"paragraph under a section": {
+			"## [1.0.0] - 2024-01-01\n\n### Added\n\nRupert wrote this paragraph.\n\n- Gerald\n", "line 5",
+		},
+		"comment split around a bullet": {
+			"## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n<!--\n- Gerald\n-->\n", "line 7",
+		},
+		"section inside details": {
+			"## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n<details>\n\n### Internal\n\n- Gerald\n\n</details>\n", "line 9",
+		},
+		"text after the footer": {
+			"## [1.0.0] - 2024-01-01\n\n### Added\n\n- Rupert\n\n[1.0.0]: https://example.test/1\n\nArthur's closing words.\n", "line 9",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := verifyRendered(t, c.in)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.want)
+		})
+	}
+}
+
+func TestVerifyNoLoss_AllowsPlainHTMLAndReorderedSections(t *testing.T) {
+	in := "## [1.0.0] - 2024-01-01\n\nNotes <!-- inline -->.\n\n### Fixed\n\n- Gerald\n  <details>\n  <summary>more</summary>\n  text\n  </details>\n\n### Added\n\n- Rupert\n"
+	assert.NoError(t, verifyRendered(t, in))
+}
