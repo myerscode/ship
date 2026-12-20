@@ -490,6 +490,16 @@ func TestIsShipReleaseCommit(t *testing.T) {
 	}
 }
 
+func TestIsShipReleaseCommit_ChangelogCommitMessage(t *testing.T) {
+	assert.True(t, isShipReleaseCommit("docs: update CHANGELOG.md"), "default message")
+	assert.False(t, isShipReleaseCommit("docs: Rupert notes"))
+
+	viper.Set("git-commit-message", "chore: Gerald changelog")
+	t.Cleanup(func() { viper.Set("git-commit-message", "") })
+	assert.True(t, isShipReleaseCommit("chore: Gerald changelog\n\nbody"), "configured message")
+	assert.False(t, isShipReleaseCommit("chore: Arthur changelog"))
+}
+
 func TestGenerate_ExcludesShipReleaseCommits(t *testing.T) {
 	gen := newTestGenerator(t)
 	for i, msg := range []string{"feat: Rupert", "chore: update changelog for v1.0.0", "v1.0.0 release", "fix: Gerald"} {
