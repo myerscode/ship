@@ -87,4 +87,4 @@ go build -o ship
 go test ./...
 ```
 
-The test suite needs git 2.32 or newer; running ship itself needs only 2.15.
+The test suite needs git 2.34 or newer (SSH signing tests, unless `ssh-keygen` is absent); running ship itself needs only 2.15.
