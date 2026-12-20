@@ -105,6 +105,11 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 		if versionErr != nil && !(!opts.Bump.Force && noNewCommits(versionService, currentVersion)) {
 			return nil, versionErr
 		}
+		if newVersion != nil {
+			if err := gitSvc.EnsureTagFree(newVersion); err != nil {
+				return nil, err
+			}
+		}
 		// Same check as a real release so CI previews fail the way the release would.
 		if err := gitSvc.ValidateClean(); err != nil {
 			return nil, err
@@ -115,6 +120,10 @@ func ExecuteRelease(opts ReleaseOptions, deps *Deps) (*ReleaseResult, error) {
 	// For actual release, fail if version calculation failed
 	if versionErr != nil {
 		return nil, versionErr
+	}
+
+	if err := gitSvc.EnsureTagFree(newVersion); err != nil {
+		return nil, err
 	}
 
 	if err := gitSvc.ValidateClean(); err != nil {
