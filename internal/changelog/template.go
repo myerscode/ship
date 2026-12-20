@@ -245,6 +245,12 @@ func convertCommit(c git.ConventionalCommit) TemplateCommit {
 	}
 }
 
+// endsWithBlock reports whether text ends with block on lines of its own.
+func endsWithBlock(text, block string) bool {
+	text = strings.TrimRight(text, "\r\n")
+	return text == block || strings.HasSuffix(text, "\n"+block)
+}
+
 // Render executes the given template with the provided data and returns the rendered string.
 // It never writes to disk directly — the caller handles file I/O.
 func Render(tmpl *template.Template, data ChangelogData) (string, error) {
@@ -254,7 +260,7 @@ func Render(tmpl *template.Template, data ChangelogData) (string, error) {
 	}
 	out := buf.String()
 	// A template that renders {{.Footer}} itself already ends with it.
-	if data.Footer != "" && !strings.HasSuffix(strings.TrimRight(out, "\r\n"), data.Footer) {
+	if data.Footer != "" && !endsWithBlock(out, data.Footer) {
 		out = strings.TrimRight(out, "\n") + "\n\n" + data.Footer + "\n"
 	}
 	return out, nil

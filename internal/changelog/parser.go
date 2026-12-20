@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/myerscode/ship/internal/git"
 	"github.com/myerscode/ship/internal/support/logger"
@@ -57,7 +59,7 @@ var (
 	// ([abc12345](url)) when a repository URL is set, or a bare (abc12345).
 	// A bare hash must be exactly 8 hex digits so a description legitimately
 	// ending in e.g. "(1234567)" is left alone.
-	hashLinkRegex = regexp.MustCompile(`\s*\((?:\[([a-f0-9]{7,40})\]\(([^)]*)\)|([a-f0-9]{8}))\)\s*$`)
+	hashLinkRegex = regexp.MustCompile(`\s*\((?:\[([a-f0-9]{7,40})\]\(([^)]+)\)|([a-f0-9]{8}))\)\s*$`)
 
 	// commitURLHashRegex extracts the full hash from a ".../commit/<hash>" link target.
 	commitURLHashRegex = regexp.MustCompile(`/commit/([a-f0-9]{7,40})$`)
@@ -104,7 +106,7 @@ func parseHeadingText(text string, level int) *heading {
 		rest = "(" + h.link + ")" + rest
 		h.link = ""
 	}
-	if rest != "" && !strings.HasPrefix(rest, " ") && !strings.HasPrefix(rest, "\t") && !strings.HasPrefix(rest, "(") {
+	if first, _ := utf8.DecodeRuneInString(rest); rest != "" && first != '(' && !unicode.IsSpace(first) {
 		return nil
 	}
 	rest = strings.TrimSpace(rest)
@@ -120,8 +122,15 @@ func parseHeadingText(text string, level int) *heading {
 		rest = sm[1]
 		h.suffix = strings.TrimSpace(sm[2])
 	}
-	if strings.HasPrefix(rest, "(") && strings.HasSuffix(rest, ")") {
+	// Strip every enclosing pair so a re-render ("- <date>") reads back the same.
+	for strings.HasPrefix(rest, "(") && strings.HasSuffix(rest, ")") {
 		rest = strings.TrimSpace(rest[1 : len(rest)-1])
+	}
+	// What the parentheses held may itself end in brackets, which a re-render
+	// would read back as suffix.
+	if sm := headingSuffixRegex.FindStringSubmatch(rest); sm != nil {
+		rest = sm[1]
+		h.suffix = strings.TrimSpace(sm[2] + " " + h.suffix)
 	}
 	// A bare "1.0 Something" or "1.0 (Something)" is a heading about something
 	// else: without brackets or a separator the tail must be a date.

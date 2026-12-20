@@ -569,3 +569,11 @@ func TestRender_DoesNotDuplicateFooterRenderedByTemplate(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(out, "[1.0.0]: https://example.test/1"))
 	assert.NoError(t, VerifyNoLoss(cl, in, out))
 }
+
+func TestRender_FooterIsNotMistakenForTrailingTextOfTheSameEnding(t *testing.T) {
+	tmpl, err := template.New("t").Parse("{{range .Entries}}## [{{.Version}}]\n\nSee Arthur[0]:0\n{{end}}")
+	require.NoError(t, err)
+	out, err := Render(tmpl, NewChangelogData("x\n", []ChangelogEntry{{Version: version.New(1, 0, 0)}}).WithFooter("[0]:0"))
+	require.NoError(t, err)
+	assert.True(t, strings.HasSuffix(out, "\n\n[0]:0\n"), out)
+}
