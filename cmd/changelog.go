@@ -103,6 +103,10 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 		}
 
 		logger.Success("Changelog reformatted successfully", "file", outputPath)
+		if cfg.Commit {
+			gitSvc := git.NewService(git.Config{Path: cfg.Directory, SigningKey: cfg.SigningKey})
+			return commitChangelog(gitSvc, cfg, outputRel)
+		}
 		return nil
 	}
 
@@ -209,13 +213,19 @@ func runChangelog(cmd *cobra.Command, args []string) error {
 	}
 
 	if cfg.Commit {
-		logger.Info("Committing changelog to git", "file", outputRel)
-		if err := gitSvc.Commit(outputRel, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
-			return fmt.Errorf("failed to commit changelog: %w", err)
-		}
-		logger.Success("Changelog committed successfully")
+		return commitChangelog(gitSvc, cfg, outputRel)
 	}
 
+	return nil
+}
+
+// commitChangelog commits the written changelog file.
+func commitChangelog(gitSvc *git.Service, cfg config.ChangelogConfig, outputRel string) error {
+	logger.Info("Committing changelog to git", "file", outputRel)
+	if err := gitSvc.Commit(outputRel, cfg.GitUserName, cfg.GitUserEmail, cfg.GitCommitMessage); err != nil {
+		return fmt.Errorf("failed to commit changelog: %w", err)
+	}
+	logger.Success("Changelog committed successfully")
 	return nil
 }
 

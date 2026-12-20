@@ -203,3 +203,30 @@ func TestValidateIgnoresTagsOnUnmergedBranches(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+func TestReformatCommitCommitsTheFile(t *testing.T) {
+	resetState(t)
+	taggedRepo(t)
+	_, err := runRoot(t, "changelog", "--regenerate", "--auto-approve")
+	require.NoError(t, err)
+	content, err := os.ReadFile("CHANGELOG.md")
+	require.NoError(t, err)
+	starred := strings.ReplaceAll(string(content), "\n- ", "\n* ")
+	require.NotEqual(t, string(content), starred)
+	require.NoError(t, os.WriteFile("CHANGELOG.md", []byte(starred), 0o600))
+	require.NoError(t, exec.Command("git", "add", "CHANGELOG.md").Run())
+	gittest.Commit(t, "docs: star bullets")
+
+	_, err = runRoot(t, "changelog", "--reformat", "--commit", "--auto-approve")
+
+	require.NoError(t, err)
+	status, err := exec.Command("git", "status", "--porcelain", "--untracked-files=no").Output()
+	require.NoError(t, err)
+	assert.Empty(t, strings.TrimSpace(string(status)))
+	subject, err := exec.Command("git", "log", "-1", "--format=%s").Output()
+	require.NoError(t, err)
+	assert.Equal(t, "docs: update CHANGELOG.md", strings.TrimSpace(string(subject)))
+	got, err := os.ReadFile("CHANGELOG.md")
+	require.NoError(t, err)
+	assert.Equal(t, string(content), string(got))
+}
