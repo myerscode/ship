@@ -234,7 +234,10 @@ func parseCommits(commits []git.Commit) []git.ConventionalCommit {
 		if isShipReleaseCommit(commit.Message) {
 			continue
 		}
-		conventionalCommits = append(conventionalCommits, *git.ParseConventionalCommit(commit))
+		cc := git.ParseConventionalCommit(commit)
+		cc.Description = neutraliseMarkdown(cc.Description)
+		cc.Body = neutraliseMarkdown(cc.Body)
+		conventionalCommits = append(conventionalCommits, *cc)
 	}
 	return conventionalCommits
 }
