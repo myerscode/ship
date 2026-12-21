@@ -1,0 +1,86 @@
+name: Record demos
+
+# Re-records the documentation GIFs with VHS from the tapes in vhs/.
+#
+# On main (a push that touches the tapes or the code they show, or a manual
+# run) it opens a pull request with the new recordings. A GIF is never
+# byte-identical across runs, so the recordings are reviewed rather than
+# committed straight to main; merging the pull request publishes them through
+# deploy-docs.yml.
+#
+# On a pull request that changes the tapes it only records them and uploads
+# the GIFs as an artifact, so a tape change can be previewed before it merges.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" enabled
+# under Settings → Actions → General.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "vhs/**"
+      - "cmd/**"
+      - "internal/**"
+      - "Makefile"
+      - ".github/workflows/vhs.yml"
+  pull_request:
+    paths:
+      - "vhs/**"
+      - "Makefile"
+      - ".github/workflows/vhs.yml"
+
+permissions: {}
+
+concurrency:
+  group: vhs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      # With no tape path the action only installs vhs, ffmpeg and
+      # JetBrains Mono; the Makefile then records every tape the same way it
+      # does locally.
+      - name: Install VHS
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073 # v3
+
+      - name: Record the tapes
+        run: make gifs
+
+      - name: Upload the recordings
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gifs
+          path: docs/gifs/*.gif
+
+      - name: Open a pull request with the new recordings
+        if: github.event_name != 'pull_request'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
+        with:
+          # The PAT so the pull request runs the checks a GITHUB_TOKEN one skips.
+          token: ${{ secrets.NIGHTLY_UPDATE_TOKEN || github.token }}
+          author: Fred Myerscough <oniice@gmail.com>
+          committer: GitHub <noreply@github.com>
+          branch: vhs/recordings
+          delete-branch: true
+          add-paths: docs/gifs/*.gif
+          commit-message: "docs: re-record the demo GIFs"
+          title: "docs: re-record the demo GIFs"
+          body: |
+            Recorded by VHS from `vhs/*.tape` against the current build, triggered by `${{ github.event_name }}` on `${{ github.sha }}`.
+
+            Review the GIFs in the diff; merging publishes them to the docs site through the docs deploy.
