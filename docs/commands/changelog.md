@@ -11,6 +11,8 @@ Generates or updates CHANGELOG.md following the [Keep a Changelog](https://keepa
 ship changelog [flags]
 ```
 
+![ship changelog: creates CHANGELOG.md with an entry per tagged release after a confirmation prompt, then ship changelog --validate reports no issues](/ship/assets/gifs/changelog.gif)
+
 ## How It Works
 
 - If no changelog exists, creates one with entries for all reachable tags. This needs at least one tag. With no tags in the repository it stops with `no tags found in repository — create some tags first using 'ship bump'`. If tags exist but none is reachable from `HEAD`, it writes a file containing only the header. For a first release use [`ship release`](release.md), which tags the new version and writes its entry in one step
@@ -166,6 +168,8 @@ Error: 3 issue(s) found
 With no issues the last line is `No issues found`. Exit code 0 if no issues, 1 if issues found. Useful in CI pipelines.
 
 ## Query (show subcommand)
+
+![ship changelog show: the latest entry printed as markdown, then the 1.0.0 to 1.1.0 range printed as JSON](/ship/assets/gifs/changelog-show.gif)
 
 Extract specific entries from the changelog without modifying the file.
 

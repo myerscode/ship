@@ -11,6 +11,8 @@ Displays release history in an interactive table. When there is no terminal (a p
 ship history [flags]
 ```
 
+![ship history: the interactive table of tags v1.1.0 and v1.0.0 with author, email, date and hash, moving between rows before quitting](/ship/assets/gifs/history.gif)
+
 ## Output
 
 Shows all version tags sorted latest-first with:

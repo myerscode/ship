@@ -11,6 +11,8 @@ Creates a complete release: version bump, changelog update, commit, tag, and opt
 ship release [flags]
 ```
 
+![ship release: a dry run previews the version, changelog, commit and tag, then the real release confirms, writes the changelog, commits it and tags v1.2.0](/ship/assets/gifs/release.gif)
+
 ## Process
 
 1. Analyzes commits to determine new version

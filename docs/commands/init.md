@@ -11,6 +11,8 @@ Creates a `.ship.yaml` configuration file in the current directory. With `--dire
 ship init [flags]
 ```
 
+![ship init: the wizard asks whether to push tags, auto-approve prompts and create separate release commits, writes .ship.yaml, and the file is shown with the identity keys commented out](/ship/assets/gifs/init.gif)
+
 ## How It Works
 
 By default, runs an interactive wizard that asks about common workflow preferences and generates a config file. Use `--minimal` or `--full` to skip interaction.

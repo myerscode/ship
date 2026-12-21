@@ -11,6 +11,8 @@ Validates that commits since the last tag follow the [conventional commit](https
 ship check [flags]
 ```
 
+![ship check: of the three commits since v1.1.0, the one titled 'tidy up the readme' is reported as not following the conventional commit format](/ship/assets/gifs/check.gif)
+
 ## How It Works
 
 Fetches all commits since the last semantic version tag and classifies each one into three categories. Merge commits are skipped. Git-generated `Revert "..."` and `Reapply "..."` commits are not violations: they are reported as ignored (`revert: git revert commit`). The exemption applies only when the body contains git's `This reverts commit <hash>` line, so a hand-typed `Revert "..."` subject is checked like any other. Types are matched case-insensitively (`Feat:` is the same as `feat:`).
