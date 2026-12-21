@@ -262,6 +262,8 @@ func TestLog_IgnoresShowSignatureAndLogEncoding(t *testing.T) {
 func TestCreateTag_UsesConfiguredIdentity(t *testing.T) {
 	userGitConfig(t, "[user]\n\tuseConfigOnly = true\n")
 	dir := newRepo(t)
+	run(t, dir, "config", "--unset", "user.name") // newRepo sets one for CI; this test needs none
+	run(t, dir, "config", "--unset", "user.email")
 	// The test helper sets an identity per call; without one git must refuse.
 	svc := NewService(Config{Path: dir})
 	require.Error(t, svc.CreateTag("v1.0.0", "Release v1.0.0"))
