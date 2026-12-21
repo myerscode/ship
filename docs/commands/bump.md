@@ -11,6 +11,8 @@ Bumps the version tag based on conventional commit analysis.
 ship bump [flags]
 ```
 
+![ship bump: a dry run plans 1.1.0 to 1.2.0 from a feat commit, then ship bump asks for confirmation and creates the v1.2.0 tag](/ship/assets/gifs/bump.gif)
+
 ## How It Works
 
 Analyzes commits since the last tag to determine the appropriate version bump:

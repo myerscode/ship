@@ -11,6 +11,8 @@ Displays the current effective configuration, showing each option's value, defau
 ship env [flags]
 ```
 
+![ship env: no config file found, then every option with its current value, default and source, with push set from the SHIP_PUSH environment variable](/ship/assets/gifs/env.gif)
+
 ## Output
 
 Shows the config file that was found (or the locations searched), then a table of the real configuration keys with their current values, defaults, and where each value comes from. Command-specific flags that are not configuration keys (such as `--minimal` or `--validate`) are not listed. The `Source` column is one of:

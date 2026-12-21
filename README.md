@@ -36,6 +36,8 @@ go build -o ship
 ./ship release --push --auto-approve
 ```
 
+![ship release: a dry run previews the version, changelog, commit and tag, then the real release confirms, writes the changelog, commits it and tags v1.2.0](docs/gifs/release.gif)
+
 ## Commands
 
 | Command | Description |
@@ -88,3 +90,5 @@ go test ./...
 ```
 
 The test suite needs git 2.34 or newer (SSH signing tests, unless `ssh-keygen` is absent); running ship itself needs only 2.15.
+
+The documentation GIFs are recorded with [VHS](https://github.com/charmbracelet/vhs) from the tapes in `vhs/`, each run against a sample project built by `vhs/demo-repo.sh`. Re-record them all with `make gifs` (needs `brew install vhs`), or one with `go build -o ship . && vhs vhs/release.tape`. The `Record demos` workflow re-records them on main and opens a pull request with the result.
